@@ -56,3 +56,6 @@ storybook-static/
 
 # Git
 clean-branches.sh
+
+# TypeScript build info of the Sandcastle project reference
+.sandcastle/tsconfig.tsbuildinfo

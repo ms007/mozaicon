@@ -11,6 +11,10 @@ src/components/ui
 .sandcastle
 .pnpm-store
 
+# Vendored agent skills. skills-lock.json pins their hashes, so they stay byte-identical.
+.agents
+skills-lock.json
+
 # Canonical license text — kept verbatim, not reformatted
 LICENSE.md
 

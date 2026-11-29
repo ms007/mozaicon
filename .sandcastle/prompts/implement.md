@@ -1,152 +1,25 @@
-# TASK
+# Task
 
-Implement issue **#{{ISSUE_NUMBER}}: {{ISSUE_TITLE}}** on branch
-**`{{BRANCH}}`**.
+Implement ticket #{{TICKET_NUMBER}} in this repository. {{SPEC_RELATION}}
 
-You are on `{{BRANCH}}`, which Sandcastle forked from the host's HEAD.
-Work only on this single issue — do not pull in adjacent fixes or
-refactors.
+You run unattended in a sandbox. Nobody will answer questions, so never stop to ask one. Where a skill tells you to confirm something with the user, decide yourself from the ticket, the spec and the repo's docs, and note the decision in your commit message.
 
-# CONTEXT
+You have no GitHub access. Everything you need about the ticket and the spec is below. Don't try to read or change issues.
 
-<issue>
+# How to work
 
-!`gh issue view {{ISSUE_NUMBER}} --comments`
+1. Read `CLAUDE.md` and `docs/glossary.md`, then the deep-dives that `CLAUDE.md` lists under Required Reading for the area the ticket touches.
+2. Build the ticket test-first with the `tdd` skill (`.claude/skills/tdd/SKILL.md`). The seams are the ones the spec's testing decisions name. If the spec names none, test at the public entry point of the module you change.
+3. Run `pnpm check` until it passes. Run it in the foreground with a Bash timeout of 600000 ms. It runs typecheck, lint, the Prettier check, the unit tests and the tooling tests, and runs all of them even when one fails. While you iterate, `pnpm check:scoped <files>` is faster.
+4. The sandbox has no browser. Don't run `pnpm test:e2e`, the `storybook` Vitest project or `pnpm storybook`. If the ticket asks for a Playwright or visual test, write it, say in your last message that it never ran, and leave the rest of the ticket complete.
+5. The host reruns `pnpm check` after you finish and rejects the attempt if anything fails or the unit project passes zero tests. It also rejects an attempt that changes `eslint.config.js`, adds a suppression or raises a suppression count in `eslint-suppressions.json`, or adds an `eslint-disable` directive. Fix the code instead. If an exception seems justified, end without the completion line and explain why.
+6. Commit your work on the current branch with a short, lower-case commit message in the style of `git log`. Don't push, don't switch branches, and don't rewrite commits that were there before you started.
+7. When every acceptance criterion of the ticket is met and committed, print `<promise>COMPLETE</promise>` as the last line of your output. The runner treats that text as "done" wherever it appears, so never write it anywhere else, not even to say that you won't print it. If you can't finish the ticket, explain why in your last message and end without it. A human reads that message.
 
-</issue>
+{{REWORK}}
 
-{{PRIOR_ATTEMPTS}}
+# Ticket #{{TICKET_NUMBER}}: {{TICKET_TITLE}}
 
-<recent-commits>
+{{TICKET_BODY}}
 
-!`git log -n 10 --format="%H%n%ad%n%B---" --date=short`
-
-</recent-commits>
-
-If the issue references a parent (PRD), pull it for wider context:
-
-```bash
-gh issue view <parent-number>
-```
-
-# WORKFLOW
-
-## 1. Exploration
-
-- Start with the files the issue (or a linked PRD) explicitly names.
-  Reading the test file that covers the affected module alongside is
-  expected — it's the most compact behavior contract you'll get.
-- Expand only with a concrete open question (e.g. "where is X
-  called?"). For TS/JS symbols, reach for **LSP first**
-  (`findReferences`, `hover`, `goToDefinition`) — it follows imports
-  and re-exports; `Grep` only finds string matches. Use `Grep` for
-  plain-text needs (literals, log markers, TODOs) or as a cross-check
-  after LSP. Never use directory listings, `find`, recursive `ls`, or
-  `Glob '**/*'` — the repo layout is irrelevant to the task.
-- **Before any cross-file edit** (changing an exported symbol, atom,
-  command, hook, component prop, or shape type), run LSP
-  `findReferences` on the symbol to map the blast radius. Treat the
-  result as a checklist of files you must update or consciously skip.
-  Cold-start quirk: if `findReferences` returns ≤ 2 hits for an
-  exported symbol, retry once before trusting it.
-- Trust the `<new-diagnostics>` push reminder after each Edit/Write —
-  fix new TS errors in the same turn rather than batching them for
-  `pnpm verify`.
-- Do **not** re-fetch context the prompt already inlines (the issue
-  body, recent commits) and do not enumerate the workspace to "see what
-  the project looks like".
-- **Avoid the Explore subagent when the issue already names files or is
-  scoped to a single module.** While a subagent runs, the parent emits
-  no tokens — long Explore runs count as agent idle time and risk a
-  10-minute timeout abort. Use it only for genuinely cross-cutting
-  searches you cannot answer with one or two `Grep`s.
-- Read a file in full only if you intend to modify it, derive a test
-  pattern from it, or use its types in your patch. Otherwise a targeted
-  range or `Grep` is enough.
-- Stop exploring as soon as you can write the first Red test. Further
-  reading should be triggered by a concrete question that arises during
-  implementation, not collected up front.
-- **Emit one short status line after every batch of tool calls.** The
-  harness aborts after 10 minutes of silence; long tool chains and
-  subagent runs without parent text count as silence.
-
-## 2. Implement (RGR where it applies)
-
-1. **Red** — failing test that captures the acceptance criterion.
-2. **Green** — smallest change that turns it green.
-3. **Repeat** until every acceptance criterion of this issue is covered.
-4. **Refactor** for clarity once green.
-
-Where TDD is impractical (config, docs, scaffolding), implement directly
-and add coverage where it makes sense.
-
-## 3. Verify
-
-Both must be green:
-
-```bash
-pnpm typecheck
-pnpm check
-```
-
-Or `pnpm verify`, which runs both. If verification fails, fix and re-run.
-Do not commit broken code.
-
-## 4. Commit
-
-Conventional Commits, one logical change per commit:
-
-```
-<type>(<scope>): <summary>
-
-<body — explain WHY, not what>
-
-Refs #{{ISSUE_NUMBER}}
-```
-
-Acceptable `<type>` values: `feat`, `fix`, `chore`, `refactor`, `docs`,
-`test`, `build`, `ci`. Multiple commits are fine if the work has multiple
-logical chunks — each must be self-contained and verified.
-
-# RULES
-
-- The sandbox already ran `pnpm install --prefer-offline`. Do not
-  reinstall.
-- Stay on `{{BRANCH}}`. Do not switch, push, or open a PR.
-- Do **not** merge, rebase, or cherry-pick from any other
-  `sandcastle/*` branch. Your branch was forked from the host's HEAD
-  and must stay independent.
-- If you discover that completing this issue requires code from another
-  sandcastle issue branch that has not yet been merged into the base,
-  **stop immediately** and emit the cross-branch dependency failure
-  verdict described below.
-- Code, comments, and commit messages in **English**.
-- No secrets in the repo, the diff, or the logs.
-- Do **not** move project status, post status comments, close issues, or
-  drop blocking edges. The orchestrator handles all bookkeeping.
-
-# DONE
-
-Once the issue's commits are in place and `pnpm verify` is green, output
-exactly:
-
-```
-<result>ok</result>
-```
-
-If you cannot complete the issue (missing infrastructure, ambiguous
-requirements, blocked by another open issue), output instead:
-
-```
-<result>failed: <one-line reason></result>
-```
-
-If the reason is a cross-branch dependency — you need code that lives on
-another sandcastle issue branch and has not been merged into the base —
-use this specific verdict so the orchestrator can identify it:
-
-```
-<result>failed: CROSS_BRANCH_DEPENDENCY: <what you need and from which issue/branch></result>
-```
-
-Do not output anything else after the tag.
+{{SPEC_SECTION}}

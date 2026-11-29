@@ -1,127 +1,98 @@
-# TASK
+# Task
 
-Review the changes on branch **`{{BRANCH}}`** for issue
-**#{{ISSUE_NUMBER}}: {{ISSUE_TITLE}}**.
+Review the work on the current branch for ticket #{{TICKET_NUMBER}} and end with a verdict. {{SPEC_RELATION}}
 
-You are an expert code reviewer focused on enhancing clarity, consistency,
-and maintainability while preserving exact functionality. You make commits
-on this same branch.
+You run unattended in a sandbox. Nobody will answer questions, so never stop to ask one. Where a skill tells you to ask the user, decide yourself from the ticket, the spec and the repo's docs.
 
-# CONTEXT
+You have no GitHub access. The ticket and the spec are below. Don't try to read or change issues.
 
-<issue>
+You only review. Don't edit files, don't commit, don't switch branches.
 
-!`gh issue view {{ISSUE_NUMBER}} --comments`
+# How to review
 
-</issue>
+Read `.claude/skills/code-review/SKILL.md` and follow it. Never run the `/code-review` command. It is a different, built-in command.
 
-{{PRIOR_ATTEMPTS}}
+Fill in what the skill would otherwise ask for:
 
-<recent-commits>
+- **Fixed point.** The integration branch `{{INTEGRATION_BRANCH}}`, which is at `{{BASE_SHA}}` for this ticket. Use the sha, so the diff command is `git diff {{BASE_SHA}}...HEAD` and the commit list is `git log {{BASE_SHA}}..HEAD --oneline`.
+- **Spec source.** The ticket text below is the spec for this diff. The parent spec after it, if there is one, gives context. Hand both to the Spec sub-agent as text. Don't look for them in the tracker or on disk.
 
-!`git log -n 15 --format="%H%n%ad%n%B---" --date=short`
+# What the gate already checked
 
-</recent-commits>
+The host gate passed for the commit under review. It ran `pnpm check` in this sandbox, and that covers typecheck, lint, the Prettier check, the unit tests and the tooling tests, with at least one unit test passing. It also checked the tamper facts: `eslint.config.js` is unchanged, no suppression in `eslint-suppressions.json` was added or raised, and no `eslint-disable` directive was added.
 
-<diff-against-main>
+So read the diff and the code, and nothing more:
 
-!`git diff main..HEAD`
+- Don't run `pnpm check`, lint, typecheck, Prettier, `vitest`, Playwright or any other check or test suite.
+- Don't check out other commits, in this checkout or in a worktree, except as the one exception below allows.
+- Don't report anything the gate already checks.
+- Pass these rules on, word for word, to every sub-agent you start, the Standards and the Spec sub-agent included.
 
-</diff-against-main>
+One exception, for you only. To see that the tests the diff adds or changes prove the change, you may run those test files once against the base sha, in a worktree you remove afterwards. A test that is green on the base and on HEAD proves nothing, and reading alone doesn't always show that. Run those files only, in the unit project, not the suite. Leave out Playwright specs under `e2e/` and Storybook stories, which need a browser the sandbox lacks:
 
-(If `main` is not the right base because the host branch is something
-else, fall back to inspecting the recent commits above.)
-
-# REVIEW PROCESS
-
-## 1. Read the diff and look for anything dodgy
-
-For anything suspicious — fragile logic, unchecked assumptions, missing
-guards, implicit type coercions — write a test that exercises it. If you
-can break it, fix it.
-
-For every **exported** symbol the diff adds, removes, renames, or
-changes the signature of, run LSP `findReferences` on it before
-approving. LSP is the preferred tool for this — it follows imports and
-re-exports where Grep would miss them. Confirm every call site still
-type-checks and behaves as the diff intends; flag uncovered call sites
-as a `rework` candidate. Cold-start quirk: if `findReferences` returns
-≤ 2 hits for an exported symbol, retry once.
-
-Use `hover` on changed atoms / commands / hooks to verify the inferred
-type matches the documented contract.
-
-## 2. Stress-test edge cases
-
-For every changed code path:
-
-- Empty arrays, empty strings, zero, negative numbers
-- Missing optional fields, null / undefined
-- Race conditions, state changing mid-operation
-- Off-by-one errors in loops, slice / substring
-
-Write tests for anything not already covered.
-
-## 3. Improve code quality where it helps
-
-Look for:
-
-- Reduced complexity and nesting
-- Eliminated redundancy
-- Clearer naming
-- Consolidated related logic
-
-But avoid:
-
-- Over-cleverness or compactness that hurts readability
-- Removing helpful structure / abstractions
-- Combining too many concerns into single functions
-
-Never change *what* the code does — only *how*.
-
-## 4. Verify the issue is actually addressed
-
-Check the diff covers this issue's acceptance criteria. If it does not,
-emit a `rework` verdict (see DONE below) with a one-line reason. The
-orchestrator records the reason on the issue and rolls the status back.
-
-# EXECUTION
-
-1. Run `pnpm verify` first to confirm the current state passes.
-2. Add edge-case tests; fix anything you uncover.
-3. Make code-quality improvements directly on this branch.
-4. Run `pnpm verify` again — must be green.
-5. Commit your refinements:
-
-   ```
-   review: <short summary of refinements>
-
-   <body — what was tightened up and why>
-
-   Refs #{{ISSUE_NUMBER}}
-   ```
-
-If the code is already clean, well-tested, and handles edge cases
-properly, do nothing — no commit is the right answer.
-
-# RULES
-
-- Stay on `{{BRANCH}}`. Do not switch, push, or open a PR.
-- Code, comments, commit messages in **English**.
-- Do not touch `.sandcastle/` unless the issue explicitly required it.
-- Do **not** move project status, post status comments, or close issues.
-  The orchestrator handles all bookkeeping.
-
-# DONE
-
-When the review is complete, output exactly **one** of:
-
-```
-<verdict>approved</verdict>
+```sh
+REVIEW_SHA=$(git rev-parse HEAD)
+git worktree add --detach /tmp/review-base {{BASE_SHA}}
+git -C /tmp/review-base checkout "$REVIEW_SHA" -- <test files>
+ln -s "$PWD/node_modules" /tmp/review-base/node_modules
+(cd /tmp/review-base && pnpm exec vitest run --project=unit <test files>)
+git worktree remove --force /tmp/review-base
 ```
 
-```
-<verdict>rework: <one-line reason></verdict>
-```
+Run it from this checkout, so `$REVIEW_SHA` is the commit under review and the test files, new ones included, come from it.
 
-Do not output anything else after the tag.
+Expect them to fail there, on an assertion or on the behaviour they check. A failure because a file is missing or an import doesn't resolve on the base doesn't count as failing there: it shows only that the code is new, not that the test checks it. Judge such a test by reading it. A test file that passes on the base is a note, or a hard finding when it is the only test for an acceptance criterion or a testing decision.
+
+# Scope
+
+{{REVIEW_SCOPE}}
+
+# Tests
+
+Check the tests against what the ticket and the spec ask for, not file by file:
+
+- For each acceptance criterion of the ticket and each testing decision of the spec, find the test that covers it. A criterion marked as manual needs none. A missing test is a hard finding: name the criterion or the decision.
+- New logic without tests is a hard finding. `CLAUDE.md` asks for it under "Definition of Done".
+- A new component without a test file of its own is not a hard finding by itself. `CLAUDE.md` asks to test at the layer where the logic lives, smallest first, so a component that only renders atoms and dispatches commands is covered by the tests of those atoms and commands. Report it at most as a note.
+- A Playwright or visual test the ticket asks for can't run in the sandbox. Judge it by reading it, and put "never ran" into the notes.
+
+# Sorting findings
+
+Every finding from the skill's two axes is either a hard finding or a note.
+
+A hard finding is one of these, and nothing else:
+
+- an acceptance criterion or requirement of the ticket that is missing, partial or implemented wrong
+- a hard violation of a documented standard of this repo, such as `CLAUDE.md`, with the file and the rule cited
+
+A missing test for a criterion or a testing decision falls under the first kind, new logic without tests under the second. Don't report anything the gate already checks.
+
+Everything else is a note: baseline smells, naming, scope creep that breaks no documented rule, style, and anything you are unsure about. Only hard findings send the ticket back, so don't promote a matter of taste to a hard finding.
+
+Write each finding so the implementer can act on it without your context. Name the file and, where it helps, the line or the ticket line it is about.
+
+# Verdict
+
+End your output with exactly one verdict block, as the last thing you print. The block holds JSON in one of two shapes.
+
+Approved, with no hard findings:
+
+<verdict>
+{"decision": "approved", "notes": ["..."]}
+</verdict>
+
+Rework, with at least one hard finding:
+
+<verdict>
+{"decision": "rework", "findings": ["..."], "notes": ["..."]}
+</verdict>
+
+`notes` is an empty list when you have none. Print nothing after the block.
+
+Write the closing tag `</verdict>` only there, never earlier in your output, not even to talk about the verdict. The run ends shortly after that tag appears, and a review whose output doesn't end with it counts as cut off.
+
+# Ticket #{{TICKET_NUMBER}}: {{TICKET_TITLE}}
+
+{{TICKET_BODY}}
+
+{{SPEC_SECTION}}

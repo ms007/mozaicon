@@ -50,18 +50,18 @@ That's it — open the printed URL and start drawing.
 
 ## Scripts
 
-| Command                | What it does                                            |
-| ---------------------- | ------------------------------------------------------- |
-| `pnpm dev`             | Start the Vite dev server (port 5173)                   |
-| `pnpm build`           | Type-check + production build                           |
-| `pnpm preview`         | Preview the production build locally                    |
-| `pnpm check`           | **The CI gate:** `tsc` + ESLint + Prettier + unit tests |
-| `pnpm test`            | Vitest in watch mode                                    |
-| `pnpm test:e2e`        | Playwright e2e + visual tests                           |
-| `pnpm lint`            | ESLint with `--fix`                                     |
-| `pnpm format`          | Prettier write                                          |
-| `pnpm storybook`       | Storybook workbench (port 6006)                         |
-| `pnpm build-storybook` | Build static Storybook                                  |
+| Command                | What it does                                                        |
+| ---------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`             | Start the Vite dev server (port 5173)                               |
+| `pnpm build`           | Type-check + production build                                       |
+| `pnpm preview`         | Preview the production build locally                                |
+| `pnpm check`           | **The CI gate:** `tsc` + ESLint + Prettier + unit and tooling tests |
+| `pnpm test`            | Vitest in watch mode                                                |
+| `pnpm test:e2e`        | Playwright e2e + visual tests                                       |
+| `pnpm lint`            | ESLint with `--fix`                                                 |
+| `pnpm format`          | Prettier write                                                      |
+| `pnpm storybook`       | Storybook workbench (port 6006)                                     |
+| `pnpm build-storybook` | Build static Storybook                                              |
 
 > **Run `pnpm check` before every commit** — it's the single source of truth for "does this pass CI".
 

@@ -23,6 +23,16 @@ export default mergeConfig(
             exclude: ['e2e/**', 'node_modules/**'],
           },
         },
+        // The Sandcastle runner and the check script. Top level only, so the
+        // ticket worktrees under .sandcastle/worktrees never match.
+        {
+          extends: true,
+          test: {
+            name: 'tooling',
+            environment: 'node',
+            include: ['.sandcastle/*.test.ts', 'scripts/*.test.ts'],
+          },
+        },
         // Storybook stories run as tests via addon-vitest (browser mode)
         {
           extends: true,

@@ -163,6 +163,15 @@ No project-level MCP servers are configured (`.mcp.json` absent). Available via 
 
 - **Context7** (`claude.ai Context7` + `plugin:context7:context7`) — fetch up-to-date library/framework docs. Prefer this over web search for API/CLI/SDK questions.
 
+## Agent skills
+
+Skills are vendored from `mattpocock/skills` into `.agents/skills/` and symlinked from `.claude/skills/`. `skills-lock.json` pins their hashes, so don't hand-edit them. Repo-specific answers go into the three docs below.
+
+- **Issue tracker:** GitHub Issues of `ms007/mozaicon` via `gh`, mirrored on GitHub Project `ms007/projects/1`. See `docs/agents/issue-tracker.md`.
+- **Triage labels:** the five canonical labels, unchanged (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+- **Domain docs:** the glossary is `docs/glossary.md`, not a root `GLOSSARY.md`. See `docs/agents/domain.md`.
+- **Sandcastle:** `pnpm sandcastle <issue-number>` implements the sub-issues of a spec unattended and lands them on a local `spec/<number>` branch. See `.sandcastle/README.md`.
+
 ## When You're Stuck
 
 - Search existing tests for usage patterns (`grep -r` in `src/`). `src/features/canvas/` is the most mature reference when conventions are unclear.
