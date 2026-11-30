@@ -379,6 +379,34 @@ describe('PropertiesPanel', () => {
 
       expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ x: 2 })
     })
+
+    it('shows the stored value after Enter while the field keeps focus', async () => {
+      const { store } = renderPanel(testDoc, ['r1'])
+
+      await userEvent.clear(field('W'))
+      await userEvent.type(field('W'), '10.126')
+      await userEvent.keyboard('{Enter}')
+
+      expect(field('W')).toHaveFocus()
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ width: 10.13 })
+      expect(field('W')).toHaveValue('10.13')
+    })
+
+    it('restores the anchor with the value after an invalid entry', async () => {
+      const { store } = renderPanel(testDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field('X'))
+      await userEvent.type(field('X'), 'abc')
+      await userEvent.keyboard('{Enter}')
+      expect(field('X')).toHaveValue('2')
+
+      await userEvent.clear(field('X'))
+      await userEvent.type(field('X'), '2')
+      await userEvent.keyboard('{Enter}')
+
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
   })
 
   describe('arrow-step live preview', () => {
