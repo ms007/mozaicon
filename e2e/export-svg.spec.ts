@@ -19,7 +19,7 @@ test.describe('Export SVG download', () => {
     await page.click('button[aria-label="Export SVG"]')
     const download = await downloadPromise
 
-    expect(download.suggestedFilename()).toBe('untitled.svg')
+    expect(download.suggestedFilename()).toBe('icon-1.svg')
 
     const filePath = await download.path()
     expect(filePath).toBeTruthy()

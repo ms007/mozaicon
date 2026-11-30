@@ -369,7 +369,16 @@ pnpm test:e2e --ui     # Playwright UI mode
 2. `eslint` (lint)
 3. `prettier --check` (formatting)
 4. `vitest run --project unit` (unit + component)
+5. `vitest run --project tooling` (check script and runner helpers)
 
-The vitest config defines a second `storybook` project (`@storybook/addon-vitest`, runs stories as browser tests) which is not part of `pnpm check`.
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
 
-E2E is **not** part of CI (`.github/workflows/ci.yml` runs `pnpm check` plus a Storybook build) — run `pnpm test:e2e` locally before merging canvas-affecting changes.
+| Job         | Runs                                                                                     | Needs          |
+| ----------- | ---------------------------------------------------------------------------------------- | -------------- |
+| `check`     | `pnpm check`                                                                             | none           |
+| `e2e`       | `pnpm test:e2e` (Playwright, Chromium only); uploads `playwright-report` on failure      | none           |
+| `storybook` | `pnpm build-storybook`, then `vitest run --project=storybook` (stories as browser tests) | `check`        |
+| `build`     | `pnpm build` and the Pages artifact, on pushes to `main` only                            | `check`, `e2e` |
+| `deploy`    | GitHub Pages deploy                                                                      | `build`        |
+
+Playwright and the story tests stay out of `pnpm check`. They need a browser and a dev server, and `pnpm check` is the fast inner-loop gate. Run `pnpm test:e2e` locally when a change touches the canvas or a Gesture, so a red `e2e` job is not the first signal.

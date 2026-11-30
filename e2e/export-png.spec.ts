@@ -19,7 +19,7 @@ test.describe('Export PNG download', () => {
     await page.click('button[aria-label="Export 2x"]')
     const download = await downloadPromise
 
-    expect(download.suggestedFilename()).toBe('untitled@2x.png')
+    expect(download.suggestedFilename()).toBe('icon-1@2x.png')
 
     const filePath = await download.path()
     expect(filePath).toBeTruthy()
@@ -42,7 +42,7 @@ test.describe('Export PNG download', () => {
     await page.click('button[aria-label="Export 1x"]')
     const download = await downloadPromise
 
-    expect(download.suggestedFilename()).toBe('untitled.png')
+    expect(download.suggestedFilename()).toBe('icon-1.png')
   })
 
   test('PNG buttons are enabled after drawing a shape', async ({ page }) => {
