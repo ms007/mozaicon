@@ -1125,4 +1125,122 @@ describe('PropertiesPanel', () => {
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
   })
+
+  describe('smoothing field', () => {
+    const smoothDoc = (smoothing: number): Icon => ({
+      ...testDoc,
+      shapes: [
+        {
+          ...testDoc.shapes[0],
+          corners: { ...DEFAULT_CORNERS, radii: [4, 4, 4, 4], style: 'smooth', smoothing },
+        },
+        testDoc.shapes[1],
+        testDoc.shapes[2],
+      ],
+    })
+
+    const smoothingOf = (store: ReturnType<typeof renderPanel>['store']) =>
+      store.get(activeIconAtom).shapes[0].corners.smoothing
+
+    it('applies each arrow step immediately and adds no history entry on Enter', async () => {
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.click(field('Smoothing'))
+      await userEvent.keyboard('{ArrowUp}')
+      expect(smoothingOf(store)).toBe(51)
+      await userEvent.keyboard('{ArrowUp}')
+      expect(smoothingOf(store)).toBe(52)
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+
+      await userEvent.keyboard('{Enter}')
+
+      expect(field('Smoothing')).toHaveValue('52')
+      expect(smoothingOf(store)).toBe(52)
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+    })
+
+    it('stays between 0 and 100 when stepping', async () => {
+      const { store } = renderPanel(smoothDoc(95), ['r1'])
+
+      await userEvent.click(field('Smoothing'))
+      await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}')
+      expect(field('Smoothing')).toHaveValue('100')
+      expect(smoothingOf(store)).toBe(100)
+
+      await userEvent.keyboard(
+        '{Shift>}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{/Shift}',
+      )
+      expect(field('Smoothing')).toHaveValue('0')
+      expect(smoothingOf(store)).toBe(0)
+    })
+
+    it('shows the stored value after Enter while focused', async () => {
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+
+      await userEvent.clear(field('Smoothing'))
+      await userEvent.type(field('Smoothing'), '250')
+      await userEvent.keyboard('{Enter}')
+
+      expect(field('Smoothing')).toHaveFocus()
+      expect(field('Smoothing')).toHaveValue('100')
+      expect(smoothingOf(store)).toBe(100)
+    })
+
+    it('restores the document value and anchor after an invalid entry', async () => {
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field('Smoothing'))
+      await userEvent.type(field('Smoothing'), 'abc')
+      await userEvent.keyboard('{Enter}')
+      expect(field('Smoothing')).toHaveValue('50')
+
+      await userEvent.clear(field('Smoothing'))
+      await userEvent.type(field('Smoothing'), '50')
+      await userEvent.keyboard('{Enter}')
+
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('restores the document value after an empty entry', async () => {
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field('Smoothing'))
+      await userEvent.tab()
+
+      expect(field('Smoothing')).toHaveValue('50')
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('shows Mixed when the selection disagrees and ignores arrow keys', async () => {
+      const doc: Icon = {
+        ...testDoc,
+        shapes: [
+          {
+            ...testDoc.shapes[0],
+            corners: { ...DEFAULT_CORNERS, radii: [4, 4, 4, 4], style: 'smooth', smoothing: 30 },
+          },
+          {
+            ...testDoc.shapes[1],
+            corners: { ...DEFAULT_CORNERS, radii: [4, 4, 4, 4], style: 'smooth', smoothing: 70 },
+          },
+          testDoc.shapes[2],
+        ],
+      }
+      const { store } = renderPanel(doc, ['r1', 'r2'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      expect(field('Smoothing')).toHaveValue('')
+      expect(field('Smoothing')).toHaveAttribute('placeholder', 'Mixed')
+
+      await userEvent.click(field('Smoothing'))
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.tab()
+
+      expect(field('Smoothing')).toHaveValue('')
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+  })
 })
