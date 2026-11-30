@@ -42,6 +42,8 @@ pnpm build-storybook  # Build static Storybook
 
 **Always run `pnpm check` after making changes.** It's the single source of truth for "does this pass CI".
 
+`pnpm install` sets up two Husky hooks. Pre-commit lints and format-checks the staged files. Pre-push refuses while there are uncommitted or untracked changes, then runs the full `pnpm check`. Don't skip them with `--no-verify`.
+
 ## Key Concepts
 
 - **Project:** The top-level container holding many icons. One in-memory project per session (`projectAtom`).

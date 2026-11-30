@@ -1,0 +1,8 @@
+if [ -n "$(git status --porcelain)" ]; then
+  echo "pre-push: refusing to push with uncommitted or untracked changes."
+  echo "pnpm check runs on the working tree, not on HEAD. Commit or stash them first."
+  git status --short
+  exit 1
+fi
+
+pnpm check
