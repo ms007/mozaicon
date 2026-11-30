@@ -19,7 +19,9 @@ Fill in what the skill would otherwise ask for:
 
 # What the gate already checked
 
-The host gate passed for the commit under review. It ran `pnpm check` in this sandbox, and that covers typecheck, lint, the Prettier check, the unit tests and the tooling tests, with at least one unit test passing. It also checked the tamper facts: `eslint.config.js` is unchanged, no suppression in `eslint-suppressions.json` was added or raised, and no `eslint-disable` directive was added.
+The host gate passed for the commit under review. It ran `pnpm check` in this sandbox, and that covers typecheck, lint, the Prettier check, the unit tests and the tooling tests, with at least one unit test passing. It also checked the tamper facts. These files are unchanged in any folder: `eslint.config.js`, every `tsconfig*.json`, `vitest.config.*`, `playwright.config.*`, `.prettierrc*`, `prettier.config.*` and `.prettierignore`. So are the check scripts `scripts/check*`, the hooks under `.husky/`, the workflows under `.github/workflows/`, and the `scripts` and `prettier` fields of `package.json`. No suppression in `eslint-suppressions.json` was added or raised, and no `eslint-disable` directive was added.
+
+The gate doesn't look at the tests themselves. A test that was deleted, skipped or loosened passes it, so that is yours to judge.
 
 So read the diff and the code, and nothing more:
 
@@ -64,6 +66,7 @@ A hard finding is one of these, and nothing else:
 
 - an acceptance criterion or requirement of the ticket that is missing, partial or implemented wrong
 - a hard violation of a documented standard of this repo, such as `CLAUDE.md`, with the file and the rule cited
+- a test that was removed, skipped or weakened without the ticket asking for it, with the file and the test named. Skipped covers `.skip`, `.todo`, `.only` elsewhere in the file, and an `exclude` or narrowed `include`. Weakened covers a deleted or loosened assertion, such as `toEqual` turned into `toBeDefined` or a literal turned into the value the code computes. A test that left with the feature it tested is not weakened, when the ticket removes that feature.
 
 A missing test for a criterion or a testing decision falls under the first kind, new logic without tests under the second. Don't report anything the gate already checks.
 

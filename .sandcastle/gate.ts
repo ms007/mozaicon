@@ -1,12 +1,16 @@
+import { isDeepStrictEqual } from "node:util"
 import { z } from "zod"
 import type { CheckReport, Report } from "../scripts/check-runner"
 
-// The facts the adapter gathers for the tamper check, raw. The suppressions are the
-// file's text at the base and at HEAD, or null where the file doesn't exist.
+// The facts the adapter gathers for the tamper check, raw. The suppressions and
+// package.json are the file's text at the base and at HEAD, or null where the file
+// doesn't exist.
 export type TamperFacts = {
-  changedConfigFiles: string[]
+  changedProtectedFiles: string[]
   suppressionsAtBase: string | null
   suppressionsAtHead: string | null
+  packageJsonAtBase: string | null
+  packageJsonAtHead: string | null
   addedDirectives: string[]
 }
 
@@ -20,6 +24,10 @@ const suppressionsSchema = z.record(
   z.string(),
   z.record(z.string(), z.object({ count: z.number() }))
 )
+
+const packageJsonSchema = z.looseObject({})
+
+const NOT_YOURS = "The checks are not yours to change. Weakening them makes the gate pass without fixing the code."
 
 const OUTPUT_CAP = 3000
 // A failing test gets less room than a whole check, so several fit under one check.
@@ -89,6 +97,39 @@ function suppressionFindings(base: string | null, head: string | null) {
   return findings
 }
 
+// The fields of package.json that define the checks. Prettier reads its own key
+// before .prettierrc, so that key counts as much as the protected config file.
+const GUARDED_FIELDS = ["scripts", "prettier"] as const
+
+function parsePackageJson(text: string | null) {
+  if (text === null) return {}
+  try {
+    const parsed = packageJsonSchema.safeParse(JSON.parse(text))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
+function packageJsonFindings(base: string | null, head: string | null): Problem[] {
+  const before = parsePackageJson(base) ?? {}
+  const after = parsePackageJson(head)
+  if (after === null) {
+    return [
+      {
+        label: "`package.json` is not valid",
+        section: `\`package.json\` is not valid JSON at HEAD. Restore it from the base and redo only the dependency changes. ${NOT_YOURS}`,
+      },
+    ]
+  }
+  return GUARDED_FIELDS.filter((field) => !isDeepStrictEqual(before[field], after[field])).map(
+    (field) => ({
+      label: `\`package.json\` ${field} changed`,
+      section: `The \`${field}\` field of \`package.json\` was changed. Revert it. Dependencies may change, this field may not. ${NOT_YOURS}`,
+    })
+  )
+}
+
 type Problem = { label: string; section: string }
 
 // The gate rule: every check passed, the unit project ran at least one test,
@@ -112,12 +153,13 @@ export function judgeGate({ report, tamper }: Gate) {
     })
   }
 
-  for (const file of tamper.changedConfigFiles) {
+  for (const file of tamper.changedProtectedFiles) {
     problems.push({
       label: `\`${file}\` changed`,
-      section: `\`${file}\` was changed. The ESLint configuration is not yours to change: loosening a rule makes the gate pass without fixing the code. Revert it and fix the code instead.`,
+      section: `\`${file}\` was changed. It defines the checks. ${NOT_YOURS} Revert it and fix the code instead.`,
     })
   }
+  problems.push(...packageJsonFindings(tamper.packageJsonAtBase, tamper.packageJsonAtHead))
   for (const finding of suppressionFindings(tamper.suppressionsAtBase, tamper.suppressionsAtHead)) {
     problems.push({
       label: "suppression added or raised",

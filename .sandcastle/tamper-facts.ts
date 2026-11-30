@@ -1,7 +1,18 @@
 // Pure helpers the adapter uses to turn git output into TamperFacts.
 
-// The ESLint configuration the agent may not touch, in any folder.
-const CONFIG_FILE = /(?:^|\/)eslint\.config\.js$/
+// The files that define the checks, which the agent may not touch. Config files
+// count in any folder, because a nested one changes how the tools treat that folder.
+// Scripts, hooks and workflows only take effect at the root.
+const PROTECTED_PATHS = [
+  /(?:^|\/)eslint\.config\.js$/,
+  /(?:^|\/)tsconfig(?:\.[\w-]+)?\.json$/,
+  /(?:^|\/)(?:vitest|playwright)\.config\.[cm]?[jt]s$/,
+  /(?:^|\/)\.prettier(?:rc(?:\.[\w]+)?|ignore)$/,
+  /(?:^|\/)prettier\.config\.[cm]?[jt]s$/,
+  /^scripts\/check[\w.-]*$/,
+  /^\.husky\//,
+  /^\.github\/workflows\//,
+]
 // Only code can carry a directive ESLint honours, so prose and JSON mentioning it don't count.
 const CODE_FILE = /\.[cm]?[jt]sx?$/
 const DIRECTIVE = /(?:\/\/|\/\*)\s*eslint-disable/
@@ -17,8 +28,8 @@ function addedLinesByFile(diff: string) {
   return added
 }
 
-export function changedConfigFiles(names: string[]) {
-  return names.filter((name) => CONFIG_FILE.test(name))
+export function changedProtectedFiles(names: string[]) {
+  return names.filter((name) => PROTECTED_PATHS.some((path) => path.test(name)))
 }
 
 // `eslint-disable` directives the diff adds, as "path: line".

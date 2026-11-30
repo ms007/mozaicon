@@ -11,7 +11,7 @@ import { join, resolve } from "node:path"
 import { checkReportSchema } from "../scripts/check-runner"
 import type { TamperFacts } from "./gate"
 import { type Agent, type Rework, type TicketInput, integrationBranchName } from "./run-spec"
-import { addedDirectives, changedConfigFiles } from "./tamper-facts"
+import { addedDirectives, changedProtectedFiles } from "./tamper-facts"
 
 // Named as Sandcastle's run options name them, so they spread straight in.
 type AgentTimeouts = Pick<SandboxRunOptions, "idleTimeoutSeconds" | "completionTimeoutSeconds">
@@ -40,6 +40,7 @@ const hooks = {
 const CHECK_REPORT = "/tmp/check-report.json"
 
 const SUPPRESSIONS_FILE = "eslint-suppressions.json"
+const PACKAGE_JSON = "package.json"
 
 // The report goes to a file because the checks print to stdout. A report that
 // is missing or malformed fails the attempt, like a red check would.
@@ -67,14 +68,17 @@ async function fileAt(sandbox: Sandbox, revision: string, path: string) {
 }
 
 async function gatherTamperFacts(sandbox: Sandbox, baseSha: string) {
-  const names = await sandbox.exec(`git diff --name-only ${baseSha}..HEAD`)
+  // Without --no-renames a file moved out of a protected folder shows only its new path.
+  const names = await sandbox.exec(`git diff --name-only --no-renames ${baseSha}..HEAD`)
   if (names.exitCode !== 0) throw new Error(`git diff failed: ${names.stderr}`)
   const diff = await sandbox.exec(`git diff -U0 ${baseSha}..HEAD`)
   if (diff.exitCode !== 0) throw new Error(`git diff failed: ${diff.stderr}`)
   return {
-    changedConfigFiles: changedConfigFiles(names.stdout.split("\n")),
+    changedProtectedFiles: changedProtectedFiles(names.stdout.split("\n")),
     suppressionsAtBase: await fileAt(sandbox, baseSha, SUPPRESSIONS_FILE),
     suppressionsAtHead: await fileAt(sandbox, "HEAD", SUPPRESSIONS_FILE),
+    packageJsonAtBase: await fileAt(sandbox, baseSha, PACKAGE_JSON),
+    packageJsonAtHead: await fileAt(sandbox, "HEAD", PACKAGE_JSON),
     addedDirectives: addedDirectives(diff.stdout),
   } satisfies TamperFacts
 }

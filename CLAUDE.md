@@ -127,6 +127,8 @@ Patterns that recurred in past sessions and cost real turns. Apply them by defau
 
 Test at the layer where the logic lives, smallest first: pure logic → component → e2e. Layer table, golden-file conventions, and Jotai test helpers → `docs/testing.md`.
 
+- **Don't remove, skip or weaken a test unless the task calls for it.** No `.skip`, `.todo` or narrowed `include`/`exclude`, and no assertion loosened until it passes. A red test points at the code.
+
 ## Common Tasks
 
 Before starting, open the matching doc — it has the full walkthrough.

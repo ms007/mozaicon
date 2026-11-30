@@ -359,7 +359,7 @@ pnpm test:e2e --ui     # Playwright UI mode
 - ❌ **Don't use `waitFor` without a reason.** If you need it in a unit test, the code is probably doing something async that should be explicit.
 - ❌ **Don't mock the store.** Use a real `createStore()` with seeded state — it's just as easy and far more realistic.
 - ❌ **Don't snapshot React component trees.** They're noisy and break on trivial changes. Snapshot the SVG output instead.
-- ❌ **Don't skip tests with `.skip` "temporarily".** Either delete the test or fix it. Skipped tests rot.
+- ❌ **Don't skip tests with `.skip` "temporarily".** Fix the test, or delete it together with the behaviour it covers. Skipped tests rot.
 
 ## CI
 

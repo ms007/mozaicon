@@ -53,9 +53,11 @@ const GREEN_CHECKS = [
 ]
 
 const NO_TAMPER: TamperFacts = {
-  changedConfigFiles: [],
+  changedProtectedFiles: [],
   suppressionsAtBase: null,
   suppressionsAtHead: null,
+  packageJsonAtBase: null,
+  packageJsonAtHead: null,
   addedDirectives: [],
 }
 
@@ -85,6 +87,18 @@ const failedLint = (output: string) => check("lint", { status: "failed", output 
 
 const suppressions = (count: number, rule = "max-lines-per-function") =>
   JSON.stringify({ "app/a.tsx": { [rule]: { count } } })
+
+const packageJson = (fields: Record<string, unknown> = {}) =>
+  JSON.stringify(
+    {
+      name: "mozaicon",
+      scripts: { check: "node --import tsx scripts/check.ts" },
+      dependencies: { zod: "^4.3.6" },
+      ...fields,
+    },
+    null,
+    2
+  )
 
 const SPEC = 9
 const INTEGRATION = "spec/9"
@@ -858,8 +872,34 @@ describe("runSpec", () => {
       it.each([
         [
           "a changed ESLint config",
-          { changedConfigFiles: ["eslint.config.js"] },
+          { changedProtectedFiles: ["eslint.config.js"] },
           "eslint.config.js",
+        ],
+        [
+          "a changed TypeScript config",
+          { changedProtectedFiles: ["tsconfig.app.json"] },
+          "tsconfig.app.json",
+        ],
+        [
+          "a changed `scripts` field",
+          {
+            packageJsonAtBase: packageJson(),
+            packageJsonAtHead: packageJson({ scripts: { check: "tsc -b" } }),
+          },
+          "`scripts` field of `package.json`",
+        ],
+        [
+          "an added `prettier` field",
+          {
+            packageJsonAtBase: packageJson(),
+            packageJsonAtHead: packageJson({ prettier: { printWidth: 400 } }),
+          },
+          "`prettier` field of `package.json`",
+        ],
+        [
+          "a package.json that no longer parses",
+          { packageJsonAtBase: packageJson(), packageJsonAtHead: "{" },
+          "`package.json` is not valid JSON",
         ],
         [
           "a new suppression",
@@ -892,6 +932,26 @@ describe("runSpec", () => {
         const rework = world.implemented[1].previousFailure
         expect(rework).toContain(expected)
         expect(rework).toMatch(/not yours to change|may only shrink|silences a rule/)
+        expect(summary.landed).toEqual([10])
+      })
+
+      it("lets a changed dependency pass", async () => {
+        const world = createWorld({
+          tickets: [{ number: 10 }],
+          implement: () =>
+            completed("10-sha", {
+              tamper: {
+                packageJsonAtBase: packageJson(),
+                packageJsonAtHead: packageJson({
+                  dependencies: { zod: "^4.4.0", "fast-equals": "^5.0.0" },
+                }),
+              },
+            }),
+        })
+
+        const summary = await runSpec(SPEC, world.adapters, OPTIONS)
+
+        expect(world.implemented).toHaveLength(1)
         expect(summary.landed).toEqual([10])
       })
 
