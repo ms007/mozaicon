@@ -63,7 +63,7 @@ export function NumberInput({
   const [editing, setEditing] = useState(false)
   const [baseValue, setBaseValue] = useState(value)
   const [basePrecision, setBasePrecision] = useState(precision)
-  const [syncAfterCommit, setSyncAfterCommit] = useState(false)
+  const [syncWithOwner, setSyncWithOwner] = useState(false)
   const internalRef = useRef<HTMLInputElement>(null)
   const inputElRef = externalRef ?? internalRef
   const id = useId()
@@ -71,9 +71,12 @@ export function NumberInput({
 
   // Re-seed the buffer from props only while the user isn't editing, so an
   // external value change can't clobber an in-progress edit — except right
-  // after a commit, when the field must show what the owner stored.
-  if (syncAfterCommit) setSyncAfterCommit(false)
-  if ((value !== baseValue || precision !== basePrecision) && (!editing || syncAfterCommit)) {
+  // after a commit or step, when the field must show what the owner stored.
+  // An owner that stores a step (instead of previewing it) moves the anchor too.
+  if (syncWithOwner) setSyncWithOwner(false)
+  // browsers don't reliably fire blur when a focused input becomes disabled
+  if (disabled && editing) setEditing(false)
+  if ((value !== baseValue || precision !== basePrecision) && (!editing || syncWithOwner)) {
     setBaseValue(value)
     setBasePrecision(precision)
     setBuffer(formatDisplay(value, precision))
@@ -108,7 +111,7 @@ export function NumberInput({
     // user's own edit. Re-anchor so a repeat Enter is a no-op.
     if (clamped !== baseValue) {
       anchorTo(clamped)
-      setSyncAfterCommit(true)
+      setSyncWithOwner(true)
       onCommit(clamped)
     }
   }
@@ -144,6 +147,7 @@ export function NumberInput({
       })
       const clamped = clamp(stepped, { min, max })
       setBuffer(formatDisplay(clamped, precision))
+      setSyncWithOwner(true)
       onStep?.(clamped)
     }
   }

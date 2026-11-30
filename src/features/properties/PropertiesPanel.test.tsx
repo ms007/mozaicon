@@ -408,6 +408,20 @@ describe('PropertiesPanel', () => {
 
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
+
+    it('shows the next selection after the focused field was disabled by an empty selection', async () => {
+      const { store } = renderPanel(testDoc, ['r1'])
+
+      await userEvent.click(field('H'))
+      act(() => {
+        store.set(selectShapesCommand, [])
+      })
+      act(() => {
+        store.set(selectShapesCommand, ['r2'])
+      })
+
+      expect(field('H')).toHaveValue('12')
+    })
   })
 
   describe('arrow-step live preview', () => {
@@ -1157,6 +1171,21 @@ describe('PropertiesPanel', () => {
 
       expect(field('Smoothing')).toHaveValue('52')
       expect(smoothingOf(store)).toBe(52)
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+    })
+
+    it('commits a typed value equal to the pre-step value after a step', async () => {
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.click(field('Smoothing'))
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.clear(field('Smoothing'))
+      await userEvent.type(field('Smoothing'), '50')
+      await userEvent.keyboard('{Enter}')
+
+      expect(field('Smoothing')).toHaveValue('50')
+      expect(smoothingOf(store)).toBe(50)
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
     })
 

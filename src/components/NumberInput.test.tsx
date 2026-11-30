@@ -520,6 +520,43 @@ describe('NumberInput', () => {
       expect(input()).toHaveValue('123')
     })
 
+    it('anchors to a stepped value the owner stores, so typing the old value commits', async () => {
+      function StoresSteps() {
+        const [value, setValue] = useState(10)
+        return <NumberInput value={value} label="Width" onStep={setValue} onCommit={onCommit} />
+      }
+      const onCommit = vi.fn()
+      render(<StoresSteps />)
+
+      await userEvent.click(input())
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.clear(input())
+      await userEvent.type(input(), '10')
+      await userEvent.keyboard('{Enter}')
+
+      expect(onCommit).toHaveBeenCalledExactlyOnceWith(10)
+    })
+
+    it('keeps the anchor on a previewed step, so Enter commits the step', async () => {
+      const onCommit = vi.fn()
+      renderInput({ value: 10, onStep: () => undefined, onCommit })
+
+      await userEvent.click(input())
+      await userEvent.keyboard('{ArrowUp}{Enter}')
+
+      expect(onCommit).toHaveBeenCalledExactlyOnceWith(11)
+    })
+
+    it('follows value again after being disabled while focused', async () => {
+      const { rerender } = render(<NumberInput {...defaults} value={10} />)
+
+      await userEvent.click(input())
+      rerender(<NumberInput {...defaults} value={undefined} disabled />)
+      rerender(<NumberInput {...defaults} value={20} />)
+
+      expect(input()).toHaveValue('20')
+    })
+
     it('restores the value and anchor on an invalid commit', async () => {
       const onCommit = vi.fn()
       renderInput({ value: 10, onCommit })
