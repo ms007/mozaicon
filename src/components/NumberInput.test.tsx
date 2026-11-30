@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { NumberInput, type NumberInputProps } from '@/components/NumberInput'
@@ -12,6 +13,21 @@ const defaults: NumberInputProps = {
 
 function renderInput(overrides: Partial<NumberInputProps> = {}) {
   return render(<NumberInput {...defaults} {...overrides} />)
+}
+
+function Stored({ initial, onCommit, ...rest }: Partial<NumberInputProps> & { initial: number }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <NumberInput
+      {...defaults}
+      {...rest}
+      value={value}
+      onCommit={(v) => {
+        setValue(v)
+        onCommit?.(v)
+      }}
+    />
+  )
 }
 
 function input() {
@@ -106,16 +122,32 @@ describe('NumberInput', () => {
       expect(onCommit).not.toHaveBeenCalled()
     })
 
-    it('restores the live onChange preview to value on Escape', async () => {
-      const onChange = vi.fn()
-      renderInput({ value: 10, step: 1, onChange })
+    it('fires onPreviewEnd on Escape after a step, without onCommit', async () => {
+      const onStep = vi.fn()
+      const onPreviewEnd = vi.fn()
+      const onCommit = vi.fn()
+      renderInput({ value: 10, step: 1, onStep, onPreviewEnd, onCommit })
 
       input().focus()
       await userEvent.keyboard('{ArrowUp}')
-      expect(onChange).toHaveBeenLastCalledWith(11)
+      expect(onStep).toHaveBeenLastCalledWith(11)
 
       await userEvent.keyboard('{Escape}')
-      expect(onChange).toHaveBeenLastCalledWith(10)
+      expect(onPreviewEnd).toHaveBeenCalledTimes(1)
+      expect(onCommit).not.toHaveBeenCalled()
+      expect(input()).toHaveValue('10')
+    })
+
+    it('selects the restored text on Escape', async () => {
+      renderInput({ value: 10 })
+
+      await userEvent.clear(input())
+      await userEvent.type(input(), '99')
+      await userEvent.keyboard('{Escape}')
+
+      const el = input() as HTMLInputElement
+      expect(el.selectionStart).toBe(0)
+      expect(el.selectionEnd).toBe(2)
     })
   })
 
@@ -219,7 +251,7 @@ describe('NumberInput', () => {
   describe('clamp on commit', () => {
     it('clamps typed value above max on commit', async () => {
       const onCommit = vi.fn()
-      renderInput({ value: 10, max: 100, onCommit })
+      render(<Stored initial={10} max={100} onCommit={onCommit} />)
 
       await userEvent.clear(input())
       await userEvent.type(input(), '200')
@@ -231,7 +263,7 @@ describe('NumberInput', () => {
 
     it('clamps typed value below min on commit', async () => {
       const onCommit = vi.fn()
-      renderInput({ value: 10, min: 0, onCommit })
+      render(<Stored initial={10} min={0} onCommit={onCommit} />)
 
       await userEvent.clear(input())
       await userEvent.type(input(), '-5')
@@ -295,35 +327,222 @@ describe('NumberInput', () => {
     })
   })
 
-  describe('onChange (live preview)', () => {
-    it('fires onChange on every valid keystroke', async () => {
-      const onChange = vi.fn()
-      renderInput({ value: 10, onChange })
+  describe('onStep (arrow-step preview)', () => {
+    it('never fires onStep while typing', async () => {
+      const onStep = vi.fn()
+      renderInput({ value: 10, onStep })
 
       await userEvent.clear(input())
       await userEvent.type(input(), '5')
 
-      expect(onChange).toHaveBeenCalledWith(5)
+      expect(onStep).not.toHaveBeenCalled()
     })
 
-    it('fires onChange on arrow step', async () => {
-      const onChange = vi.fn()
-      renderInput({ value: 10, step: 1, onChange })
+    it('fires onStep on ArrowUp and ArrowDown', async () => {
+      const onStep = vi.fn()
+      renderInput({ value: 10, step: 1, onStep })
 
       input().focus()
       await userEvent.keyboard('{ArrowUp}')
+      expect(onStep).toHaveBeenLastCalledWith(11)
 
-      expect(onChange).toHaveBeenCalledWith(11)
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+      expect(onStep).toHaveBeenLastCalledWith(9)
+      expect(onStep).toHaveBeenCalledTimes(3)
     })
 
-    it('clamps the previewed value while typing past max', async () => {
-      const onChange = vi.fn()
-      renderInput({ value: 10, max: 100, onChange })
+    it('fires onStep with the clamped value', async () => {
+      const onStep = vi.fn()
+      renderInput({ value: 1, step: 1, min: 0, onStep })
+
+      input().focus()
+      await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
+
+      expect(onStep).toHaveBeenLastCalledWith(0)
+    })
+  })
+
+  describe('absent value', () => {
+    it('is empty and shows the placeholder', () => {
+      renderInput({ value: undefined, placeholder: 'Mixed' })
+
+      expect(input()).toHaveValue('')
+      expect(input()).toHaveAttribute('placeholder', 'Mixed')
+    })
+
+    it('does nothing on an arrow key without a parseable buffer', async () => {
+      const onStep = vi.fn()
+      renderInput({ value: undefined, onStep })
+
+      input().focus()
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.type(input(), 'abc')
+      await userEvent.keyboard('{ArrowDown}')
+
+      expect(onStep).not.toHaveBeenCalled()
+      expect(input()).toHaveValue('abc')
+    })
+
+    it('steps from a typed buffer', async () => {
+      const onStep = vi.fn()
+      renderInput({ value: undefined, onStep })
+
+      await userEvent.type(input(), '4')
+      await userEvent.keyboard('{ArrowUp}')
+
+      expect(onStep).toHaveBeenCalledWith(5)
+    })
+
+    it('commits a typed number', async () => {
+      const onCommit = vi.fn()
+      renderInput({ value: undefined, onCommit })
+
+      await userEvent.type(input(), '7')
+      await userEvent.keyboard('{Enter}')
+
+      expect(onCommit).toHaveBeenCalledWith(7)
+    })
+
+    it('restores the empty field on an empty commit without onCommit', async () => {
+      const onCommit = vi.fn()
+      renderInput({ value: undefined, onCommit })
+
+      input().focus()
+      await userEvent.keyboard('{Enter}')
+      await userEvent.tab()
+
+      expect(input()).toHaveValue('')
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('onPreviewEnd (edit end)', () => {
+    function recorder() {
+      const calls: string[] = []
+      return {
+        calls,
+        onPreviewEnd: () => calls.push('end'),
+        onCommit: (v: number) => calls.push(`commit:${String(v)}`),
+      }
+    }
+
+    it('fires on Enter before onCommit', async () => {
+      const r = recorder()
+      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
 
       await userEvent.clear(input())
-      await userEvent.type(input(), '200')
+      await userEvent.type(input(), '12')
+      await userEvent.keyboard('{Enter}')
 
-      expect(onChange).toHaveBeenLastCalledWith(100)
+      expect(r.calls).toEqual(['end', 'commit:12'])
+    })
+
+    it('fires on blur before onCommit', async () => {
+      const r = recorder()
+      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
+
+      await userEvent.clear(input())
+      await userEvent.type(input(), '12')
+      await userEvent.tab()
+
+      expect(r.calls).toEqual(['end', 'commit:12'])
+    })
+
+    it('fires on Escape', async () => {
+      const r = recorder()
+      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
+
+      input().focus()
+      await userEvent.keyboard('{Escape}')
+
+      expect(r.calls).toEqual(['end'])
+    })
+
+    it('fires on Enter even without a commit', async () => {
+      const r = recorder()
+      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
+
+      input().focus()
+      await userEvent.keyboard('{Enter}')
+
+      expect(r.calls).toEqual(['end'])
+    })
+  })
+
+  describe('sync with value', () => {
+    function Rounding({ initial }: { initial: number }) {
+      const [value, setValue] = useState(initial)
+      return (
+        <NumberInput
+          value={value}
+          label="Width"
+          onCommit={(v) => {
+            setValue(Math.round(v * 100) / 100)
+          }}
+        />
+      )
+    }
+
+    it('shows the next value after a commit while focused', async () => {
+      render(<Rounding initial={10} />)
+
+      await userEvent.clear(input())
+      await userEvent.type(input(), '10.126')
+      await userEvent.keyboard('{Enter}')
+
+      expect(input()).toHaveFocus()
+      expect(input()).toHaveValue('10.13')
+    })
+
+    it('leaves the buffer alone on an outside change while focused', async () => {
+      const { rerender } = render(<NumberInput {...defaults} value={10} />)
+
+      await userEvent.clear(input())
+      await userEvent.type(input(), '15')
+      rerender(<NumberInput {...defaults} value={20} />)
+
+      expect(input()).toHaveValue('15')
+    })
+
+    it('leaves the buffer alone on an outside change after a settled commit', async () => {
+      function WithOutside({ outside }: { outside?: number }) {
+        const [value, setValue] = useState(10)
+        return <NumberInput value={outside ?? value} label="Width" onCommit={setValue} />
+      }
+      const { rerender } = render(<WithOutside />)
+
+      await userEvent.clear(input())
+      await userEvent.type(input(), '12')
+      await userEvent.keyboard('{Enter}')
+      await userEvent.type(input(), '3')
+      rerender(<WithOutside outside={40} />)
+
+      expect(input()).toHaveValue('123')
+    })
+
+    it('restores the value and anchor on an invalid commit', async () => {
+      const onCommit = vi.fn()
+      renderInput({ value: 10, onCommit })
+
+      await userEvent.clear(input())
+      await userEvent.type(input(), 'abc')
+      await userEvent.keyboard('{Enter}')
+      await userEvent.tab()
+
+      expect(input()).toHaveValue('10')
+      expect(onCommit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('data-slot', () => {
+    it('defaults to number-input', () => {
+      const { container } = renderInput()
+      expect(container.firstElementChild).toHaveAttribute('data-slot', 'number-input')
+    })
+
+    it('renders a passed data-slot on the root', () => {
+      const { container } = renderInput({ 'data-slot': 'geometry-field' })
+      expect(container.firstElementChild).toHaveAttribute('data-slot', 'geometry-field')
     })
   })
 })

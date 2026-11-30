@@ -118,7 +118,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Fields
 
-**NumberInput** — The labeled numeric property field (`src/components/NumberInput.tsx`) with a draft-then-commit buffer: one `onCommit` on Enter/blur, optional `onChange` for live preview, modifier-stepped arrows (Shift ×10, Alt fine). Value-neutral — knows nothing about shapes or commands.
+**NumberInput** — The labeled numeric property field (`src/components/NumberInput.tsx`) with a draft-then-commit buffer: one `onCommit` on Enter/blur, then the buffer follows the next `value` even while focused. `onStep` fires only on ArrowUp/ArrowDown (Shift ×10, Alt fine) for arrow-step preview — typing never previews. `onPreviewEnd` fires before `onCommit` whenever an edit ends (Enter, blur, Escape). An absent `value` leaves the field empty with a `placeholder`; an empty or unparseable entry restores `value`. Value-neutral — knows nothing about shapes or commands.
 
 ## History
 

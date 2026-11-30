@@ -67,6 +67,39 @@ export const Disabled: Story = {
   render: (args) => <Stateful {...args} />,
 }
 
+export const AbsentValue: Story = {
+  args: { value: undefined, placeholder: 'Mixed', label: 'Width', prefix: 'W', onCommit: noop },
+  render: (args) => <Stateful {...args} />,
+}
+
+function StepPreview() {
+  const [value, setValue] = useState(48)
+  const [preview, setPreview] = useState<number | null>(null)
+  return (
+    <div className="flex flex-col gap-2">
+      <NumberInput
+        value={value}
+        onCommit={setValue}
+        onStep={setPreview}
+        onPreviewEnd={() => {
+          setPreview(null)
+        }}
+        label="Width"
+        prefix="W"
+        min={0}
+      />
+      <p className="text-muted-foreground text-xs">
+        stored {value} · preview {preview ?? '—'}
+      </p>
+    </div>
+  )
+}
+
+export const ArrowStepPreview: Story = {
+  args: { value: 0, label: 'Width', onCommit: noop },
+  render: () => <StepPreview />,
+}
+
 function AxisGroup() {
   const [x, setX] = useState(100)
   const [y, setY] = useState(200)
