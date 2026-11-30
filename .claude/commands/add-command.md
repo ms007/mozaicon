@@ -1,7 +1,7 @@
 ---
 description: Add a new undoable command to the store
 argument-hint: <commandName>
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash(npm run check)
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash(pnpm check)
 ---
 
 # Add Command: $ARGUMENTS
@@ -34,7 +34,7 @@ Read:
 - **Never call `set(activeIconAtom, ...)` from a component.** Commands are the only path.
 - **Don't add side effects inside `apply`.** If you need them, use a separate effect atom.
 - **The label string is user-visible** (shown in undo history UI). Make it a clean verb phrase like "Move shape" or "Change fill".
-- Run `npm run check` before reporting done.
+- Run `pnpm check` before reporting done.
 
 ## Report back
 

@@ -1,6 +1,6 @@
 ---
 description: Run a full health check on the repo and report findings
-allowed-tools: Read, Glob, Grep, Bash(npm run check), Bash(npm run test:e2e), Bash(git status), Bash(git log:*), Bash(git diff:*)
+allowed-tools: Read, Glob, Grep, Bash(pnpm check), Bash(pnpm test:e2e), Bash(git status), Bash(git log:*), Bash(git diff:*)
 ---
 
 # Health Check
@@ -11,8 +11,8 @@ Run a full health check on the repo and report findings.
 
 Execute in order and report the result of each:
 
-1. `npm run check` — types + lint + unit tests
-2. `npm run test:e2e` — end-to-end tests (skip if it requires a manual dev server; note that instead)
+1. `pnpm check` — types + lint + unit tests
+2. `pnpm test:e2e` — end-to-end tests (skip if it requires a manual dev server; note that instead)
 3. `git status` — any uncommitted changes?
 4. `git log --oneline -10` — recent commits context
 
@@ -38,8 +38,8 @@ After running, answer:
 ## Health Check
 
 ### Commands
-- `npm run check`: PASS / FAIL (details)
-- `npm run test:e2e`: PASS / FAIL / SKIPPED (why)
+- `pnpm check`: PASS / FAIL (details)
+- `pnpm test:e2e`: PASS / FAIL / SKIPPED (why)
 
 ### Findings
 (bullet list, highest-priority first)

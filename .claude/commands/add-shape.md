@@ -44,6 +44,6 @@ Implement the new shape type following every step in `docs/shapes.md`. Each capa
 When done, summarize:
 
 - Which files you created or modified
-- How `npm run check` finished (pass/fail)
+- How `pnpm check` finished (pass/fail)
 - Any decisions you made that aren't obvious from the code (e.g., how you handled edge cases)
 - Whether a drawing tool was added, or whether it still needs one

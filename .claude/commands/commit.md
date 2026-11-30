@@ -1,12 +1,12 @@
 ---
-description: Verify (npm run check) and commit staged/unstaged changes with a short English message
+description: Verify (pnpm check) and commit staged/unstaged changes with a short English message
 argument-hint: [optional intent hint, any language]
-allowed-tools: Read, Glob, Grep, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(npm run check), AskUserQuestion
+allowed-tools: Read, Glob, Grep, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(pnpm check), AskUserQuestion
 ---
 
 # Commit
 
-Analyze the working tree, validate with `npm run check`, and create one or more commits with short, meaningful English messages. A single approval gate at the end confirms the whole plan.
+Analyze the working tree, validate with `pnpm check`, and create one or more commits with short, meaningful English messages. A single approval gate at the end confirms the whole plan.
 
 Optional intent hint from the user: **$ARGUMENTS**
 
@@ -72,9 +72,9 @@ Decide which files go into the commit(s):
 - Plan would produce more than ~3 commits → ask once globally instead of 5 sub-approvals
 - Anything is unclear
 
-### 5. Validation — `npm run check`
+### 5. Validation — `pnpm check`
 
-Run `npm run check`. On failure: **hard stop, no commit.**
+Run `pnpm check`. On failure: **hard stop, no commit.**
 
 Return a structured summary:
 
@@ -82,7 +82,7 @@ Return a structured summary:
 - Per failure: file path, error type, count
 - Do **not** paste the raw output verbatim if it's long — summarize
 
-Do not attempt auto-fix. Do not run `npm run lint --fix`. The user decides how to resolve failures.
+Do not attempt auto-fix. Do not run `pnpm lint`, because it applies `--fix`. The user decides how to resolve failures.
 
 ### 6. Approval gate (single)
 

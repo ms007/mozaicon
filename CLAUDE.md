@@ -14,6 +14,7 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 - **`docs/shapes.md`** — shape model and how to add a new shape type
 - **`docs/testing.md`** — test layers, golden-file conventions, Jotai test helpers
 - **`docs/ui-primitives.md`** — shadcn vendoring and the `primitives/` wrapper seam
+- **`docs/design-tokens.md`** — token storage in `src/index.css`, the DS ↔ shadcn ↔ Tailwind mapping, theme mechanics
 - **`docs/export.md`** — export pipeline, Export Parity invariant, naming rules, Sticky Export Target
 
 ## Tech Stack
