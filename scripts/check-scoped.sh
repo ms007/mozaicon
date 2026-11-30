@@ -47,7 +47,7 @@ pnpm exec prettier --check --cache --ignore-unknown "${files[@]}"
 
 if [ "${#ts_files[@]}" -gt 0 ]; then
   echo "› eslint"
-  pnpm exec eslint --cache --cache-location node_modules/.cache/eslint/ "${ts_files[@]}"
+  pnpm exec eslint --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/ "${ts_files[@]}"
 
   echo "› vitest related"
   pnpm exec vitest related --run --project unit "${ts_files[@]}"

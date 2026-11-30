@@ -92,7 +92,7 @@ Details (atomFamily, splitAtom, atomWithImmer) → `docs/state.md`; command inte
 
 ### Files
 
-- **Keep files under 300 lines.** Split by responsibility when they grow.
+- **Keep files under 300 lines.** Split by responsibility when they grow. ESLint fails the check above 300 (tests and e2e specs exempt).
 - **One component per file.** Name file same as component (`ShapeInspector.tsx`).
 - **Co-locate tests:** `Foo.tsx` + `Foo.test.tsx` in the same folder.
 - **Docs follow the same budget.** Keep each `docs/*.md` under ~350 lines; when one outgrows it, split by subsystem and add the new doc to Required Reading. Don't restate a doc's content here — CLAUDE.md holds rules and pointers only.
@@ -136,7 +136,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 | Add a gesture           | `docs/gestures.md`      | `src/store/atoms/gestures/registry.ts`                                         |
 | Add a shadcn primitive  | `docs/ui-primitives.md` | `pnpm dlx shadcn@latest add <name>`, then wrap in `src/components/primitives/` |
 | Add an export format    | `docs/export.md`        | `src/features/export/`                                                         |
-| Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (no ad-hoc listeners)                     |
+| Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (one-shot only, see below)                |
 | Write tests             | `docs/testing.md`       | Co-located `*.test.ts` next to source                                          |
 
 ### Debugging canvas issues
@@ -151,9 +151,10 @@ Before starting, open the matching doc — it has the full walkthrough.
 - ❌ Don't manipulate the SVG DOM imperatively (no `ref.current.setAttribute`). React renders it.
 - ❌ Don't add a new state management library. Jotai handles everything here.
 - ❌ Wrong atom granularity in either direction: no monolithic app-state atom, and no subscribing to a large atom to read one field — use small atoms + derived atoms.
-- ❌ Don't use `dangerouslySetInnerHTML` for user SVG content — parse it via DOMParser and validate.
+- ❌ Don't use `dangerouslySetInnerHTML`. For user SVG content, parse it via DOMParser and validate. ESLint rejects the attribute.
 - ❌ Don't bypass the command pattern for "small" changes. Undo/redo depends on it.
 - ❌ Don't import from `@/components/ui/*` outside `src/components/primitives/**`. App code goes through the primitives seam; see `docs/ui-primitives.md`. ESLint will flag it.
+- ❌ Don't add a global `keydown`/`keyup` listener for a one-shot shortcut. It goes in `src/features/shortcuts/registry.ts`. A held-key Gesture (like Nudge) needs its own listener, allowlisted in `eslint.config.js`. ESLint enforces both.
 - ❌ Don't add comments that restate the code. Default is no comment; only the three buckets in `Conventions > Comments` are allowed.
 - ❌ Don't commit without running `pnpm check`.
 

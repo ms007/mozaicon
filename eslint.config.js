@@ -7,6 +7,23 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+const noDangerouslySetInnerHTML = {
+  selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  message:
+    'Do not render raw HTML. Parse user SVG with DOMParser and validate it, then render it as JSX.',
+}
+
+const noKeyListener = {
+  selector:
+    "CallExpression:matches([callee.property.name='addEventListener'], [callee.name='addEventListener'])[arguments.0.value=/^key(down|up)$/]",
+  message:
+    'One-shot shortcuts go through src/features/shortcuts/registry.ts. A held-key Gesture needs its listener allowlisted in eslint.config.js. Use onKeyDown/onKeyUp for component-local keys.',
+}
+
+// Flat config replaces rule options per block instead of merging them, so
+// overrides that drop noKeyListener spread this list.
+const restrictedSyntaxEverywhere = [noDangerouslySetInnerHTML]
+
 export default defineConfig([
   globalIgnores([
     'dist',
@@ -43,7 +60,8 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': ['error', { minimumDescriptionLength: 10 }],
       '@typescript-eslint/consistent-type-definitions': 'off',
-      'max-lines': ['warn', 300],
+      'max-lines': ['error', 300],
+      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere, noKeyListener],
       'simple-import-sort/imports': 'error',
       'simple-import-sort/exports': 'error',
       'no-restricted-imports': [
@@ -86,9 +104,20 @@ export default defineConfig([
     },
   },
   {
+    // Nudge is a held-key Gesture and needs keyup, which the registry can't express.
+    files: [
+      'src/features/shortcuts/useGlobalShortcuts.ts',
+      'src/features/canvas/useNudgeKeyboard.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
+    },
+  },
+  {
     files: ['**/*.test.{ts,tsx}', 'e2e/**'],
     rules: {
       'max-lines': 'off',
+      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },

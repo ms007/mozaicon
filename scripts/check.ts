@@ -23,7 +23,15 @@ const checks: Check[] = [
   { name: 'typecheck', ...exec('tsc', '-b', '--noEmit') },
   {
     name: 'lint',
-    ...exec('eslint', '.', '--cache', '--cache-location', 'node_modules/.cache/eslint/'),
+    ...exec(
+      'eslint',
+      '.',
+      '--max-warnings',
+      '0',
+      '--cache',
+      '--cache-location',
+      'node_modules/.cache/eslint/',
+    ),
   },
   { name: 'format', ...exec('prettier', '--check', '.', '--cache') },
   { name: 'unit', ...vitest('unit') },

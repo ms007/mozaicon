@@ -1,15 +1,20 @@
 ---
 paths:
   - 'src/features/shortcuts/**'
+  - 'src/features/canvas/**'
 ---
 
 # Keyboard Shortcuts
 
 ## Non-negotiables
 
-- **Every shortcut goes through the registry**
-  (`src/features/shortcuts/registry.ts`). No ad-hoc `keydown` listeners on
-  `window` or components.
+- **One-shot shortcuts go through the registry**
+  (`src/features/shortcuts/registry.ts`). Don't add a `keydown` listener
+  for them.
+- **A held-key Gesture (like Nudge) owns its `keydown`/`keyup` listener**,
+  and its file must be on the allowlist in `eslint.config.js`. ESLint
+  rejects the listener anywhere else. Component-local `onKeyDown`/`onKeyUp`
+  props are fine. See @docs/gestures.md § Nudge.
 - **Escape is a priority ladder** with early return after the first matching
   tier (active gesture → active tool → selection). Never combine tiers in
   one press. See @docs/gestures.md § Cancellation & Escape Priority.
