@@ -982,4 +982,147 @@ describe('PropertiesPanel', () => {
       expect(field('Corner Radius')).toHaveValue('0.1')
     })
   })
+  describe.each([
+    { label: 'Corner Radius', expand: false },
+    { label: 'Top Left', expand: true },
+  ])('radius field "$label"', ({ label, expand }) => {
+    const radiusOf = (radii: number[]) => (expand ? radii[0] : radii)
+
+    async function renderRadius(doc: Icon = testDoc, selectedIds: string[] = ['r1']) {
+      const result = renderPanel(doc, selectedIds)
+      if (expand) {
+        await userEvent.click(screen.getByRole('button', { name: 'Expand corner radius' }))
+      }
+      return result
+    }
+
+    function radii(store: ReturnType<typeof renderPanel>['store'], index = 0) {
+      return radiusOf(store.get(activeIconAtom).shapes[index].corners.radii)
+    }
+
+    it('shows the clamped radius after Enter while focused, in one undo step', async () => {
+      const { store } = await renderRadius()
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field(label))
+      await userEvent.type(field(label), '100')
+      await userEvent.keyboard('{Enter}')
+
+      expect(field(label)).toHaveFocus()
+      expect(field(label)).toHaveValue('4')
+      expect(radii(store)).toEqual(expand ? 4 : [4, 4, 4, 4])
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+    })
+
+    it('restores the document value and anchor after an invalid entry', async () => {
+      const { store } = await renderRadius()
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field(label))
+      await userEvent.type(field(label), 'abc')
+      await userEvent.keyboard('{Enter}')
+      expect(field(label)).toHaveValue('0')
+
+      await userEvent.clear(field(label))
+      await userEvent.type(field(label), '0')
+      await userEvent.keyboard('{Enter}')
+
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('restores the document value after an empty entry', async () => {
+      const { store } = await renderRadius()
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field(label))
+      await userEvent.tab()
+
+      expect(field(label)).toHaveValue('0')
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('previews arrow steps and commits them on Enter as one history entry', async () => {
+      const { store } = await renderRadius()
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.click(field(label))
+      await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+
+      expect(field(label)).toHaveValue('2')
+      expect(store.get(cornerRadiusStepDraftAtom)).toEqual({
+        r1: expand ? [2, 0, 0, 0] : [2, 2, 2, 2],
+      })
+      expect(radii(store)).toEqual(expand ? 0 : [0, 0, 0, 0])
+
+      await userEvent.keyboard('{Enter}')
+
+      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
+      expect(radii(store)).toEqual(expand ? 2 : [2, 2, 2, 2])
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+    })
+
+    it('commits arrow steps on blur', async () => {
+      const { store } = await renderRadius()
+
+      await userEvent.click(field(label))
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.tab()
+
+      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
+      expect(radii(store)).toEqual(expand ? 1 : [1, 1, 1, 1])
+    })
+
+    it('removes the preview on Escape', async () => {
+      const { store } = await renderRadius()
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.click(field(label))
+      await userEvent.keyboard('{ArrowUp}{Escape}')
+
+      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
+      expect(field(label)).toHaveValue('0')
+      expect(radii(store)).toEqual(expand ? 0 : [0, 0, 0, 0])
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('stops at 0 when stepping down', async () => {
+      const doc: Icon = {
+        ...testDoc,
+        shapes: [{ ...testDoc.shapes[0], corners: { ...DEFAULT_CORNERS, radii: [3, 3, 3, 3] } }],
+      }
+      const { store } = await renderRadius(doc)
+
+      await userEvent.click(field(label))
+      await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(field(label)).toHaveValue('0')
+
+      await userEvent.keyboard('{Enter}')
+      expect(radii(store)).toEqual(expand ? 0 : [0, 0, 0, 0])
+    })
+
+    it('shows Mixed when the selection disagrees and ignores arrow keys', async () => {
+      const doc: Icon = {
+        ...testDoc,
+        shapes: [
+          { ...testDoc.shapes[0], corners: { ...DEFAULT_CORNERS, radii: [2, 2, 2, 2] } },
+          { ...testDoc.shapes[1], corners: { ...DEFAULT_CORNERS, radii: [3, 3, 3, 3] } },
+          testDoc.shapes[2],
+        ],
+      }
+      const { store } = await renderRadius(doc, ['r1', 'r2'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      expect(field(label)).toHaveValue('')
+      expect(field(label)).toHaveAttribute('placeholder', 'Mixed')
+
+      await userEvent.click(field(label))
+      await userEvent.keyboard('{ArrowUp}')
+
+      expect(field(label)).toHaveValue('')
+      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
+
+      await userEvent.tab()
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+  })
 })
