@@ -34,7 +34,8 @@ jobs:
 
   e2e:
     name: Playwright
-    runs-on: ubuntu-latest
+    # TODO: back to ubuntu-latest once Playwright supports Ubuntu 26.04 (1.59.1 cannot install Chromium deps there)
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +62,8 @@ jobs:
 
   storybook:
     name: Storybook build and story tests
-    runs-on: ubuntu-latest
+    # TODO: back to ubuntu-latest once Playwright supports Ubuntu 26.04 (1.59.1 cannot install Chromium deps there)
+    runs-on: ubuntu-24.04
     needs: check
 
     steps:
