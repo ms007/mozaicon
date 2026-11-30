@@ -1,9 +1,10 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
-import { MIXED, selectionGeometryAtom } from '@/store/atoms/selection-geometry'
+import { selectionGeometryAtom } from '@/store/atoms/selection-geometry'
 
 import { commitGeometryFieldAtom, type GeometryKey } from './commitGeometryField'
+import { fieldValueProps } from './fieldValueProps'
 import { clearGeometryPreviewAtom, previewGeometryFieldAtom } from './previewGeometryField'
 
 type GeometryFieldProps = {
@@ -26,8 +27,7 @@ export function GeometryField({ fieldKey, label }: GeometryFieldProps) {
       className="min-w-0 flex-1"
       label={label}
       prefix={label}
-      value={typeof fieldValue === 'number' ? fieldValue : undefined}
-      placeholder={fieldValue === MIXED ? 'Mixed' : undefined}
+      {...fieldValueProps(fieldValue)}
       min={isSize ? 0 : undefined}
       disabled={geometry == null}
       onStep={(value) => {

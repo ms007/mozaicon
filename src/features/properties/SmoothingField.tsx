@@ -2,8 +2,9 @@ import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
 import { selectionSmoothingAtom } from '@/store/atoms/selection-corner-style'
-import { MIXED } from '@/store/atoms/selection-geometry'
 import { setSmoothingCommand } from '@/store/commands/setSmoothing'
+
+import { fieldValueProps } from './fieldValueProps'
 
 export function SmoothingField() {
   const smoothing = useAtomValue(selectionSmoothingAtom)
@@ -15,8 +16,7 @@ export function SmoothingField() {
       className="min-w-0"
       label="Smoothing"
       suffix="%"
-      value={typeof smoothing === 'number' ? smoothing : undefined}
-      placeholder={smoothing === MIXED ? 'Mixed' : undefined}
+      {...fieldValueProps(smoothing)}
       min={0}
       max={100}
       onStep={dispatch}

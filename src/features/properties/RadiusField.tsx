@@ -2,9 +2,10 @@ import { useSetAtom } from 'jotai'
 import type { ReactNode } from 'react'
 
 import { NumberInput } from '@/components/NumberInput'
-import { type FieldValue, MIXED } from '@/store/atoms/selection-geometry'
+import { type FieldValue } from '@/store/atoms/selection-geometry'
 
 import { commitCornerRadiusFieldAtom, type CornerRadiusFieldKey } from './commitCornerRadiusField'
+import { fieldValueProps } from './fieldValueProps'
 import {
   clearCornerRadiusPreviewAtom,
   previewCornerRadiusFieldAtom,
@@ -30,8 +31,7 @@ export function RadiusField({ fieldKey, label, value, icon, suffix }: RadiusFiel
       label={label}
       prefix={<span className="flex items-center">{icon}</span>}
       suffix={suffix}
-      value={typeof value === 'number' ? value : undefined}
-      placeholder={value === MIXED ? 'Mixed' : undefined}
+      {...fieldValueProps(value)}
       min={0}
       onStep={(next) => {
         previewField({ field: fieldKey, value: next })

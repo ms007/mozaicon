@@ -1,10 +1,10 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
-import { MIXED } from '@/store/atoms/selection-geometry'
 import { selectionStrokeAtom } from '@/store/atoms/selection-stroke'
 
 import { commitStrokeWidthAtom } from './commitStrokeWidth'
+import { fieldValueProps } from './fieldValueProps'
 import { clearStrokePreviewAtom, previewStrokeWidthAtom } from './previewStrokeWidth'
 
 export function StrokeWidthField() {
@@ -22,8 +22,7 @@ export function StrokeWidthField() {
       label="Stroke width"
       prefix="W"
       suffix="px"
-      value={typeof fieldValue === 'number' ? fieldValue : undefined}
-      placeholder={fieldValue === MIXED ? 'Mixed' : undefined}
+      {...fieldValueProps(fieldValue)}
       min={0}
       onStep={previewWidth}
       onPreviewEnd={clearPreview}
