@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { cornerRadiusStepDraftAtom } from '@/store/atoms/gestures/cornerRadiusStep'
+import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
 import { propertyStepDraftAtom } from '@/store/atoms/gestures/propertyStep'
 import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -609,6 +610,139 @@ describe('PropertiesPanel', () => {
       const shapes = store.get(activeIconAtom).shapes
       expect(shapes[0]).toMatchObject({ id: 'r1', x: 3 })
       expect(shapes[1]).toMatchObject({ id: 'r2', x: 3 })
+    })
+  })
+
+  describe('stroke width field', () => {
+    const strokedDoc: Icon = {
+      ...testDoc,
+      shapes: testDoc.shapes.map((shape, i) => ({
+        ...shape,
+        stroke: '#000',
+        strokeWidth: i === 1 ? 3 : 2,
+      })),
+    }
+
+    it('commits on Enter in one undo step and shows the stored value while focused', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field('Stroke width'))
+      await userEvent.type(field('Stroke width'), '4.50')
+      await userEvent.keyboard('{Enter}')
+
+      expect(field('Stroke width')).toHaveFocus()
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 4.5 })
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      expect(field('Stroke width')).toHaveValue('4.5')
+    })
+
+    it('restores the document value and anchor after an invalid entry', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field('Stroke width'))
+      await userEvent.type(field('Stroke width'), 'abc')
+      await userEvent.keyboard('{Enter}')
+      expect(field('Stroke width')).toHaveValue('2')
+
+      await userEvent.clear(field('Stroke width'))
+      await userEvent.type(field('Stroke width'), '2')
+      await userEvent.keyboard('{Enter}')
+
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('restores the document value after an empty entry', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.clear(field('Stroke width'))
+      await userEvent.tab()
+
+      expect(field('Stroke width')).toHaveValue('2')
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('previews arrow steps and commits them on Enter as one history entry', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.click(field('Stroke width'))
+      await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+
+      expect(field('Stroke width')).toHaveValue('4')
+      expect(store.get(paintPreviewDraftAtom)).toEqual({ r1: { strokeWidth: 4 } })
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 2 })
+
+      await userEvent.keyboard('{Enter}')
+
+      expect(store.get(paintPreviewDraftAtom)).toBeNull()
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 4 })
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+    })
+
+    it('commits arrow steps on blur', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+
+      await userEvent.click(field('Stroke width'))
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.tab()
+
+      expect(store.get(paintPreviewDraftAtom)).toBeNull()
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 3 })
+    })
+
+    it('removes the preview on Escape', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      await userEvent.click(field('Stroke width'))
+      await userEvent.keyboard('{ArrowUp}{Escape}')
+
+      expect(store.get(paintPreviewDraftAtom)).toBeNull()
+      expect(field('Stroke width')).toHaveValue('2')
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 2 })
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('stops at 0 when stepping down', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1'])
+
+      await userEvent.click(field('Stroke width'))
+      await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(field('Stroke width')).toHaveValue('0')
+
+      await userEvent.keyboard('{Enter}')
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 0 })
+    })
+
+    it('shows Mixed when the selection disagrees and ignores arrow keys', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1', 'r2'])
+      const stackBefore = store.get(undoStackAtom).length
+
+      expect(field('Stroke width')).toHaveValue('')
+      expect(field('Stroke width')).toHaveAttribute('placeholder', 'Mixed')
+
+      await userEvent.click(field('Stroke width'))
+      await userEvent.keyboard('{ArrowUp}')
+
+      expect(field('Stroke width')).toHaveValue('')
+      expect(store.get(paintPreviewDraftAtom)).toBeNull()
+
+      await userEvent.tab()
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    })
+
+    it('sets every selected shape when a number is typed into Mixed', async () => {
+      const { store } = renderPanel(strokedDoc, ['r1', 'r2'])
+
+      await userEvent.type(field('Stroke width'), '5{Enter}')
+
+      const shapes = store.get(activeIconAtom).shapes
+      expect(shapes[0]).toMatchObject({ strokeWidth: 5 })
+      expect(shapes[1]).toMatchObject({ strokeWidth: 5 })
+      expect(field('Stroke width')).toHaveValue('5')
     })
   })
 
