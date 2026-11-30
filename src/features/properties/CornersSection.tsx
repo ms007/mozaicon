@@ -1,9 +1,8 @@
 import { useAtomValue, useSetAtom } from 'jotai'
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { PanelSection } from '@/components/PanelSection'
 import { Button } from '@/components/primitives/Button'
-import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
 import { Slider } from '@/components/primitives/Slider'
 import { Segmented } from '@/components/Segmented'
 import {
@@ -13,8 +12,6 @@ import {
   CornerTopLeft,
   CornerTopRight,
 } from '@/icons'
-import { clamp, parseNumber, step } from '@/lib/util/number'
-import { cn } from '@/lib/utils'
 import {
   type SelectionCornerRadii,
   selectionCornerRadiiAtom,
@@ -29,6 +26,7 @@ import { setSmoothingCommand } from '@/store/commands/setSmoothing'
 
 import { PropertyRow } from './PropertyRow'
 import { RadiusField } from './RadiusField'
+import { SmoothingField } from './SmoothingField'
 
 function uniformValue(radii: SelectionCornerRadii) {
   const { tl, tr, br, bl } = radii
@@ -55,83 +53,6 @@ function SmoothingControls() {
   const smoothing = useAtomValue(selectionSmoothingAtom)
   const dispatch = useSetAtom(setSmoothingCommand)
 
-  const isMixed = smoothing === MIXED
-  const numericValue = typeof smoothing === 'number' ? smoothing : undefined
-
-  const [buffer, setBuffer] = useState(() => (numericValue != null ? String(numericValue) : ''))
-  const [editing, setEditing] = useState(false)
-  const [baseNumeric, setBaseNumeric] = useState(numericValue)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const id = useId()
-  const labelId = `${id}-smoothing-label`
-
-  if (!editing && numericValue !== baseNumeric) {
-    setBaseNumeric(numericValue)
-    setBuffer(numericValue != null ? String(numericValue) : '')
-  }
-
-  function commitBuffer() {
-    const parsed = parseNumber(buffer)
-    if (parsed == null) {
-      setBuffer(numericValue != null ? String(numericValue) : '')
-      setBaseNumeric(numericValue)
-      return
-    }
-    const clamped = clamp(parsed, { min: 0, max: 100 })
-    setBuffer(String(clamped))
-    if (clamped !== baseNumeric) {
-      setBaseNumeric(clamped)
-      dispatch(clamped)
-    }
-  }
-
-  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      commitBuffer()
-      return
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      setBuffer(numericValue != null ? String(numericValue) : '')
-      setBaseNumeric(numericValue)
-      inputRef.current?.select()
-      return
-    }
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault()
-      const currentValue = parseNumber(buffer) ?? numericValue
-      if (currentValue == null) return
-      const stepped = clamp(
-        step(currentValue, {
-          baseStep: 1,
-          direction: e.key === 'ArrowUp' ? 1 : -1,
-          coarse: e.shiftKey,
-          fine: e.altKey,
-        }),
-        { min: 0, max: 100 },
-      )
-      setBuffer(String(stepped))
-      setBaseNumeric(stepped)
-      dispatch(stepped)
-    }
-  }
-
-  function handleFocus() {
-    setEditing(true)
-    inputRef.current?.select()
-  }
-
-  function handleBlur() {
-    setEditing(false)
-    commitBuffer()
-  }
-
-  function handleSliderChange(values: number[]) {
-    const value = values[0]
-    dispatch(value)
-  }
-
   return (
     <PropertyRow className="mt-1.5">
       <div className="grid grid-cols-2 items-center gap-1.5">
@@ -140,47 +61,13 @@ function SmoothingControls() {
           min={0}
           max={100}
           step={1}
-          value={isMixed ? [0] : [numericValue ?? 0]}
-          onValueChange={handleSliderChange}
+          value={[typeof smoothing === 'number' ? smoothing : 0]}
+          onValueChange={(values) => {
+            dispatch(values[0])
+          }}
           className="min-w-0"
         />
-        <label
-          data-slot="smoothing-field"
-          className={cn(
-            INPUT_SURFACE_CLASSES,
-            'flex min-w-0 items-center gap-1',
-            'transition-colors',
-            'focus-within:border-ring',
-            'has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid',
-          )}
-        >
-          <span id={labelId} className="sr-only">
-            Smoothing
-          </span>
-          <input
-            ref={inputRef}
-            type="text"
-            inputMode="decimal"
-            aria-labelledby={labelId}
-            value={buffer}
-            placeholder={isMixed ? 'Mixed' : undefined}
-            onChange={(e) => {
-              setBuffer(e.target.value)
-            }}
-            onKeyDown={handleKeyDown}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            className={cn(
-              'min-w-0 flex-1 border-0 bg-transparent p-0',
-              INPUT_TEXT_CLASSES,
-              'outline-none',
-              'placeholder:text-muted-foreground placeholder:italic',
-            )}
-          />
-          <span aria-hidden="true" className="text-muted-foreground text-md select-none">
-            %
-          </span>
-        </label>
+        <SmoothingField />
       </div>
     </PropertyRow>
   )
