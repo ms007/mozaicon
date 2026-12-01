@@ -124,4 +124,8 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **History Entry** — One record on the undo/redo stack: `label`, `before`/`after` `Project` snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as project edits. See [`state.md`](./state.md).
 
+**Live Edit** — An edit that writes the document on every change while it is open and ends as at most one _History Entry_. Each change is computed from the document as it stood when the edit began, so stepping back past a clamp restores the original exactly. It ends by commit (one _History Entry_, none if the document is back where it began) or by revert (document restored, history untouched). Distinct from a _Gesture_, which previews through a draft and leaves the document untouched until it commits. _Avoid_: "live preview" for draft-based previews. See [`commands.md`](./commands.md) § Live Edit and [ADR 0001](./adr/0001-live-edits-write-the-document.md).
+
+**Step Run** — The keyboard trigger of a _Live Edit_ in a numeric property field, from the first arrow-key press until no arrow key is held. Blur commits it, Escape while a key is held reverts it.
+
 **Active Gesture** — A _Gesture_ whose draft atom is non-null. While one runs, all commands and undo/redo freeze; Escape cancels (a separate mechanism from undo). See [`gestures.md`](./gestures.md).

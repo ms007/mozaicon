@@ -61,7 +61,7 @@ export function createCommand<Payload>(
 
 Note the asymmetry: `apply` stays **icon-scoped** — shape commands never see the Project — but the history snapshot it pushes is **project-wide** (`beforeProject`/`afterProject`). That's the seam that let multi-icon support land without rewriting any shape command.
 
-Three things this primitive owns and no caller has to think about:
+Three things this primitive owns and no caller has to think about (plus the _Live Edit_ branch, see § Live Edit below):
 
 - **Gesture freeze.** A dispatch during an _Active Gesture_ no-ops, regardless of flavour.
 - **Selection normalisation.** Dedup + z-order sort + stale-id drop happens at the write boundary. Commands return any list; what lands in `selectedIdsAtom` is canonical.
@@ -125,7 +125,7 @@ function useCommitMove() {
 
 ### Icon Commands (`src/store/commands/iconCommands.ts`)
 
-The project-level commands operate on the `Project` itself — outside the icon-scoped `createCommand` contract — so they are built on `createProjectCommand`, a sibling factory next to `createCommand` (same file) that owns the shared protocol once: gesture freeze, before/after project snapshot, selection via `commitSelectionAtom`, one `HistoryEntry`, clear redo. A command's `apply(project, payload)` returns `undefined` for a no-op, or `{ mutate, selectionDoc? }` — `mutate` receives the Immer draft of the project, and `selectionDoc` (when present) is the icon against which the empty selection is committed (`addIconCommand`: the new icon; `switchIconCommand`: the target; `deleteIconCommand`: the successor, only when the deleted icon was active; `renameIconCommand`: omitted, so the selection is untouched). `createCommand`'s apply stays icon-scoped — the two factories are siblings sharing the history-entry shape, not layers of one another.
+The project-level commands operate on the `Project` itself — outside the icon-scoped `createCommand` contract — so they are built on `createProjectCommand`, a sibling factory next to `createCommand` (same file) that owns the shared protocol once: gesture freeze, closing an open _Live Edit_ with commit, before/after project snapshot, selection via `commitSelectionAtom`, one `HistoryEntry`, clear redo. A command's `apply(project, payload)` returns `undefined` for a no-op, or `{ mutate, selectionDoc? }` — `mutate` receives the Immer draft of the project, and `selectionDoc` (when present) is the icon against which the empty selection is committed (`addIconCommand`: the new icon; `switchIconCommand`: the target; `deleteIconCommand`: the successor, only when the deleted icon was active; `renameIconCommand`: omitted, so the selection is untouched). `createCommand`'s apply stays icon-scoped — the two factories are siblings sharing the history-entry shape, not layers of one another.
 
 - **`addIconCommand`** — appends a new empty icon (viewBox inherited from the active icon, default name `Icon ${nextIconNumber}`), bumps `nextIconNumber`, makes it active, clears selection. Combined: one entry.
 - **`switchIconCommand`** — sets `activeIconId` _and_ clears the selection in one entry (Figma page-switch model). No-op when the target is already active or unknown.
@@ -167,6 +167,38 @@ Both meta-commands also restore selection via `restoreSelectionAtom` (`entry.sel
 History stacks are unbounded. Memory cost is bounded in practice by Immer's structural sharing — `before` and `after` reuse every unmodified shape sub-tree — and by the small size of typical icon documents. If long sessions become an observed problem, revisit with data rather than a preemptive cap.
 
 The `label` field on `HistoryEntry` is currently consumed only by tests and dev tooling. When it surfaces in UI later (tooltip on the undo button, history panel, post-undo toast), labels will need an i18n migration — they are hardcoded English strings today.
+
+## Live Edit (`src/store/atoms/live-edit.ts`)
+
+A _Live Edit_ writes the project on every command while it is open and ends as at most one _History Entry_. It exists for numeric property fields (_Step Run_); pointer gestures keep their drafts. Why → [ADR 0001](./adr/0001-live-edits-write-the-document.md).
+
+```ts
+const end = set(beginLiveEditAtom) // opens; commits a Live Edit already open
+set(setStrokeWidthCommand, 3) // writes the project, stacks untouched
+set(setStrokeWidthCommand, 4)
+end('commit') // one History Entry, or none if the project is back at the base
+```
+
+`liveEditAtom` (next to the stacks in `history.ts`) holds `{ token, base, baseSelection, label }`: the project and selection at the start, and the label of the bound command (empty until the first command runs).
+
+**The branch in `createCommand`.** After the gesture freeze, when a Live Edit is open and its label is empty or equal to the command's label, the command binds the label and runs `apply` against the active icon **of the base** with the **base selection**. The result is written over the base: an unchanged icon resets the project to the base by reference, so a net-zero run commits nothing. The returned `selection` is ignored, and neither stack is touched.
+
+**Close rules.** Every one of these ends an open Live Edit with commit before it does its own work, so no foreign change is folded into a Live Edit's entry and nothing silently no-ops:
+
+- a `createCommand` command with a different label (then runs on the normal path as its own entry),
+- every `createProjectCommand` command (create, rename, delete, switch icon; project commands never take part),
+- `undoCommand` and `redoCommand`,
+- `beginLiveEditAtom` itself.
+
+**Outcomes.** `'commit'`: if the project is the base by reference, nothing is recorded. Otherwise one entry is pushed — `before` = base, `after` = current, `selectionBefore` = `selectionAfter` = base selection, the bound label — and redo is cleared. `'revert'`: the project is set back to the base and both stacks stay as they were (redo survives).
+
+**Stale end functions.** The end function is bound to the Live Edit it opened (by `token`). A second call, or a call after another close, does nothing — a late key-up cannot close a newer Live Edit.
+
+**Not a gesture.** An open Live Edit does not block commands and is not part of `isGestureActiveAtom`, which stays the pointer and Nudge gate. `canUndoAtom` is true while it has changed the project (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
+
+**Invariant: payloads are cumulative.** Each command inside a Live Edit is computed from the base, so its payload must describe the whole change since the start. Absolute values (width 27, radius 4) satisfy this by nature. An increment payload (`+1`) cannot take part: three `+1` steps give base + 1, not base + 3. This is what makes a clamp reversible — stepping back past it recomputes from the unclamped original. Pinned in `live-edit.test.ts`.
+
+**Selection.** Commands inside a Live Edit leave the selection unchanged; this is pinned by a test, not a supported feature.
 
 ## Layer Reorder
 

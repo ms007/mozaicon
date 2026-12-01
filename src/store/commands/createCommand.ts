@@ -1,7 +1,8 @@
 import { atom } from 'jotai'
 
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
-import { redoStackAtom, undoStackAtom } from '@/store/atoms/history'
+import { liveEditAtom, redoStackAtom, undoStackAtom } from '@/store/atoms/history'
+import { closeLiveEditAtom } from '@/store/atoms/live-edit'
 import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { commitSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import type { Icon, Project } from '@/types/shapes'
@@ -11,12 +12,29 @@ export type CommandResult = {
   selection?: string[]
 }
 
+function activeIconOf(project: Project): Icon {
+  const icon = project.icons.find((i) => i.id === project.activeIconId)
+  if (!icon) throw new Error(`activeIconId "${project.activeIconId}" not found in project`)
+  return icon
+}
+
 export function createCommand<Payload>(
   label: string,
   apply: (icon: Icon, payload: Payload, selection: string[]) => CommandResult,
 ) {
   return atom(null, (get, set, payload: Payload) => {
     if (get(isGestureActiveAtom)) return
+
+    const edit = get(liveEditAtom)
+    if (edit && (edit.label === '' || edit.label === label)) {
+      if (edit.label === '') set(liveEditAtom, { ...edit, label })
+      const baseIcon = activeIconOf(edit.base)
+      const afterIcon = apply(baseIcon, payload, edit.baseSelection).icon ?? baseIcon
+      set(projectAtom, edit.base)
+      if (afterIcon !== baseIcon) set(activeIconAtom, afterIcon)
+      return
+    }
+    if (edit) set(closeLiveEditAtom, 'commit')
 
     const beforeProject = get(projectAtom)
     const beforeIcon = get(activeIconAtom)
@@ -53,6 +71,7 @@ export function createProjectCommand<Payload = undefined>(
 ) {
   return atom(null, (get, set, ...args: undefined extends Payload ? [] : [Payload]) => {
     if (get(isGestureActiveAtom)) return
+    set(closeLiveEditAtom, 'commit')
 
     const beforeProject = get(projectAtom)
     const selectionBefore = get(selectedIdsAtom)
