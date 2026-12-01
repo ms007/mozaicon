@@ -2,10 +2,11 @@ import { atom } from 'jotai'
 
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
 import { liveEditAtom, redoStackAtom, undoStackAtom } from '@/store/atoms/history'
-import { closeLiveEditAtom } from '@/store/atoms/live-edit'
 import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { commitSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import type { Icon, Project } from '@/types/shapes'
+
+import { closeLiveEditAtom } from './liveEdit'
 
 export type CommandResult = {
   icon?: Icon

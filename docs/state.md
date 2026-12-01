@@ -184,7 +184,7 @@ export const canUndoAtom = atom(/* undo stack non-empty or Live Edit changed, an
 export const canRedoAtom = atom(/* redo stack non-empty, Live Edit unchanged, and no gesture */)
 ```
 
-`liveEditAtom` is the slot for the open _Live Edit_; it is written only by `beginLiveEditAtom` / `closeLiveEditAtom` (`src/store/atoms/live-edit.ts`) and by `createCommand`. Mechanics → [`commands.md`](./commands.md) § Live Edit.
+`liveEditAtom` is the slot for the open _Live Edit_; it is written only by `beginLiveEditAtom` / `closeLiveEditAtom` (`src/store/commands/liveEdit.ts`) and by `createCommand`. Mechanics → [`commands.md`](./commands.md) § Live Edit.
 
 **History is Project-level.** `before`/`after` snapshot the whole `Project` — including `activeIconId` — so icon creation, switching, renaming, and deletion are ordinary entries on the same timeline as shape edits, and undo across an icon switch restores the prior icon as active together with its earlier selection. Immer structural sharing keeps unchanged icons referentially stable between snapshots, so widening the snapshot root from one icon to the project did not change per-entry memory cost in practice.
 

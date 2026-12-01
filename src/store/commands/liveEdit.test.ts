@@ -1,6 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { draftShapeAtom } from '@/store/atoms/draft'
+import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
+import { selectedIdsAtom } from '@/store/atoms/selection'
 import { createCommand } from '@/store/commands/createCommand'
 import { redoCommand, undoCommand } from '@/store/commands/historyCommands'
 import {
@@ -12,10 +16,7 @@ import {
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
 import { seedSelection } from '@/test/seedSelection'
 
-import { canRedoAtom, canUndoAtom } from './history'
-import { beginLiveEditAtom } from './live-edit'
-import { activeIconAtom, projectAtom } from './project'
-import { selectedIdsAtom } from './selection'
+import { beginLiveEditAtom } from './liveEdit'
 
 const setWidthCommand = createCommand<number>('Set width', (icon, width, selection) => {
   const ids = new Set(selection)
@@ -357,5 +358,16 @@ describe('Live Edit', () => {
     expect(widths(store)).toEqual([7, 7])
     store.set(undoCommand)
     expect(widths(store)).toEqual([4, 10])
+  })
+  it('opens nothing during an Active Gesture, and its end function is a no-op', () => {
+    const store = makeStore()
+    store.set(draftShapeAtom, makeRect({ id: '__draft__', name: 'Draft' }))
+    const end = store.set(beginLiveEditAtom)
+    store.set(draftShapeAtom, null)
+
+    store.set(setWidthCommand, 7)
+    end('revert')
+
+    expect(widths(store)).toEqual([7, 7])
   })
 })

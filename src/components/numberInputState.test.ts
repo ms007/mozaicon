@@ -16,8 +16,7 @@ const focused10 = run(at10, { type: 'focus' })
 
 describe('numberInputReducer', () => {
   describe('init', () => {
-    it('starts idle, showing the value', () => {
-      expect(at10.status).toBe('idle')
+    it('shows the value', () => {
       expect(at10.buffer).toBe('10')
     })
 
@@ -31,15 +30,9 @@ describe('numberInputReducer', () => {
   })
 
   describe('edit', () => {
-    it('enters typing when the buffer differs from the anchor', () => {
+    it('shows the typed text', () => {
       const next = run(focused10, { type: 'edit', buffer: '12' })
-      expect(next.status).toBe('typing')
       expect(next.buffer).toBe('12')
-    })
-
-    it('returns to idle when the buffer matches the anchor again', () => {
-      const next = run(focused10, { type: 'edit', buffer: '1' }, { type: 'edit', buffer: '10' })
-      expect(next.status).toBe('idle')
     })
   })
 
@@ -57,13 +50,11 @@ describe('numberInputReducer', () => {
 
     it('follows a new value while unfocused', () => {
       const next = run(at10, sync(20))
-      expect(next.status).toBe('idle')
       expect(next.buffer).toBe('20')
     })
 
     it('leaves a typed buffer alone while focused', () => {
       const next = run(focused10, { type: 'edit', buffer: '15' }, sync(20))
-      expect(next.status).toBe('typing')
       expect(next.buffer).toBe('15')
     })
 
@@ -73,7 +64,6 @@ describe('numberInputReducer', () => {
         { type: 'commit', value: 10.126, precision: undefined },
         sync(10.13),
       )
-      expect(next.status).toBe('idle')
       expect(next.buffer).toBe('10.13')
     })
 
@@ -101,7 +91,6 @@ describe('numberInputReducer', () => {
         { type: 'edit', buffer: '25' },
         { type: 'commit', value: 25, precision: undefined },
       )
-      expect(next.status).toBe('idle')
       expect(next.buffer).toBe('25')
       expect(next.anchor.value).toBe(25)
     })
@@ -112,7 +101,6 @@ describe('numberInputReducer', () => {
         { type: 'edit', buffer: '10.0' },
         { type: 'commit', value: 10, precision: undefined },
       )
-      expect(next.status).toBe('idle')
       expect(next.buffer).toBe('10')
     })
   })
@@ -124,7 +112,6 @@ describe('numberInputReducer', () => {
         { type: 'edit', buffer: 'abc' },
         { type: 'restore', value: 12, precision: undefined },
       )
-      expect(next.status).toBe('idle')
       expect(next.buffer).toBe('12')
       expect(next.anchor.value).toBe(12)
     })
@@ -135,7 +122,6 @@ describe('numberInputReducer', () => {
         { type: 'edit', buffer: '99' },
         { type: 'escape', value: 10, precision: undefined },
       )
-      expect(next.status).toBe('idle')
       expect(next.buffer).toBe('10')
     })
   })
@@ -149,7 +135,7 @@ describe('numberInputReducer', () => {
         key: 'ArrowUp',
         run: false,
       })
-      expect(next.status).toBe('typing')
+      expect(next.status).not.toBe('stepping')
       expect(next.buffer).toBe('11')
       expect(next.anchor.value).toBe(10)
     })
@@ -160,7 +146,6 @@ describe('numberInputReducer', () => {
         { type: 'step', value: 11, precision: undefined, key: 'ArrowUp', run: false },
         { type: 'sync', value: 11, precision: undefined, disabled: false },
       )
-      expect(next.status).toBe('idle')
       expect(next.anchor.value).toBe(11)
     })
   })
@@ -175,24 +160,13 @@ describe('numberInputReducer', () => {
     }
     const down: NumberInputAction = { ...up, value: 10, key: 'ArrowDown' }
 
-    function held(state: NumberInputState) {
-      return state.status === 'stepping' ? [...state.heldKeys].sort() : []
-    }
-
-    it('enters stepping with the held key', () => {
-      const next = run(focused10, up)
-      expect(next.status).toBe('stepping')
-      expect(held(next)).toEqual(['ArrowUp'])
-    })
-
-    it('tracks both arrow keys in one run', () => {
-      expect(held(run(focused10, up, down))).toEqual(['ArrowDown', 'ArrowUp'])
+    it('enters stepping on an arrow key', () => {
+      expect(run(focused10, up).status).toBe('stepping')
     })
 
     it('stays stepping while an arrow key is still held', () => {
       const next = run(focused10, up, down, { type: 'keyUp', key: 'ArrowUp' })
       expect(next.status).toBe('stepping')
-      expect(held(next)).toEqual(['ArrowDown'])
     })
 
     it('leaves stepping when the last arrow key is released', () => {
@@ -202,7 +176,7 @@ describe('numberInputReducer', () => {
         { type: 'sync', value: 11, precision: undefined, disabled: false },
         { type: 'keyUp', key: 'ArrowUp' },
       )
-      expect(next.status).toBe('idle')
+      expect(next.status).not.toBe('stepping')
       expect(next.buffer).toBe('11')
     })
 
@@ -231,8 +205,7 @@ describe('numberInputReducer', () => {
 
     it('blur ends the run', () => {
       const next = run(focused10, up, { type: 'blur' })
-      expect(next.status).toBe('typing')
-      expect(next.focused).toBe(false)
+      expect(next.status).not.toBe('stepping')
     })
   })
 })

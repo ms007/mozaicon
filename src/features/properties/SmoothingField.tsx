@@ -1,8 +1,8 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
-import { beginLiveEditAtom } from '@/store/atoms/live-edit'
 import { selectionSmoothingAtom } from '@/store/atoms/selection-corner-style'
+import { beginLiveEditAtom } from '@/store/commands/liveEdit'
 import { setSmoothingCommand } from '@/store/commands/setSmoothing'
 
 import { fieldValueProps } from './fieldValueProps'

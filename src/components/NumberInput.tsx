@@ -142,13 +142,8 @@ export function NumberInput({
         fineStep: effectiveFineStep,
       })
       const clamped = clamp(stepped, { min, max })
-      if (onStepRun) {
-        endRunRef.current ??= onStepRun()
-        dispatch({ type: 'step', value: clamped, precision, key: e.key, run: true })
-        if (clamped !== value) onCommit(clamped)
-        return
-      }
-      dispatch({ type: 'step', value: clamped, precision, key: e.key, run: false })
+      if (onStepRun) endRunRef.current ??= onStepRun()
+      dispatch({ type: 'step', value: clamped, precision, key: e.key, run: onStepRun != null })
       if (clamped !== value) onCommit(clamped)
     }
   }

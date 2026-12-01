@@ -15,7 +15,16 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
 - **All mutations go through commands.** Never call `set` on a primitive atom
   from a component. Dispatch via command atoms in `src/store/commands/`. Undo
   and redo depend on this — bypassing it silently breaks history.
-- **Use the `createCommand` helper.** Don't write raw write-only atoms.
+- **Use the `createCommand` helper.** Don't write raw write-only atoms. The
+  only exceptions are the history meta-operations: `undoCommand`,
+  `redoCommand`, `beginLiveEditAtom` and `closeLiveEditAtom`.
+- **Close an open Live Edit first.** Any path that pushes a History Entry or
+  rewinds history starts with `set(closeLiveEditAtom, 'commit')`, otherwise a
+  foreign change folds into the Live Edit's entry. Only `createCommand`,
+  `beginLiveEditAtom` and `closeLiveEditAtom` write `liveEditAtom`.
+- **Live Edit payloads are cumulative.** A command that can run inside a Live
+  Edit takes absolute values (width 27), never increments (`+1`): each call is
+  computed from the base. See @docs/commands.md § Live Edit.
 - **Every command needs tests:** at least one happy path and one no-op case.
 - **Never manipulate the SVG DOM imperatively.** No `ref.current.setAttribute`,
   no direct mutation. The DOM is a pure projection of atom state.

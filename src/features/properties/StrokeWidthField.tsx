@@ -1,8 +1,8 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
-import { beginLiveEditAtom } from '@/store/atoms/live-edit'
 import { selectionStrokeAtom } from '@/store/atoms/selection-stroke'
+import { beginLiveEditAtom } from '@/store/commands/liveEdit'
 
 import { commitStrokeWidthAtom } from './commitStrokeWidth'
 import { fieldValueProps } from './fieldValueProps'

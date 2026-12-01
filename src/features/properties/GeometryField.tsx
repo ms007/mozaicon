@@ -1,8 +1,8 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
-import { beginLiveEditAtom } from '@/store/atoms/live-edit'
 import { selectionGeometryAtom } from '@/store/atoms/selection-geometry'
+import { beginLiveEditAtom } from '@/store/commands/liveEdit'
 
 import { commitGeometryFieldAtom, type GeometryKey } from './commitGeometryField'
 import { fieldValueProps } from './fieldValueProps'

@@ -2,8 +2,8 @@ import { useSetAtom } from 'jotai'
 import type { ReactNode } from 'react'
 
 import { NumberInput } from '@/components/NumberInput'
-import { beginLiveEditAtom } from '@/store/atoms/live-edit'
 import { type FieldValue } from '@/store/atoms/selection-geometry'
+import { beginLiveEditAtom } from '@/store/commands/liveEdit'
 
 import { commitCornerRadiusFieldAtom, type CornerRadiusFieldKey } from './commitCornerRadiusField'
 import { fieldValueProps } from './fieldValueProps'

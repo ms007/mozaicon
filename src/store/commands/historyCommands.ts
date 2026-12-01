@@ -2,9 +2,10 @@ import { atom } from 'jotai'
 
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
 import { redoStackAtom, undoStackAtom } from '@/store/atoms/history'
-import { closeLiveEditAtom } from '@/store/atoms/live-edit'
 import { projectAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom } from '@/store/atoms/selection'
+
+import { closeLiveEditAtom } from './liveEdit'
 
 export const undoCommand = atom(null, (get, set) => {
   if (get(isGestureActiveAtom)) return

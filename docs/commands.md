@@ -168,7 +168,7 @@ History stacks are unbounded. Memory cost is bounded in practice by Immer's stru
 
 The `label` field on `HistoryEntry` is currently consumed only by tests and dev tooling. When it surfaces in UI later (tooltip on the undo button, history panel, post-undo toast), labels will need an i18n migration — they are hardcoded English strings today.
 
-## Live Edit (`src/store/atoms/live-edit.ts`)
+## Live Edit (`src/store/commands/liveEdit.ts`)
 
 A _Live Edit_ writes the project on every command while it is open and ends as at most one _History Entry_. It exists for numeric property fields (_Step Run_); pointer gestures keep their drafts. Why → [ADR 0001](./adr/0001-live-edits-write-the-document.md).
 
@@ -194,9 +194,9 @@ end('commit') // one History Entry, or none if the project is back at the base
 
 **Stale end functions.** The end function is bound to the Live Edit it opened (by `token`). A second call, or a call after another close, does nothing — a late key-up cannot close a newer Live Edit.
 
-**Not a gesture.** An open Live Edit does not block commands and is not part of `isGestureActiveAtom`, which stays the pointer and Nudge gate. `canUndoAtom` is true while it has changed the project (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
+**Not a gesture.** An open Live Edit does not block commands and is not part of `isGestureActiveAtom`, which stays the pointer and Nudge gate. Like every command, `beginLiveEditAtom` is frozen during an _Active Gesture_: it opens nothing and returns an end function that does nothing. `canUndoAtom` is true while it has changed the project (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
 
-**Invariant: payloads are cumulative.** Each command inside a Live Edit is computed from the base, so its payload must describe the whole change since the start. Absolute values (width 27, radius 4) satisfy this by nature. An increment payload (`+1`) cannot take part: three `+1` steps give base + 1, not base + 3. This is what makes a clamp reversible — stepping back past it recomputes from the unclamped original. Pinned in `live-edit.test.ts`.
+**Invariant: payloads are cumulative.** Each command inside a Live Edit is computed from the base, so its payload must describe the whole change since the start. Absolute values (width 27, radius 4) satisfy this by nature. An increment payload (`+1`) cannot take part: three `+1` steps give base + 1, not base + 3. This is what makes a clamp reversible — stepping back past it recomputes from the unclamped original. Pinned in `liveEdit.test.ts`.
 
 **Selection.** Commands inside a Live Edit leave the selection unchanged; this is pinned by a test, not a supported feature.
 

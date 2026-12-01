@@ -1,8 +1,9 @@
 import { atom } from 'jotai'
 
-import { liveEditAtom, redoStackAtom, undoStackAtom } from './history'
-import { projectAtom } from './project'
-import { selectedIdsAtom } from './selection'
+import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { liveEditAtom, redoStackAtom, undoStackAtom } from '@/store/atoms/history'
+import { projectAtom } from '@/store/atoms/project'
+import { selectedIdsAtom } from '@/store/atoms/selection'
 
 export type LiveEditOutcome = 'commit' | 'revert'
 export type EndLiveEdit = (outcome: LiveEditOutcome) => void
@@ -32,7 +33,10 @@ export const closeLiveEditAtom = atom(null, (get, set, outcome: LiveEditOutcome)
   set(redoStackAtom, [])
 })
 
+const endNothing: EndLiveEdit = () => undefined
+
 export const beginLiveEditAtom = atom(null, (get, set): EndLiveEdit => {
+  if (get(isGestureActiveAtom)) return endNothing
   set(closeLiveEditAtom, 'commit')
 
   const token = {}
