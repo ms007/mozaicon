@@ -86,6 +86,16 @@ function sync(
 ): NumberInputState {
   // browsers don't reliably fire blur when a focused input becomes disabled
   const focused = state.focused && !disabled
+  if (state.status === 'stepping' && focused) {
+    const buffer = formatDisplay(value, precision)
+    const same =
+      buffer === state.buffer &&
+      value === state.anchor.value &&
+      precision === state.anchor.precision &&
+      !state.followOwner
+    if (same) return state
+    return { ...state, buffer, anchor: { value, precision }, followOwner: false }
+  }
   const changed = value !== state.anchor.value || precision !== state.anchor.precision
   const follow = changed && (!state.focused || state.followOwner)
   if (focused === state.focused && !state.followOwner && !follow) return state

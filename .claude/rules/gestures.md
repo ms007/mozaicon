@@ -13,7 +13,8 @@ samplers, and per-gesture mechanics in full.
 
 - **Draft-then-commit.** Pointer/key moves write the transient draft atom;
   exactly one command commits on `pointerup` / key-up. Never dispatch
-  commands per frame.
+  commands per frame. Exception: numeric property fields step through a
+  Live Edit (Step Run), not a draft — see `docs/adr/0001-live-edits-write-the-document.md`.
 - **Active Gesture iff draft atom is non-null.** The draft lifecycle is
   `null → populated → null`; at most one adapter is active at any time.
 - **Commands freeze during a gesture.** Every dispatch no-ops while

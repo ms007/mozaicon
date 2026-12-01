@@ -6,7 +6,6 @@ import { cornerRadiusStepDraftForShapeAtom } from '@/store/atoms/gestures/corner
 import { moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftForShapeAtom } from '@/store/atoms/gestures/nudge'
 import { paintPreviewDraftForShapeAtom } from '@/store/atoms/gestures/paintPreview'
-import { propertyStepDraftForShapeAtom } from '@/store/atoms/gestures/propertyStep'
 import { resizeDraftForShapeAtom } from '@/store/atoms/resize-draft'
 import type { Shape } from '@/types/shapes'
 
@@ -26,7 +25,6 @@ export function ShapeRenderer(props: ShapeRendererProps) {
 function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
   const shape = useAtomValue(shapeAtom)
   const draftGeo = useAtomValue(resizeDraftForShapeAtom(shape.id))
-  const propStepGeo = useAtomValue(propertyStepDraftForShapeAtom(shape.id))
   const radiusStepDraft = useAtomValue(cornerRadiusStepDraftForShapeAtom(shape.id))
   const paintDraft = useAtomValue(paintPreviewDraftForShapeAtom(shape.id))
   const moveOffset = useAtomValue(moveDraftForShapeAtom(shape.id))
@@ -37,8 +35,7 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
 
   if (!shape.visible) return null
 
-  const geoOverride = draftGeo ?? propStepGeo
-  let rendered = geoOverride ? { ...shape, ...geoOverride } : shape
+  let rendered = draftGeo ? { ...shape, ...draftGeo } : shape
   if (radiusStepDraft) {
     rendered = { ...rendered, corners: { ...rendered.corners, radii: radiusStepDraft } }
   }

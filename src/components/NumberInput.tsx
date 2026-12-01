@@ -2,20 +2,28 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useEffect,
   useId,
   useReducer,
   useRef,
 } from 'react'
 import { flushSync } from 'react-dom'
 
-import { initNumberInputState, numberInputReducer } from '@/components/numberInputState'
+import {
+  type ArrowKey,
+  initNumberInputState,
+  numberInputReducer,
+} from '@/components/numberInputState'
 import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
 import { clamp, parseNumber, step as stepValue } from '@/lib/util/number'
 import { cn } from '@/lib/utils'
 
+export type EndStepRun = (outcome: 'commit' | 'revert') => void
+
 export type NumberInputProps = {
   value?: number
   onCommit: (value: number) => void
+  onStepRun?: () => EndStepRun
   onStep?: (value: number) => void
   onPreviewEnd?: () => void
   label: string
@@ -38,6 +46,7 @@ const DEFAULT_FINE_STEP = 0.1
 export function NumberInput({
   value,
   onCommit,
+  onStepRun,
   onStep,
   onPreviewEnd,
   label,
@@ -60,6 +69,7 @@ export function NumberInput({
     initNumberInputState,
   )
   const internalRef = useRef<HTMLInputElement>(null)
+  const endRunRef = useRef<EndStepRun | null>(null)
   const inputElRef = externalRef ?? internalRef
   const id = useId()
   const labelId = `${id}-label`
@@ -68,6 +78,21 @@ export function NumberInput({
   // never paints a stale buffer for one frame.
   const synced = numberInputReducer(state, { type: 'sync', value, precision, disabled })
   if (synced !== state) dispatch({ type: 'sync', value, precision, disabled })
+
+  useEffect(() => {
+    const endRun = endRunRef
+    // removing a focused input fires no blur in React, so unmount ends the run
+    return () => {
+      endRun.current?.('commit')
+      endRun.current = null
+    }
+  }, [])
+
+  function endRun(outcome: 'commit' | 'revert') {
+    const end = endRunRef.current
+    endRunRef.current = null
+    end?.(outcome)
+  }
 
   // A finer step only makes sense if the field shows fractions: default it to
   // the smallest increment the display precision can represent (so an integer
@@ -98,6 +123,7 @@ export function NumberInput({
 
     if (e.key === 'Escape') {
       e.preventDefault()
+      endRun('revert')
       // the restored text must be in the DOM before select(), else React's
       // value write afterwards drops the selection
       flushSync(() => {
@@ -110,8 +136,9 @@ export function NumberInput({
 
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault()
+      if (e.repeat && state.status === 'stepping' && state.ignoreRepeats) return
       const direction: 1 | -1 = e.key === 'ArrowUp' ? 1 : -1
-      const current = parseNumber(state.buffer) ?? value
+      const current = endRunRef.current ? value : (parseNumber(state.buffer) ?? value)
       if (current == null) return
       const stepped = stepValue(current, {
         baseStep: step,
@@ -121,12 +148,28 @@ export function NumberInput({
         fineStep: effectiveFineStep,
       })
       const clamped = clamp(stepped, { min, max })
+      if (onStepRun) {
+        endRunRef.current ??= onStepRun()
+        dispatch({ type: 'step', value: clamped, precision, key: e.key, run: true })
+        if (clamped !== value) onCommit(clamped)
+        return
+      }
       dispatch({ type: 'step', value: clamped, precision, key: e.key, run: false })
-      onStep?.(clamped)
+      if (onStep) onStep(clamped)
+      else if (clamped !== value) onCommit(clamped)
     }
   }
 
+  function handleKeyUp(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    const key: ArrowKey = e.key
+    const next = numberInputReducer(state, { type: 'keyUp', key })
+    dispatch({ type: 'keyUp', key })
+    if (next.status !== 'stepping') endRun('commit')
+  }
+
   function handleBlur() {
+    endRun('commit')
     dispatch({ type: 'blur' })
     commitBuffer()
   }
@@ -171,6 +214,7 @@ export function NumberInput({
           dispatch({ type: 'edit', buffer: e.target.value })
         }}
         onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
         onFocus={handleFocus}
         onBlur={handleBlur}
         className={cn(

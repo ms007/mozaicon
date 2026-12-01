@@ -206,6 +206,13 @@ describe('numberInputReducer', () => {
       expect(next.buffer).toBe('11')
     })
 
+    it('shows the owner value while stepping, even when the owner kept it', () => {
+      const sync = { type: 'sync', value: 10, precision: undefined, disabled: false } as const
+      const next = run(focused10, up, sync, up, sync)
+      expect(next.status).toBe('stepping')
+      expect(next.buffer).toBe('10')
+    })
+
     it('ignores key-ups outside a run', () => {
       expect(run(focused10, { type: 'keyUp', key: 'ArrowUp' })).toBe(focused10)
     })
