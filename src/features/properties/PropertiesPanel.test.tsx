@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { cornerRadiusStepDraftAtom } from '@/store/atoms/gestures/cornerRadiusStep'
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
 import { canRedoAtom, canUndoAtom, undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -70,6 +69,18 @@ function renderPanel(doc: Icon = testDoc, selectedIds: string[] = []) {
 
 function field(label: string) {
   return screen.getByRole('textbox', { name: label })
+}
+
+function undo(store: TestStore) {
+  act(() => {
+    store.set(undoCommand)
+  })
+}
+
+function redo(store: TestStore) {
+  act(() => {
+    store.set(redoCommand)
+  })
 }
 
 describe('PropertiesPanel', () => {
@@ -429,18 +440,6 @@ describe('PropertiesPanel', () => {
       return store.get(activeIconAtom).shapes[index]
     }
 
-    function undo(store: TestStore) {
-      act(() => {
-        store.set(undoCommand)
-      })
-    }
-
-    function redo(store: TestStore) {
-      act(() => {
-        store.set(redoCommand)
-      })
-    }
-
     it('writes the document at every step of a held key', async () => {
       const user = userEvent.setup()
       const { store } = renderPanel(testDoc, ['r1'])
@@ -730,46 +729,60 @@ describe('PropertiesPanel', () => {
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
 
-    it('previews arrow steps and commits them on Enter as one history entry', async () => {
+    it('writes each step of a held key and makes the run one undo step', async () => {
+      const user = userEvent.setup()
       const { store } = renderPanel(strokedDoc, ['r1'])
       const stackBefore = store.get(undoStackAtom).length
+      await user.click(field('Stroke width'))
 
-      await userEvent.click(field('Stroke width'))
-      await userEvent.keyboard('{ArrowUp}{ArrowUp}')
-
+      await user.keyboard('{ArrowUp>2}')
       expect(field('Stroke width')).toHaveValue('4')
-      expect(store.get(paintPreviewDraftAtom)).toEqual({ r1: { strokeWidth: 4 } })
-      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 2 })
-
-      await userEvent.keyboard('{Enter}')
-
-      expect(store.get(paintPreviewDraftAtom)).toBeNull()
       expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 4 })
+
+      await user.keyboard('{/ArrowUp}')
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 4 })
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+
+      undo(store)
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 2 })
+    })
+
+    it('commits the run on blur while the key is held', async () => {
+      const user = userEvent.setup()
+      const { store } = renderPanel(strokedDoc, ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field('Stroke width'))
+
+      await user.keyboard('{ArrowUp>1}')
+      await user.tab()
+      await user.keyboard('{/ArrowUp}')
+
+      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 3 })
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
     })
 
-    it('commits arrow steps on blur', async () => {
+    it('restores the start on Escape while the key is held', async () => {
+      const user = userEvent.setup()
       const { store } = renderPanel(strokedDoc, ['r1'])
+      const before = store.get(activeIconAtom)
+      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field('Stroke width'))
 
-      await userEvent.click(field('Stroke width'))
-      await userEvent.keyboard('{ArrowUp}')
-      await userEvent.tab()
+      await user.keyboard('{ArrowUp>3}{Escape}{/ArrowUp}')
 
-      expect(store.get(paintPreviewDraftAtom)).toBeNull()
-      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 3 })
+      expect(field('Stroke width')).toHaveValue('2')
+      expect(store.get(activeIconAtom)).toBe(before)
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
 
-    it('removes the preview on Escape', async () => {
+    it('never writes a paint preview draft', async () => {
+      const user = userEvent.setup()
       const { store } = renderPanel(strokedDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field('Stroke width'))
 
-      await userEvent.click(field('Stroke width'))
-      await userEvent.keyboard('{ArrowUp}{Escape}')
+      await user.keyboard('{ArrowUp>2}')
 
       expect(store.get(paintPreviewDraftAtom)).toBeNull()
-      expect(field('Stroke width')).toHaveValue('2')
-      expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 2 })
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
 
     it('stops at 0 when stepping down', async () => {
@@ -1022,18 +1035,18 @@ describe('PropertiesPanel', () => {
       expect(store.get(activeIconAtom).shapes[0].corners.radii).toEqual([0, 0, 0, 0])
     })
 
-    it('arrow-key steps the uniform radius with preview', async () => {
+    it('arrow-key steps the uniform radius in the document', async () => {
       const { store } = renderPanel(testDoc, ['r1'])
       await userEvent.click(field('Corner Radius'))
       await userEvent.keyboard('{ArrowUp}')
 
       expect(field('Corner Radius')).toHaveValue('1')
-      const draft = store.get(cornerRadiusStepDraftAtom)
-      expect(draft).toEqual({ r1: [1, 1, 1, 1] })
+      expect(store.get(activeIconAtom).shapes[0].corners.radii).toEqual([1, 1, 1, 1])
     })
 
     it('Shift+Arrow coarse-steps radius (×10)', async () => {
-      renderPanel(testDoc, ['r1'])
+      const doc: Icon = { ...testDoc, shapes: [{ ...testDoc.shapes[0], width: 40, height: 40 }] }
+      renderPanel(doc, ['r1'])
       await userEvent.click(field('Corner Radius'))
       await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}')
 
@@ -1107,47 +1120,67 @@ describe('PropertiesPanel', () => {
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
 
-    it('previews arrow steps and commits them on Enter as one history entry', async () => {
+    it('writes each step of a held key and makes the run one undo step', async () => {
+      const user = userEvent.setup()
       const { store } = await renderRadius()
       const stackBefore = store.get(undoStackAtom).length
+      await user.click(field(label))
 
-      await userEvent.click(field(label))
-      await userEvent.keyboard('{ArrowUp}{ArrowUp}')
-
+      await user.keyboard('{ArrowUp>2}')
       expect(field(label)).toHaveValue('2')
-      expect(store.get(cornerRadiusStepDraftAtom)).toEqual({
-        r1: expand ? [2, 0, 0, 0] : [2, 2, 2, 2],
-      })
-      expect(radii(store)).toEqual(expand ? 0 : [0, 0, 0, 0])
-
-      await userEvent.keyboard('{Enter}')
-
-      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
       expect(radii(store)).toEqual(expand ? 2 : [2, 2, 2, 2])
+
+      await user.keyboard('{/ArrowUp}')
+      expect(radii(store)).toEqual(expand ? 2 : [2, 2, 2, 2])
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+
+      undo(store)
+      expect(radii(store)).toEqual(expand ? 0 : [0, 0, 0, 0])
+    })
+
+    it('shows the clamped radius during a run and steps down from it', async () => {
+      const user = userEvent.setup()
+      const { store } = await renderRadius()
+      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field(label))
+
+      await user.keyboard('{ArrowUp>7}')
+      expect(field(label)).toHaveValue('4')
+      expect(radii(store)).toEqual(expand ? 4 : [4, 4, 4, 4])
+
+      await user.keyboard('{ArrowDown>1}')
+      expect(field(label)).toHaveValue('3')
+      expect(radii(store)).toEqual(expand ? 3 : [3, 3, 3, 3])
+
+      await user.keyboard('{/ArrowUp}{/ArrowDown}')
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
     })
 
-    it('commits arrow steps on blur', async () => {
-      const { store } = await renderRadius()
-
-      await userEvent.click(field(label))
-      await userEvent.keyboard('{ArrowUp}')
-      await userEvent.tab()
-
-      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
-      expect(radii(store)).toEqual(expand ? 1 : [1, 1, 1, 1])
-    })
-
-    it('removes the preview on Escape', async () => {
+    it('commits the run on blur while the key is held', async () => {
+      const user = userEvent.setup()
       const { store } = await renderRadius()
       const stackBefore = store.get(undoStackAtom).length
+      await user.click(field(label))
 
-      await userEvent.click(field(label))
-      await userEvent.keyboard('{ArrowUp}{Escape}')
+      await user.keyboard('{ArrowUp>1}')
+      await user.tab()
+      await user.keyboard('{/ArrowUp}')
 
-      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
+      expect(radii(store)).toEqual(expand ? 1 : [1, 1, 1, 1])
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+    })
+
+    it('restores the start on Escape while the key is held', async () => {
+      const user = userEvent.setup()
+      const { store } = await renderRadius()
+      const before = store.get(activeIconAtom)
+      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field(label))
+
+      await user.keyboard('{ArrowUp>2}{Escape}{/ArrowUp}')
+
       expect(field(label)).toHaveValue('0')
-      expect(radii(store)).toEqual(expand ? 0 : [0, 0, 0, 0])
+      expect(store.get(activeIconAtom)).toBe(before)
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
 
@@ -1185,7 +1218,6 @@ describe('PropertiesPanel', () => {
       await userEvent.keyboard('{ArrowUp}')
 
       expect(field(label)).toHaveValue('')
-      expect(store.get(cornerRadiusStepDraftAtom)).toBeNull()
 
       await userEvent.tab()
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
@@ -1224,6 +1256,44 @@ describe('PropertiesPanel', () => {
       expect(field('Smoothing')).toHaveValue('52')
       expect(smoothingOf(store)).toBe(52)
       expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+    })
+
+    it('makes a held run one undo step', async () => {
+      const user = userEvent.setup()
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field('Smoothing'))
+
+      await user.keyboard('{ArrowUp>10}{/ArrowUp}')
+
+      expect(smoothingOf(store)).toBe(60)
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      undo(store)
+      expect(smoothingOf(store)).toBe(50)
+    })
+
+    it('moves the slider thumb with a run in the field', async () => {
+      const user = userEvent.setup()
+      renderPanel(smoothDoc(50), ['r1'])
+      await user.click(field('Smoothing'))
+
+      await user.keyboard('{ArrowUp>3}')
+
+      expect(field('Smoothing')).toHaveValue('53')
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '53')
+    })
+
+    it('restores the start on Escape while the key is held', async () => {
+      const user = userEvent.setup()
+      const { store } = renderPanel(smoothDoc(50), ['r1'])
+      const stackBefore = store.get(undoStackAtom).length
+      await user.click(field('Smoothing'))
+
+      await user.keyboard('{ArrowUp>4}{Escape}{/ArrowUp}')
+
+      expect(field('Smoothing')).toHaveValue('50')
+      expect(smoothingOf(store)).toBe(50)
+      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
     })
 
     it('commits a typed value equal to the pre-step value after a step', async () => {

@@ -24,8 +24,6 @@ export type NumberInputProps = {
   value?: number
   onCommit: (value: number) => void
   onStepRun?: () => EndStepRun
-  onStep?: (value: number) => void
-  onPreviewEnd?: () => void
   label: string
   placeholder?: string
   prefix?: ReactNode
@@ -47,8 +45,6 @@ export function NumberInput({
   value,
   onCommit,
   onStepRun,
-  onStep,
-  onPreviewEnd,
   label,
   placeholder,
   prefix,
@@ -100,7 +96,6 @@ export function NumberInput({
   const effectiveFineStep = fineStep ?? (precision != null ? 10 ** -precision : DEFAULT_FINE_STEP)
 
   function commitBuffer() {
-    onPreviewEnd?.()
     const parsed = parseNumber(state.buffer)
     if (parsed == null) {
       dispatch({ type: 'restore', value, precision })
@@ -129,7 +124,6 @@ export function NumberInput({
       flushSync(() => {
         dispatch({ type: 'escape', value, precision })
       })
-      onPreviewEnd?.()
       inputElRef.current?.select()
       return
     }
@@ -155,8 +149,7 @@ export function NumberInput({
         return
       }
       dispatch({ type: 'step', value: clamped, precision, key: e.key, run: false })
-      if (onStep) onStep(clamped)
-      else if (clamped !== value) onCommit(clamped)
+      if (clamped !== value) onCommit(clamped)
     }
   }
 

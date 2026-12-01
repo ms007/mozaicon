@@ -1,17 +1,16 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 
 import { NumberInput } from '@/components/NumberInput'
+import { beginLiveEditAtom } from '@/store/atoms/live-edit'
 import { selectionStrokeAtom } from '@/store/atoms/selection-stroke'
 
 import { commitStrokeWidthAtom } from './commitStrokeWidth'
 import { fieldValueProps } from './fieldValueProps'
-import { clearStrokePreviewAtom, previewStrokeWidthAtom } from './previewStrokeWidth'
 
 export function StrokeWidthField() {
   const stroke = useAtomValue(selectionStrokeAtom)
   const commitWidth = useSetAtom(commitStrokeWidthAtom)
-  const previewWidth = useSetAtom(previewStrokeWidthAtom)
-  const clearPreview = useSetAtom(clearStrokePreviewAtom)
+  const beginStepRun = useSetAtom(beginLiveEditAtom)
 
   const fieldValue = stroke?.width
 
@@ -24,8 +23,7 @@ export function StrokeWidthField() {
       suffix="px"
       {...fieldValueProps(fieldValue)}
       min={0}
-      onStep={previewWidth}
-      onPreviewEnd={clearPreview}
+      onStepRun={beginStepRun}
       onCommit={commitWidth}
     />
   )

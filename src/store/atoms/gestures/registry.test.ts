@@ -44,15 +44,14 @@ function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void)
 }
 
 describe('gestureRegistry', () => {
-  it('registers seven adapters in Marquee > Resize > Move > Nudge > Draw > CornerRadiusStep > PaintPreview order', () => {
-    expect(gestureRegistry).toHaveLength(7)
+  it('registers six adapters in Marquee > Resize > Move > Nudge > Draw > PaintPreview order', () => {
+    expect(gestureRegistry).toHaveLength(6)
     expect(gestureRegistry.map((a) => a.name)).toEqual([
       'marquee',
       'resize',
       'move',
       'nudge',
       'draw',
-      'cornerRadiusStep',
       'paintPreview',
     ])
   })

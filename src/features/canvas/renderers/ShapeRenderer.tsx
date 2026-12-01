@@ -2,7 +2,6 @@ import { type PrimitiveAtom, useAtomValue } from 'jotai'
 
 import { useShapeInteraction } from '@/features/canvas/useShapeInteraction'
 import { shapeToElement } from '@/lib/svg/shapeElement'
-import { cornerRadiusStepDraftForShapeAtom } from '@/store/atoms/gestures/cornerRadiusStep'
 import { moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftForShapeAtom } from '@/store/atoms/gestures/nudge'
 import { paintPreviewDraftForShapeAtom } from '@/store/atoms/gestures/paintPreview'
@@ -25,7 +24,6 @@ export function ShapeRenderer(props: ShapeRendererProps) {
 function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
   const shape = useAtomValue(shapeAtom)
   const draftGeo = useAtomValue(resizeDraftForShapeAtom(shape.id))
-  const radiusStepDraft = useAtomValue(cornerRadiusStepDraftForShapeAtom(shape.id))
   const paintDraft = useAtomValue(paintPreviewDraftForShapeAtom(shape.id))
   const moveOffset = useAtomValue(moveDraftForShapeAtom(shape.id))
   const nudgeOffset = useAtomValue(nudgeDraftForShapeAtom(shape.id))
@@ -36,9 +34,6 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
   if (!shape.visible) return null
 
   let rendered = draftGeo ? { ...shape, ...draftGeo } : shape
-  if (radiusStepDraft) {
-    rendered = { ...rendered, corners: { ...rendered.corners, radii: radiusStepDraft } }
-  }
   if (paintDraft) {
     rendered = { ...rendered, ...paintDraft }
   }

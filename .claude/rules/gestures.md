@@ -13,8 +13,11 @@ samplers, and per-gesture mechanics in full.
 
 - **Draft-then-commit.** Pointer/key moves write the transient draft atom;
   exactly one command commits on `pointerup` / key-up. Never dispatch
-  commands per frame. Exception: numeric property fields step through a
-  Live Edit (Step Run), not a draft — see `docs/adr/0001-live-edits-write-the-document.md`.
+  commands per frame. Exception: numeric property fields (geometry, stroke
+  width, corner radius, Smoothing) step through a Live Edit (Step Run), not
+  a draft, and have no adapter in the registry — see
+  `docs/adr/0001-live-edits-write-the-document.md`. Don't add a preview
+  draft for a numeric field.
 - **Active Gesture iff draft atom is non-null.** The draft lifecycle is
   `null → populated → null`; at most one adapter is active at any time.
 - **Commands freeze during a gesture.** Every dispatch no-ops while
@@ -26,7 +29,8 @@ samplers, and per-gesture mechanics in full.
   use the `createTranslationGesture` factory.
 - **The gesture set is frozen at promotion.** Renderers and `displayBbox`
   key off `draft.ids`, never `selectedIdsAtom`.
-- **Paint-merging drafts override paint, not geometry.** The paint preview
+- **Paint-merging drafts override paint, not geometry.** Fill and stroke
+  colour only — no `strokeWidth` override. The paint preview
   adapter (`paintPreviewAdapter`) uses `blocksCommands: false` — commands
   can commit while the draft is active. The close handler (Color Picker
   deliberate close) must clear the draft before dispatching the command so

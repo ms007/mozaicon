@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 
-import { NumberInput } from './NumberInput'
+import { type EndStepRun, NumberInput } from './NumberInput'
 
 const meta = {
   title: 'Components/NumberInput',
@@ -72,32 +72,41 @@ export const AbsentValue: Story = {
   render: (args) => <Stateful {...args} />,
 }
 
-function StepPreview() {
+function StepRunDemo() {
   const [value, setValue] = useState(48)
-  const [preview, setPreview] = useState<number | null>(null)
+  const [runs, setRuns] = useState<string[]>([])
+
+  function beginRun(): EndStepRun {
+    const start = value
+    return (outcome) => {
+      if (outcome === 'revert') setValue(start)
+      setRuns((r) => [...r, `${outcome} (run began at ${String(start)})`])
+    }
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <NumberInput
         value={value}
         onCommit={setValue}
-        onStep={setPreview}
-        onPreviewEnd={() => {
-          setPreview(null)
-        }}
+        onStepRun={beginRun}
         label="Width"
         prefix="W"
         min={0}
       />
-      <p className="text-muted-foreground text-xs">
-        stored {value} · preview {preview ?? '—'}
-      </p>
+      <p className="text-muted-foreground text-xs">stored {value}</p>
+      <ul className="text-muted-foreground text-xs">
+        {runs.map((run, i) => (
+          <li key={i}>{run}</li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-export const ArrowStepPreview: Story = {
+export const ArrowStepRun: Story = {
   args: { value: 0, label: 'Width', onCommit: noop },
-  render: () => <StepPreview />,
+  render: () => <StepRunDemo />,
 }
 
 function AxisGroup() {

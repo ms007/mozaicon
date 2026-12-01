@@ -5,7 +5,6 @@ import { selectAtom } from 'jotai/utils'
 import { type Rect, rectEqual } from '@/lib/geometry/rect'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
 
-import { cornerRadiusStepAdapter } from './cornerRadiusStep'
 import { drawAdapter } from './draw'
 import { marqueeAdapter } from './marquee'
 import { moveAdapter } from './move'
@@ -28,14 +27,13 @@ export type GestureAdapter<D = unknown> = {
 // Order encodes display-bbox precedence: the first active adapter wins.
 // Marquee shows the live preview rect; Resize shows draft handles; Move
 // translates the static bbox; Nudge translates via arrow keys; Draw shows
-// the growing shape; CornerRadiusStep and PaintPreview preview panel edits.
+// the growing shape; PaintPreview previews colour picks from the panel.
 export const gestureRegistry = [
   marqueeAdapter,
   resizeAdapter,
   moveAdapter,
   nudgeAdapter,
   drawAdapter,
-  cornerRadiusStepAdapter,
   paintPreviewAdapter,
 ] as readonly GestureAdapter[]
 
