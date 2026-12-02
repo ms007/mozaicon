@@ -33,6 +33,7 @@ Read:
 
 - **Never call `set(activeIconAtom, ...)` from a component.** Commands are the only path.
 - **Don't add side effects inside `apply`.** If you need them, use a separate effect atom.
+- **Cumulative payloads if a numeric field dispatches it.** Inside a Live Edit (Step Run) every call is computed from the state at the start, so the payload must be absolute (`width: 27`), never an increment (`+1`). See @docs/commands.md § Live Edit.
 - **The label string is user-visible** (shown in undo history UI). Make it a clean verb phrase like "Move shape" or "Change fill".
 - Run `pnpm check` before reporting done.
 

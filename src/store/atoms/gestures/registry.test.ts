@@ -11,7 +11,6 @@ import { draftShapeAtom } from './draw'
 import { type MarqueeDraft, marqueeDraftAtom } from './marquee'
 import { moveDraftAtom } from './move'
 import { nudgeDraftAtom } from './nudge'
-import { propertyStepDraftAtom } from './propertyStep'
 import {
   anyGestureDraftActiveAtom,
   cancelGesturesAtom,
@@ -45,16 +44,14 @@ function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void)
 }
 
 describe('gestureRegistry', () => {
-  it('registers eight adapters in Marquee > Resize > Move > Nudge > Draw > PropertyStep > CornerRadiusStep > PaintPreview order', () => {
-    expect(gestureRegistry).toHaveLength(8)
+  it('registers six adapters in Marquee > Resize > Move > Nudge > Draw > PaintPreview order', () => {
+    expect(gestureRegistry).toHaveLength(6)
     expect(gestureRegistry.map((a) => a.name)).toEqual([
       'marquee',
       'resize',
       'move',
       'nudge',
       'draw',
-      'propertyStep',
-      'cornerRadiusStep',
       'paintPreview',
     ])
   })
@@ -107,12 +104,6 @@ describe('isAnyGestureActiveAtom', () => {
       store.set(draftAtom, 'active')
       expect(store.get(isAnyGestureActiveAtom)).toBe(false)
     })
-  })
-
-  it('propertyStepDraftAtom does not make isAnyGestureActiveAtom true', () => {
-    const store = createStore()
-    store.set(propertyStepDraftAtom, { r1: { x: 0, y: 0, width: 10, height: 10 } })
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
   })
 
   it('an armed marquee does not make isAnyGestureActiveAtom true', () => {
@@ -444,7 +435,6 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     store.set(moveDraftAtom, { ids: ['r1'], dx: 1, dy: 1 })
     store.set(nudgeDraftAtom, { ids: ['r1'], dx: 2, dy: 2 })
     store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 0, y: 0, width: 1, height: 1 }))
-    store.set(propertyStepDraftAtom, { r1: { x: 5, y: 5, width: 10, height: 10 } })
 
     store.set(cancelGesturesAtom)
 
@@ -453,7 +443,6 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     expect(store.get(moveDraftAtom)).toBeNull()
     expect(store.get(nudgeDraftAtom)).toBeNull()
     expect(store.get(draftShapeAtom)).toBeNull()
-    expect(store.get(propertyStepDraftAtom)).toBeNull()
     expect(store.get(isAnyGestureActiveAtom)).toBe(false)
   })
 

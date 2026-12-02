@@ -3,14 +3,12 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
-import { propertyStepDraftAtom } from '@/store/atoms/gestures/propertyStep'
 import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import type { Icon } from '@/types/shapes'
 
 import { commitGeometryFieldAtom } from './commitGeometryField'
-import { clearGeometryPreviewAtom, previewGeometryFieldAtom } from './previewGeometryField'
 
 const testDoc: Icon = {
   id: 'doc-test',
@@ -126,71 +124,5 @@ describe('commitGeometryFieldAtom', () => {
     store.set(commitGeometryFieldAtom, { field: 'x', value: 2 })
 
     expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
-  })
-})
-
-describe('previewGeometryFieldAtom', () => {
-  it('sets propertyStepDraftAtom with the preview geometry', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-
-    store.set(previewGeometryFieldAtom, { field: 'x', value: 50 })
-
-    const draft = store.get(propertyStepDraftAtom)
-    expect(draft).toEqual({ r1: { x: 50, y: 3, width: 10, height: 8 } })
-  })
-
-  it('does not modify the document', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    const before = store.get(activeIconAtom)
-
-    store.set(previewGeometryFieldAtom, { field: 'x', value: 50 })
-
-    expect(store.get(activeIconAtom)).toBe(before)
-  })
-
-  it('does not push an undo entry', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    const stackBefore = store.get(undoStackAtom).length
-
-    store.set(previewGeometryFieldAtom, { field: 'x', value: 50 })
-
-    expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
-  })
-
-  it('sets draft for all selected shapes', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1', 'r2'])
-
-    store.set(previewGeometryFieldAtom, { field: 'y', value: 99 })
-
-    const draft = store.get(propertyStepDraftAtom)
-    expect(draft).toEqual({
-      r1: { x: 2, y: 99, width: 10, height: 8 },
-      r2: { x: 5, y: 99, width: 10, height: 12 },
-    })
-  })
-
-  it('does nothing when no shapes are selected', () => {
-    const store = makeStore()
-
-    store.set(previewGeometryFieldAtom, { field: 'x', value: 50 })
-
-    expect(store.get(propertyStepDraftAtom)).toBeNull()
-  })
-})
-
-describe('clearGeometryPreviewAtom', () => {
-  it('clears the propertyStepDraftAtom', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    store.set(previewGeometryFieldAtom, { field: 'x', value: 50 })
-    expect(store.get(propertyStepDraftAtom)).not.toBeNull()
-
-    store.set(clearGeometryPreviewAtom)
-
-    expect(store.get(propertyStepDraftAtom)).toBeNull()
   })
 })

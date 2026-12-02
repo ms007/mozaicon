@@ -1,15 +1,29 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useId, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useReducer,
+  useRef,
+} from 'react'
 import { flushSync } from 'react-dom'
 
+import {
+  type ArrowKey,
+  initNumberInputState,
+  numberInputReducer,
+} from '@/components/numberInputState'
 import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
 import { clamp, parseNumber, step as stepValue } from '@/lib/util/number'
 import { cn } from '@/lib/utils'
 
+export type EndStepRun = (outcome: 'commit' | 'revert') => void
+
 export type NumberInputProps = {
   value?: number
   onCommit: (value: number) => void
-  onStep?: (value: number) => void
-  onPreviewEnd?: () => void
+  onStepRun?: () => EndStepRun
   label: string
   placeholder?: string
   prefix?: ReactNode
@@ -27,24 +41,10 @@ export type NumberInputProps = {
 
 const DEFAULT_FINE_STEP = 0.1
 
-function formatDisplay(value: number | undefined, precision?: number): string {
-  if (value == null) return ''
-  if (precision != null) return value.toFixed(precision)
-  const s = String(value)
-  // String() switches to scientific notation for |value| < 1e-6, which
-  // parseNumber rejects — expand small magnitudes back to plain decimals so the
-  // display always round-trips through commit instead of locking the field.
-  if (s.includes('e') && Math.abs(value) < 1) {
-    return value.toFixed(20).replace(/\.?0+$/, '')
-  }
-  return s
-}
-
 export function NumberInput({
   value,
   onCommit,
-  onStep,
-  onPreviewEnd,
+  onStepRun,
   label,
   placeholder,
   prefix,
@@ -59,27 +59,35 @@ export function NumberInput({
   inputRef: externalRef,
   'data-slot': dataSlot = 'number-input',
 }: NumberInputProps) {
-  const [buffer, setBuffer] = useState(() => formatDisplay(value, precision))
-  const [editing, setEditing] = useState(false)
-  const [baseValue, setBaseValue] = useState(value)
-  const [basePrecision, setBasePrecision] = useState(precision)
-  const [syncWithOwner, setSyncWithOwner] = useState(false)
+  const [state, dispatch] = useReducer(
+    numberInputReducer,
+    { value, precision },
+    initNumberInputState,
+  )
   const internalRef = useRef<HTMLInputElement>(null)
+  const endRunRef = useRef<EndStepRun | null>(null)
   const inputElRef = externalRef ?? internalRef
   const id = useId()
   const labelId = `${id}-label`
 
-  // Re-seed the buffer from props only while the user isn't editing, so an
-  // external value change can't clobber an in-progress edit — except right
-  // after a commit or step, when the field must show what the owner stored.
-  // An owner that stores a step (instead of previewing it) moves the anchor too.
-  if (syncWithOwner) setSyncWithOwner(false)
-  // browsers don't reliably fire blur when a focused input becomes disabled
-  if (disabled && editing) setEditing(false)
-  if ((value !== baseValue || precision !== basePrecision) && (!editing || syncWithOwner)) {
-    setBaseValue(value)
-    setBasePrecision(precision)
-    setBuffer(formatDisplay(value, precision))
+  // Adopt the owner's value during render (not in an effect) so the field
+  // never paints a stale buffer for one frame.
+  const synced = numberInputReducer(state, { type: 'sync', value, precision, disabled })
+  if (synced !== state) dispatch({ type: 'sync', value, precision, disabled })
+
+  useEffect(() => {
+    const endRun = endRunRef
+    // removing a focused input fires no blur in React, so unmount ends the run
+    return () => {
+      endRun.current?.('commit')
+      endRun.current = null
+    }
+  }, [])
+
+  function endRun(outcome: 'commit' | 'revert') {
+    const end = endRunRef.current
+    endRunRef.current = null
+    end?.(outcome)
   }
 
   // A finer step only makes sense if the field shows fractions: default it to
@@ -87,33 +95,18 @@ export function NumberInput({
   // field's Alt step is the base step, not a fractional no-op), else 0.1.
   const effectiveFineStep = fineStep ?? (precision != null ? 10 ** -precision : DEFAULT_FINE_STEP)
 
-  function anchorTo(next: number | undefined) {
-    setBaseValue(next)
-    setBasePrecision(precision)
-  }
-
-  function restoreFromValue() {
-    setBuffer(formatDisplay(value, precision))
-    anchorTo(value)
-  }
-
   function commitBuffer() {
-    onPreviewEnd?.()
-    const parsed = parseNumber(buffer)
+    const parsed = parseNumber(state.buffer)
     if (parsed == null) {
-      restoreFromValue()
+      dispatch({ type: 'restore', value, precision })
       return
     }
     const clamped = clamp(parsed, { min, max })
-    setBuffer(formatDisplay(clamped, precision))
+    dispatch({ type: 'commit', value: clamped, precision })
     // Compare against the value the buffer was anchored to, not the live prop —
     // an external value change while editing must not be re-committed as the
-    // user's own edit. Re-anchor so a repeat Enter is a no-op.
-    if (clamped !== baseValue) {
-      anchorTo(clamped)
-      setSyncWithOwner(true)
-      onCommit(clamped)
-    }
+    // user's own edit. The commit re-anchors, so a repeat Enter is a no-op.
+    if (clamped !== state.anchor.value) onCommit(clamped)
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -125,18 +118,21 @@ export function NumberInput({
 
     if (e.key === 'Escape') {
       e.preventDefault()
+      endRun('revert')
       // the restored text must be in the DOM before select(), else React's
       // value write afterwards drops the selection
-      flushSync(restoreFromValue)
-      onPreviewEnd?.()
+      flushSync(() => {
+        dispatch({ type: 'escape', value, precision })
+      })
       inputElRef.current?.select()
       return
     }
 
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault()
+      if (e.repeat && state.status === 'stepping' && state.ignoreRepeats) return
       const direction: 1 | -1 = e.key === 'ArrowUp' ? 1 : -1
-      const current = parseNumber(buffer) ?? value
+      const current = endRunRef.current ? value : (parseNumber(state.buffer) ?? value)
       if (current == null) return
       const stepped = stepValue(current, {
         baseStep: step,
@@ -146,19 +142,28 @@ export function NumberInput({
         fineStep: effectiveFineStep,
       })
       const clamped = clamp(stepped, { min, max })
-      setBuffer(formatDisplay(clamped, precision))
-      setSyncWithOwner(true)
-      onStep?.(clamped)
+      if (onStepRun) endRunRef.current ??= onStepRun()
+      dispatch({ type: 'step', value: clamped, precision, key: e.key, run: onStepRun != null })
+      if (clamped !== value) onCommit(clamped)
     }
   }
 
+  function handleKeyUp(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    const key: ArrowKey = e.key
+    const next = numberInputReducer(state, { type: 'keyUp', key })
+    dispatch({ type: 'keyUp', key })
+    if (next.status !== 'stepping') endRun('commit')
+  }
+
   function handleBlur() {
-    setEditing(false)
+    endRun('commit')
+    dispatch({ type: 'blur' })
     commitBuffer()
   }
 
   function handleFocus() {
-    setEditing(true)
+    dispatch({ type: 'focus' })
     inputElRef.current?.select()
   }
 
@@ -190,13 +195,14 @@ export function NumberInput({
         type="text"
         inputMode="decimal"
         aria-labelledby={labelId}
-        value={buffer}
+        value={state.buffer}
         placeholder={placeholder}
         disabled={disabled}
         onChange={(e) => {
-          setBuffer(e.target.value)
+          dispatch({ type: 'edit', buffer: e.target.value })
         }}
         onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
         onFocus={handleFocus}
         onBlur={handleBlur}
         className={cn(

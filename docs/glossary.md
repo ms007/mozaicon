@@ -82,7 +82,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Color Picker** — The custom HSV picker (saturation/value pad, hue slider, hex field) that opens in a Popover inside a _Color Control_ when editing begins; replaces the browser-native `<input type="color">`. The whole open session feeds the _Paint Preview Draft_; one commit command fires on deliberate close (outside-click, confirm button), while Escape reverts — one undo step per visit. See [`gestures.md`](./gestures.md) § Paint Preview Draft.
 
-**Paint Preview Draft** — A paint-merging gesture draft (`paintPreviewDraftAtom`) holding per-shape `PaintOverride` entries (optional `fill`, `stroke`, and/or `strokeWidth`). Unlike geometry drafts (Translation, Resize), the renderer merges paint attributes rather than geometry. Registered in the _Gesture Registry_ with `blocksCommands: false` so commands can commit while the draft is active (deliberately closing the _Color Picker_ clears the draft, then dispatches the command). See [`gestures.md`](./gestures.md) § Paint Preview Draft.
+**Paint Preview Draft** — A paint-merging gesture draft (`paintPreviewDraftAtom`) holding per-shape `PaintOverride` entries (optional `fill` and/or `stroke`; stroke width steps through a _Live Edit_ instead). Unlike geometry drafts (Translation, Resize), the renderer merges paint attributes rather than geometry. Registered in the _Gesture Registry_ with `blocksCommands: false` so commands can commit while the draft is active (deliberately closing the _Color Picker_ clears the draft, then dispatches the command). See [`gestures.md`](./gestures.md) § Paint Preview Draft.
 
 ## Corners
 
@@ -118,10 +118,14 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Fields
 
-**NumberInput** — The labeled numeric property field (`src/components/NumberInput.tsx`) with a draft-then-commit buffer: one `onCommit` on Enter/blur, then the buffer follows the next `value` even while focused. The same holds after `onStep`, so an owner that stores steps moves the anchor with them; the owner must store synchronously for either. `onStep` fires only on ArrowUp/ArrowDown (Shift ×10, Alt fine) for arrow-step preview — typing never previews. `onPreviewEnd` fires before `onCommit` whenever an edit ends (Enter, blur, Escape). An absent `value` leaves the field empty with a `placeholder`; an empty or unparseable entry restores `value`. Value-neutral — knows nothing about shapes or commands.
+**NumberInput** — The labeled numeric property field (`src/components/NumberInput.tsx`) with a draft-then-commit buffer for typing: one `onCommit` on Enter/blur, then the buffer follows the next `value` even while focused; typing never previews. Arrow keys step (Shift ×10, Alt fine) from a parseable typed buffer, else from `value`. With `onStepRun` the steps form a _Step Run_: the first arrow keydown begins it, every step calls `onCommit`, and the field displays the owner's `value` until the run ends — it never shows a value the owner did not store, so the owner must store synchronously. The run callback replaces the former step and preview-end callbacks; without `onStepRun` each step calls `onCommit` on its own. An absent `value` leaves the field empty with a `placeholder` and makes steps a no-op; an empty or unparseable entry restores `value`. Value-neutral — knows nothing about shapes, commands or history.
 
 ## History
 
-**History Entry** — One record on the undo/redo stack: `label`, `before`/`after` `Project` snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as project edits. See [`state.md`](./state.md).
+**History Entry** — One record on the undo/redo stack: `label`, `before`/`after` `Project` snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as project edits. May cover a whole _Live Edit_. See [`state.md`](./state.md).
+
+**Live Edit** — An edit that writes the document on every change while it is open and ends as at most one _History Entry_. Each change is computed from the document as it stood when the edit began, so stepping back past a clamp restores the original exactly. It ends by commit (one _History Entry_, none if the document is back where it began) or by revert (document restored, history untouched). Distinct from a _Gesture_, which previews through a draft and leaves the document untouched until it commits. _Avoid_: "live preview" for draft-based previews. See [`commands.md`](./commands.md) § Live Edit and [ADR 0001](./adr/0001-live-edits-write-the-document.md).
+
+**Step Run** — The keyboard trigger of a _Live Edit_ in a numeric property field, from the first arrow-key press until no arrow key is held. Blur commits it, Escape while a key is held reverts it.
 
 **Active Gesture** — A _Gesture_ whose draft atom is non-null. While one runs, all commands and undo/redo freeze; Escape cancels (a separate mechanism from undo). See [`gestures.md`](./gestures.md).

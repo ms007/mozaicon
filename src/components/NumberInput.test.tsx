@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { NumberInput, type NumberInputProps } from '@/components/NumberInput'
+import { type EndStepRun, NumberInput, type NumberInputProps } from '@/components/NumberInput'
 
 const defaults: NumberInputProps = {
   value: 10,
@@ -120,22 +120,6 @@ describe('NumberInput', () => {
       await userEvent.tab()
 
       expect(onCommit).not.toHaveBeenCalled()
-    })
-
-    it('fires onPreviewEnd on Escape after a step, without onCommit', async () => {
-      const onStep = vi.fn()
-      const onPreviewEnd = vi.fn()
-      const onCommit = vi.fn()
-      renderInput({ value: 10, step: 1, onStep, onPreviewEnd, onCommit })
-
-      input().focus()
-      await userEvent.keyboard('{ArrowUp}')
-      expect(onStep).toHaveBeenLastCalledWith(11)
-
-      await userEvent.keyboard('{Escape}')
-      expect(onPreviewEnd).toHaveBeenCalledTimes(1)
-      expect(onCommit).not.toHaveBeenCalled()
-      expect(input()).toHaveValue('10')
     })
 
     it('selects the restored text on Escape', async () => {
@@ -327,38 +311,237 @@ describe('NumberInput', () => {
     })
   })
 
-  describe('onStep (arrow-step preview)', () => {
-    it('never fires onStep while typing', async () => {
-      const onStep = vi.fn()
-      renderInput({ value: 10, onStep })
+  describe('step without onStepRun', () => {
+    it('never commits while typing', async () => {
+      const onCommit = vi.fn()
+      renderInput({ value: 10, onCommit })
 
       await userEvent.clear(input())
       await userEvent.type(input(), '5')
 
-      expect(onStep).not.toHaveBeenCalled()
+      expect(onCommit).not.toHaveBeenCalled()
     })
 
-    it('fires onStep on ArrowUp and ArrowDown', async () => {
-      const onStep = vi.fn()
-      renderInput({ value: 10, step: 1, onStep })
-
-      input().focus()
-      await userEvent.keyboard('{ArrowUp}')
-      expect(onStep).toHaveBeenLastCalledWith(11)
-
-      await userEvent.keyboard('{ArrowDown}{ArrowDown}')
-      expect(onStep).toHaveBeenLastCalledWith(9)
-      expect(onStep).toHaveBeenCalledTimes(3)
-    })
-
-    it('fires onStep with the clamped value', async () => {
-      const onStep = vi.fn()
-      renderInput({ value: 1, step: 1, min: 0, onStep })
+    it('commits the clamped value', async () => {
+      const onCommit = vi.fn()
+      renderInput({ value: 1, step: 1, min: 0, onCommit })
 
       input().focus()
       await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
 
-      expect(onStep).toHaveBeenLastCalledWith(0)
+      expect(onCommit).toHaveBeenLastCalledWith(0)
+    })
+
+    it('commits each step on its own', async () => {
+      const onCommit = vi.fn()
+      render(<Stored initial={10} onCommit={onCommit} />)
+
+      input().focus()
+      await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}')
+
+      expect(onCommit.mock.calls).toEqual([[11], [12], [11]])
+      expect(input()).toHaveValue('11')
+    })
+  })
+
+  describe('onStepRun (Step Run)', () => {
+    function runRecorder() {
+      const end = vi.fn<EndStepRun>()
+      const onStepRun = vi.fn(() => end)
+      return { end, onStepRun }
+    }
+
+    it('begins a run on the first arrow keydown and commits every step', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      const onCommit = vi.fn()
+      render(<Stored initial={10} onStepRun={onStepRun} onCommit={onCommit} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>3}')
+
+      expect(onStepRun).toHaveBeenCalledTimes(1)
+      expect(onCommit.mock.calls).toEqual([[11], [12], [13]])
+      expect(end).not.toHaveBeenCalled()
+      expect(input()).toHaveValue('13')
+    })
+
+    it('commits the run when the last arrow key is released', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      render(<Stored initial={10} onStepRun={onStepRun} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>2}')
+      await user.keyboard('{/ArrowUp}')
+
+      expect(end).toHaveBeenCalledExactlyOnceWith('commit')
+    })
+
+    it('keeps one run across ArrowUp to ArrowDown without release', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      const onCommit = vi.fn()
+      render(<Stored initial={10} onStepRun={onStepRun} onCommit={onCommit} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>2}{ArrowDown>3}')
+      await user.keyboard('{/ArrowUp}')
+      expect(end).not.toHaveBeenCalled()
+
+      await user.keyboard('{/ArrowDown}')
+      expect(onStepRun).toHaveBeenCalledTimes(1)
+      expect(end).toHaveBeenCalledExactlyOnceWith('commit')
+      expect(onCommit).toHaveBeenLastCalledWith(9)
+    })
+
+    it('starts a new run on a separate press', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      render(<Stored initial={10} onStepRun={onStepRun} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp}{ArrowUp}')
+
+      expect(onStepRun).toHaveBeenCalledTimes(2)
+      expect(end.mock.calls).toEqual([['commit'], ['commit']])
+    })
+
+    it('commits the run on blur while a key is held', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      render(<Stored initial={10} onStepRun={onStepRun} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>2}')
+      act(() => {
+        input().blur()
+      })
+
+      expect(end).toHaveBeenCalledExactlyOnceWith('commit')
+    })
+
+    it('commits the run on unmount while a key is held', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      const { unmount } = render(<Stored initial={10} onStepRun={onStepRun} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>2}')
+      unmount()
+
+      expect(end).toHaveBeenCalledExactlyOnceWith('commit')
+    })
+
+    it('reverts the run on Escape while a key is held', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      render(<Stored initial={10} onStepRun={onStepRun} />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>2}{Escape}')
+
+      expect(end).toHaveBeenCalledExactlyOnceWith('revert')
+    })
+
+    it('ignores repeats after Escape and starts a new run on a fresh press', () => {
+      const { end, onStepRun } = runRecorder()
+      const onCommit = vi.fn()
+      renderInput({ value: 10, onStepRun, onCommit })
+
+      input().focus()
+      fireEvent.keyDown(input(), { key: 'ArrowUp' })
+      fireEvent.keyDown(input(), { key: 'Escape' })
+      fireEvent.keyDown(input(), { key: 'ArrowUp', repeat: true })
+      fireEvent.keyDown(input(), { key: 'ArrowUp', repeat: true })
+
+      expect(onStepRun).toHaveBeenCalledTimes(1)
+      expect(onCommit).toHaveBeenCalledTimes(1)
+      expect(end).toHaveBeenCalledExactlyOnceWith('revert')
+
+      fireEvent.keyUp(input(), { key: 'ArrowUp' })
+      fireEvent.keyDown(input(), { key: 'ArrowUp' })
+
+      expect(onStepRun).toHaveBeenCalledTimes(2)
+      expect(onCommit).toHaveBeenCalledTimes(2)
+      expect(end).toHaveBeenCalledOnce()
+    })
+
+    it('shows the owner value during a run, not the stepped value', async () => {
+      const user = userEvent.setup()
+      const { onStepRun } = runRecorder()
+      const onCommit = vi.fn()
+      renderInput({ value: 10, onStepRun, onCommit })
+
+      input().focus()
+      await user.keyboard('{ArrowUp>3}')
+
+      expect(onCommit.mock.calls).toEqual([[11], [11], [11]])
+      expect(input()).toHaveValue('10')
+    })
+
+    it('steps on from the value the owner stored', async () => {
+      const user = userEvent.setup()
+      const { onStepRun } = runRecorder()
+      function Capped() {
+        const [value, setValue] = useState(10)
+        return (
+          <NumberInput
+            {...defaults}
+            value={value}
+            onStepRun={onStepRun}
+            onCommit={(v) => {
+              setValue(Math.min(v, 11))
+            }}
+          />
+        )
+      }
+      render(<Capped />)
+
+      input().focus()
+      await user.keyboard('{ArrowUp>4}{ArrowDown}')
+
+      expect(input()).toHaveValue('10')
+    })
+
+    it('steps from a typed buffer inside a new run', async () => {
+      const user = userEvent.setup()
+      const { onStepRun } = runRecorder()
+      const onCommit = vi.fn()
+      render(<Stored initial={10} onStepRun={onStepRun} onCommit={onCommit} />)
+
+      await user.clear(input())
+      await user.type(input(), '30')
+      await user.keyboard('{ArrowUp}')
+
+      expect(onStepRun).toHaveBeenCalledTimes(1)
+      expect(onCommit.mock.calls).toEqual([[31]])
+      expect(input()).toHaveValue('31')
+    })
+
+    it('resets a typed buffer on Escape with no run open', async () => {
+      const user = userEvent.setup()
+      const { end, onStepRun } = runRecorder()
+      render(<Stored initial={10} onStepRun={onStepRun} />)
+
+      await user.clear(input())
+      await user.type(input(), '99')
+      await user.keyboard('{Escape}')
+
+      expect(input()).toHaveValue('10')
+      expect(onStepRun).not.toHaveBeenCalled()
+      expect(end).not.toHaveBeenCalled()
+    })
+
+    it('does not begin a run without a value to step from', async () => {
+      const user = userEvent.setup()
+      const { onStepRun } = runRecorder()
+      renderInput({ value: undefined, placeholder: 'Mixed', onStepRun })
+
+      input().focus()
+      await user.keyboard('{ArrowUp}')
+
+      expect(onStepRun).not.toHaveBeenCalled()
     })
   })
 
@@ -371,26 +554,26 @@ describe('NumberInput', () => {
     })
 
     it('does nothing on an arrow key without a parseable buffer', async () => {
-      const onStep = vi.fn()
-      renderInput({ value: undefined, onStep })
+      const onCommit = vi.fn()
+      renderInput({ value: undefined, onCommit })
 
       input().focus()
       await userEvent.keyboard('{ArrowUp}')
       await userEvent.type(input(), 'abc')
       await userEvent.keyboard('{ArrowDown}')
 
-      expect(onStep).not.toHaveBeenCalled()
+      expect(onCommit).not.toHaveBeenCalled()
       expect(input()).toHaveValue('abc')
     })
 
     it('steps from a typed buffer', async () => {
-      const onStep = vi.fn()
-      renderInput({ value: undefined, onStep })
+      const onCommit = vi.fn()
+      renderInput({ value: undefined, onCommit })
 
       await userEvent.type(input(), '4')
       await userEvent.keyboard('{ArrowUp}')
 
-      expect(onStep).toHaveBeenCalledWith(5)
+      expect(onCommit).toHaveBeenCalledWith(5)
     })
 
     it('commits a typed number', async () => {
@@ -413,59 +596,6 @@ describe('NumberInput', () => {
 
       expect(input()).toHaveValue('')
       expect(onCommit).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('onPreviewEnd (edit end)', () => {
-    function recorder() {
-      const calls: string[] = []
-      return {
-        calls,
-        onPreviewEnd: () => calls.push('end'),
-        onCommit: (v: number) => calls.push(`commit:${String(v)}`),
-      }
-    }
-
-    it('fires on Enter before onCommit', async () => {
-      const r = recorder()
-      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
-
-      await userEvent.clear(input())
-      await userEvent.type(input(), '12')
-      await userEvent.keyboard('{Enter}')
-
-      expect(r.calls).toEqual(['end', 'commit:12'])
-    })
-
-    it('fires on blur before onCommit', async () => {
-      const r = recorder()
-      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
-
-      await userEvent.clear(input())
-      await userEvent.type(input(), '12')
-      await userEvent.tab()
-
-      expect(r.calls).toEqual(['end', 'commit:12'])
-    })
-
-    it('fires on Escape', async () => {
-      const r = recorder()
-      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
-
-      input().focus()
-      await userEvent.keyboard('{Escape}')
-
-      expect(r.calls).toEqual(['end'])
-    })
-
-    it('fires on Enter even without a commit', async () => {
-      const r = recorder()
-      renderInput({ value: 10, onPreviewEnd: r.onPreviewEnd, onCommit: r.onCommit })
-
-      input().focus()
-      await userEvent.keyboard('{Enter}')
-
-      expect(r.calls).toEqual(['end'])
     })
   })
 
@@ -521,12 +651,8 @@ describe('NumberInput', () => {
     })
 
     it('anchors to a stepped value the owner stores, so typing the old value commits', async () => {
-      function StoresSteps() {
-        const [value, setValue] = useState(10)
-        return <NumberInput value={value} label="Width" onStep={setValue} onCommit={onCommit} />
-      }
       const onCommit = vi.fn()
-      render(<StoresSteps />)
+      render(<Stored initial={10} onCommit={onCommit} />)
 
       await userEvent.click(input())
       await userEvent.keyboard('{ArrowUp}')
@@ -534,17 +660,7 @@ describe('NumberInput', () => {
       await userEvent.type(input(), '10')
       await userEvent.keyboard('{Enter}')
 
-      expect(onCommit).toHaveBeenCalledExactlyOnceWith(10)
-    })
-
-    it('keeps the anchor on a previewed step, so Enter commits the step', async () => {
-      const onCommit = vi.fn()
-      renderInput({ value: 10, onStep: () => undefined, onCommit })
-
-      await userEvent.click(input())
-      await userEvent.keyboard('{ArrowUp}{Enter}')
-
-      expect(onCommit).toHaveBeenCalledExactlyOnceWith(11)
+      expect(onCommit.mock.calls).toEqual([[11], [10]])
     })
 
     it('follows value again after being disabled while focused', async () => {

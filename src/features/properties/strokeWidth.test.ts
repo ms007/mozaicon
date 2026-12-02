@@ -1,14 +1,12 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { commitStrokeWidthAtom } from './commitStrokeWidth'
-import { clearStrokePreviewAtom, previewStrokeWidthAtom } from './previewStrokeWidth'
 
 const baseRect: RectShape = {
   id: 'r1',
@@ -37,72 +35,6 @@ function makeStore(doc: Icon = testDoc) {
   store.set(activeIconAtom, doc)
   return store
 }
-
-describe('previewStrokeWidthAtom', () => {
-  it('sets paintPreviewDraftAtom with the preview width', () => {
-    const store = makeStore()
-    store.set(commitSelectionAtom, { ids: ['r1'], doc: testDoc })
-
-    store.set(previewStrokeWidthAtom, 5)
-
-    const draft = store.get(paintPreviewDraftAtom)
-    expect(draft).toEqual({ r1: { strokeWidth: 5 } })
-  })
-
-  it('does not modify the document', () => {
-    const store = makeStore()
-    store.set(commitSelectionAtom, { ids: ['r1'], doc: testDoc })
-    const before = store.get(activeIconAtom)
-
-    store.set(previewStrokeWidthAtom, 5)
-
-    expect(store.get(activeIconAtom)).toBe(before)
-  })
-
-  it('does not push an undo entry', () => {
-    const store = makeStore()
-    store.set(commitSelectionAtom, { ids: ['r1'], doc: testDoc })
-    const stackBefore = store.get(undoStackAtom).length
-
-    store.set(previewStrokeWidthAtom, 5)
-
-    expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
-  })
-
-  it('sets draft for all selected shapes', () => {
-    const store = makeStore()
-    store.set(commitSelectionAtom, { ids: ['r1', 'r2'], doc: testDoc })
-
-    store.set(previewStrokeWidthAtom, 7)
-
-    const draft = store.get(paintPreviewDraftAtom)
-    expect(draft).toEqual({
-      r1: { strokeWidth: 7 },
-      r2: { strokeWidth: 7 },
-    })
-  })
-
-  it('does nothing when no shapes are selected', () => {
-    const store = makeStore()
-
-    store.set(previewStrokeWidthAtom, 5)
-
-    expect(store.get(paintPreviewDraftAtom)).toBeNull()
-  })
-})
-
-describe('clearStrokePreviewAtom', () => {
-  it('clears the paintPreviewDraftAtom', () => {
-    const store = makeStore()
-    store.set(commitSelectionAtom, { ids: ['r1'], doc: testDoc })
-    store.set(previewStrokeWidthAtom, 5)
-    expect(store.get(paintPreviewDraftAtom)).not.toBeNull()
-
-    store.set(clearStrokePreviewAtom)
-
-    expect(store.get(paintPreviewDraftAtom)).toBeNull()
-  })
-})
 
 describe('commitStrokeWidthAtom', () => {
   it('sets strokeWidth on selected shapes and pushes one undo entry', () => {

@@ -21,10 +21,10 @@ describe('paintPreviewDraftAtom', () => {
     expect(store.get(paintPreviewDraftAtom)).toEqual({ r1: { fill: '#ff0000' } })
   })
 
-  it('accepts a mixed fill + stroke + strokeWidth override', () => {
+  it('accepts a mixed fill + stroke override', () => {
     const store = createStore()
     const draft: Record<string, PaintOverride> = {
-      r1: { fill: '#ff0000', stroke: '#00ff00', strokeWidth: 3 },
+      r1: { fill: '#ff0000', stroke: '#00ff00' },
     }
     store.set(paintPreviewDraftAtom, draft)
 
@@ -67,13 +67,12 @@ describe('paintPreviewDraftForShapeAtom', () => {
   it('returns mixed fill+stroke override', () => {
     const store = createStore()
     store.set(paintPreviewDraftAtom, {
-      r1: { fill: '#ff0000', stroke: '#00ff00', strokeWidth: 5 },
+      r1: { fill: '#ff0000', stroke: '#00ff00' },
     })
 
     expect(store.get(paintPreviewDraftForShapeAtom('r1'))).toEqual({
       fill: '#ff0000',
       stroke: '#00ff00',
-      strokeWidth: 5,
     })
   })
 

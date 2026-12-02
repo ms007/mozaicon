@@ -3,13 +3,10 @@ import type { ReactNode } from 'react'
 
 import { NumberInput } from '@/components/NumberInput'
 import { type FieldValue } from '@/store/atoms/selection-geometry'
+import { beginLiveEditAtom } from '@/store/commands/liveEdit'
 
 import { commitCornerRadiusFieldAtom, type CornerRadiusFieldKey } from './commitCornerRadiusField'
 import { fieldValueProps } from './fieldValueProps'
-import {
-  clearCornerRadiusPreviewAtom,
-  previewCornerRadiusFieldAtom,
-} from './previewCornerRadiusField'
 
 type RadiusFieldProps = {
   fieldKey: CornerRadiusFieldKey
@@ -21,8 +18,7 @@ type RadiusFieldProps = {
 
 export function RadiusField({ fieldKey, label, value, icon, suffix }: RadiusFieldProps) {
   const commitField = useSetAtom(commitCornerRadiusFieldAtom)
-  const previewField = useSetAtom(previewCornerRadiusFieldAtom)
-  const clearPreview = useSetAtom(clearCornerRadiusPreviewAtom)
+  const beginStepRun = useSetAtom(beginLiveEditAtom)
 
   return (
     <NumberInput
@@ -33,10 +29,7 @@ export function RadiusField({ fieldKey, label, value, icon, suffix }: RadiusFiel
       suffix={suffix}
       {...fieldValueProps(value)}
       min={0}
-      onStep={(next) => {
-        previewField({ field: fieldKey, value: next })
-      }}
-      onPreviewEnd={clearPreview}
+      onStepRun={beginStepRun}
       onCommit={(next) => {
         commitField({ field: fieldKey, value: next })
       }}

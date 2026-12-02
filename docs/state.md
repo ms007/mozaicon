@@ -174,11 +174,17 @@ export type HistoryEntry = {
 export const undoStackAtom = atom<HistoryEntry[]>([])
 export const redoStackAtom = atom<HistoryEntry[]>([])
 
+export const liveEditAtom = atom<LiveEdit | null>(null) // { token, base, baseSelection, label }
+
 // Both flags fold in the gesture check: while an Active Gesture runs, history
-// is frozen and the toolbar's undo/redo buttons grey out automatically.
-export const canUndoAtom = atom((get) => get(undoStackAtom).length > 0 && !get(isGestureActiveAtom))
-export const canRedoAtom = atom((get) => get(redoStackAtom).length > 0 && !get(isGestureActiveAtom))
+// is frozen and the toolbar's undo/redo buttons grey out automatically. An open
+// Live Edit that changed the project counts as undoable and blocks redo, because
+// undo and redo commit it first.
+export const canUndoAtom = atom(/* undo stack non-empty or Live Edit changed, and no gesture */)
+export const canRedoAtom = atom(/* redo stack non-empty, Live Edit unchanged, and no gesture */)
 ```
+
+`liveEditAtom` is the slot for the open _Live Edit_; it is written only by `beginLiveEditAtom` / `closeLiveEditAtom` (`src/store/commands/liveEdit.ts`) and by `createCommand`. Mechanics → [`commands.md`](./commands.md) § Live Edit.
 
 **History is Project-level.** `before`/`after` snapshot the whole `Project` — including `activeIconId` — so icon creation, switching, renaming, and deletion are ordinary entries on the same timeline as shape edits, and undo across an icon switch restores the prior icon as active together with its earlier selection. Immer structural sharing keeps unchanged icons referentially stable between snapshots, so widening the snapshot root from one icon to the project did not change per-entry memory cost in practice.
 
