@@ -32,30 +32,37 @@ Rough target ratios — not strict rules, but a sanity check.
 
 These are the easiest and highest-value tests. Every function in `lib/` should have tests.
 
-### Example: Path Translation
+### Example: Quantization
 
-`src/lib/svg/transform.test.ts`:
+`src/lib/geometry/quantize.test.ts`:
 
 ```ts
-import { describe, it, expect } from 'vitest'
-import { translatePath } from './transform'
+import { describe, expect, it } from 'vitest'
+import { makeRect } from '@/test/fixtures/shapes'
+import { quantizeRect, quantizeShape } from './quantize'
 
-describe('translatePath', () => {
-  it('translates absolute moves', () => {
-    expect(translatePath('M0 0 L10 10', 5, 5)).toBe('M5 5 L15 15')
+describe('quantizeRect', () => {
+  it('rounds every field to 2 decimal places', () => {
+    expect(quantizeRect({ x: 1.234, y: 5.678, width: 9.005, height: 2.001 })).toEqual({
+      x: 1.23,
+      y: 5.68,
+      width: 9.01,
+      height: 2,
+    })
   })
 
-  it('preserves relative moves', () => {
-    expect(translatePath('M0 0 l10 10', 5, 5)).toBe('M5 5 l10 10')
+  it('leaves already-clean values untouched', () => {
+    const rect = { x: 1.25, y: 0, width: 10, height: 4.5 }
+    expect(quantizeRect(rect)).toEqual(rect)
   })
+})
 
-  it('handles curves', () => {
-    expect(translatePath('M0 0 C10 0 10 10 20 10', 5, 5)).toBe('M5 5 C15 5 15 15 25 15')
-  })
-
-  it('is idempotent at zero', () => {
-    const input = 'M0 0 L10 10 Z'
-    expect(translatePath(input, 0, 0)).toBe(input)
+describe('quantizeShape', () => {
+  it('rounds position and dimensions, preserving other fields', () => {
+    const shape = makeRect({ id: 'a', x: 1.111, y: 2.999, width: 3.005, height: 4.004 })
+    const result = quantizeShape(shape)
+    expect(result).toMatchObject({ id: 'a', x: 1.11, y: 3, width: 3.01, height: 4 })
+    expect(result.corners).toBe(shape.corners)
   })
 })
 ```
@@ -64,20 +71,22 @@ describe('translatePath', () => {
 
 ### Example: Bounding Box
 
+`src/lib/svg/bbox/bboxOf.test.ts`:
+
 ```ts
 describe('bboxOf', () => {
-  it.each([
-    [
-      'rect',
-      { type: 'rect', x: 5, y: 10, width: 20, height: 30 },
-      { x: 5, y: 10, width: 20, height: 30 },
-    ],
-    ['circle', { type: 'circle', cx: 10, cy: 10, r: 5 }, { x: 5, y: 5, width: 10, height: 10 }],
-  ])('%s', (_name, shape, expected) => {
-    expect(bboxOf(shape as Shape)).toEqual(expected)
+  it('dispatches to bboxOfRect for a rect shape', () => {
+    expect(bboxOf(makeRect({ x: 5, y: 10, width: 20, height: 15 }))).toEqual({
+      x: 5,
+      y: 10,
+      width: 20,
+      height: 15,
+    })
   })
 })
 ```
+
+When a new shape type lands, add one case per type here.
 
 ## Layer 2: Atoms and Commands
 
@@ -214,7 +223,7 @@ SVG export is where snapshot testing shines — the output is deterministic and 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" fill="none"/></svg>
 ```
 
-`src/features/export/export.test.ts`:
+`src/features/export/serialize.test.ts` (trimmed):
 
 ```ts
 import { readFileSync } from 'node:fs'

@@ -79,7 +79,7 @@ activeIconAtom → serialize (features/export/serialize.ts) → SVGO → file-sa
 
 - Serialization is a **pure function** of the document. No React, no atoms.
 - SVGO runs in the browser (via `svgo` npm package).
-- Export options (minify, precision, viewBox trim) are their own atom (`exportOptionsAtom`).
+- The SVGO config is fixed in `features/export/optimize.ts`; there are no user-facing export options. The only export state is `exportTargetAtom` and `allExportDisabledAtom` (`store/atoms/export.ts`).
 
 Full pipeline, Export Parity invariant, and naming rules → [`export.md`](./export.md).
 
@@ -87,27 +87,27 @@ Full pipeline, Export Parity invariant, and naming rules → [`export.md`](./exp
 
 Persistence is **designed for but not yet wired** (follow-up to PRD #219). The state is shaped so a thin persistence subscriber attaches to `projectAtom` without leaking storage concerns into commands:
 
-- **Dexie** (IndexedDB) will store the project keyed by its id.
+- **IndexedDB** will store the project keyed by its id. No storage library is installed yet; `features/storage/` is an empty placeholder.
 - Auto-save will be a Jotai effect atom that debounces writes on `projectAtom` changes (1s debounce).
 - On app load, the stored project hydrates `projectAtom` via Zod validation — if the schema fails, we fall back to a blank single-icon project and log a warning.
 - **Auto-save reacts to undo/redo like any other mutation.** `undoCommand` writes `projectAtom`, the debounce fires, the rewound state is persisted. Reload after an undo brings back the undone state; the history stacks themselves are session-local and start empty on reload. This means: undo survives reload, redo does not.
 
 ## Testing Strategy Per Layer
 
-| Layer      | Test Type    | Example                                              |
-| ---------- | ------------ | ---------------------------------------------------- |
-| `lib/`     | Vitest unit  | `translatePath('M0 0 L10 0', 5, 5) === 'M5 5 L15 5'` |
-| Atoms      | Vitest       | Dispatch command → assert atom value                 |
-| Components | Vitest + RTL | Properties panel updates fill on input change        |
-| Canvas     | Playwright   | Drag handle → shape moves → undo restores            |
-| Export     | Vitest       | Snapshot test on serialized SVG                      |
+| Layer      | Test Type    | Example                                          |
+| ---------- | ------------ | ------------------------------------------------ |
+| `lib/`     | Vitest unit  | `translateShape(rect, 5, 5)` shifts `x`/`y` by 5 |
+| Atoms      | Vitest       | Dispatch command → assert atom value             |
+| Components | Vitest + RTL | Properties panel updates fill on input change    |
+| Canvas     | Playwright   | Drag handle → shape moves → undo restores        |
+| Export     | Vitest       | Snapshot test on serialized SVG                  |
 
 ## Performance Notes
 
 - **Never read `projectAtom` or `activeIconAtom` in the canvas render path.** Always go through `shapeAtomsAtom` or derived atoms.
 - **Avoid `produce` in derived atoms** — they should be pure reads.
 - **Draft-then-commit for gestures.** Pointer moves write a transient draft atom; a single undoable command fires on `pointerup`. Per-frame commands would flood the undo stack. Draft writes are frame-throttled (≤1 per frame) via the Gesture Sampler — see [`gestures.md`](./gestures.md).
-- **SVGO is expensive** — run it in a Web Worker if export feels slow (> 100ms).
+- **SVGO is expensive.** It is loaded lazily via dynamic import (`optimize.ts`) and runs on the main thread. Move it into a Web Worker if export ever feels slow (> 100ms).
 
 ## Where to Start Reading the Code
 

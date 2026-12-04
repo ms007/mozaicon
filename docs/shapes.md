@@ -99,7 +99,7 @@ If your shape introduces a new SVG tag, add a case to the
 
 ### 3. Bounding Box
 
-`src/lib/svg/bbox/bboxOf.ts`:
+`src/lib/svg/bbox/index.ts` (add a `bboxOf<Name>` helper next to `rect.ts` for anything non-trivial):
 
 ```ts
 export function bboxOf(shape: Shape): Rect {
@@ -161,14 +161,14 @@ Register in the editor switch (`PropertiesPanel.tsx`).
 
 ### 6. (Optional) Drawing Tool
 
-If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in `src/features/toolbar/tools/index.ts`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. See [Drawing Tools](#drawing-tools) for the full `DrawTool` interface and conventions.
+If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. See [Drawing Tools](#drawing-tools) for the full `DrawTool` interface and conventions.
 
 ### 7. Tests
 
 At minimum, add:
 
 - `src/types/shapes.test.ts` — schema validation (valid + invalid inputs)
-- `src/lib/svg/bbox.test.ts` — bbox correctness
+- `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
 
@@ -328,11 +328,10 @@ When you add a new shape type, every call site using `assertNever` becomes a com
 
 - IDs are ULIDs (via the `ulid` package) — sortable, collision-resistant, URL-safe.
 - IDs are generated **once** at creation time and never change, even across copy/paste or undo/redo.
-- Groups reference children by id — never by index — so reordering is safe.
 
-## Groups: A Special Case
+## Groups (planned, not implemented)
 
-Groups hold `childIds: string[]` and have no geometry. Their bbox is the union of child bboxes. When translating a group:
+There is no `group` shape yet. The intended design: groups hold `childIds: string[]` (ids, never indices, so reordering is safe) and have no geometry. Their bbox is the union of child bboxes. When translating a group:
 
 ```ts
 case 'group':
@@ -340,7 +339,7 @@ case 'group':
   return shape;  // group's data doesn't change — children do
 ```
 
-The group command fans out to child-move commands, batched into one history entry via `beginBatch` / `endBatch` (see `src/store/commands/batch.ts`).
+Moving a group must still land as one history entry. No batching helper exists yet; design one in `docs/commands.md` when groups arrive.
 
 ## Anti-Patterns
 
@@ -350,8 +349,8 @@ The group command fans out to child-move commands, batched into one history entr
 - ❌ **Don't store derived data** (like bbox) in the shape. Compute it from geometry.
 - ❌ **Don't skip the schema.** If a shape can exist at runtime, it must have a Zod schema — that's how we validate imports and pasted SVG.
 
-## Importing External SVG
+## Importing External SVG (planned, not implemented)
 
-When users paste or import SVG, we parse with `DOMParser`, walk the tree, and convert each element into our shape union. Unknown elements become `path` shapes (we convert rects/ellipses to their path equivalent via `svgpath`). See `src/features/import/parseSvg.ts`.
+There is no import yet. The intended design: parse pasted or imported SVG with `DOMParser`, walk the tree, validate against the Zod schemas and convert each element into our shape union. Elements without a matching shape type become `path` shapes.
 
 This means: if you add a shape type that SVG doesn't natively have (e.g., `star`), you must also decide how it **exports** (likely as a `<path>`) and how it **imports** (likely stays as a `path` — we don't try to reverse-engineer stars from paths).

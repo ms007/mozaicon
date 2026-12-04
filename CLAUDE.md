@@ -22,8 +22,8 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 - **Build:** Vite 8, React 19, TypeScript strict
 - **UI:** Tailwind CSS v4, Radix UI via shadcn/ui
 - **State:** Jotai + Immer (`jotai-immer`)
-- **Canvas/SVG:** Native SVG in JSX, `svgpath` for path math
-- **Storage/Export:** Dexie (IndexedDB), SVGO, `file-saver`
+- **Canvas/SVG:** Native SVG in JSX, hand-written geometry in `src/lib/geometry/`
+- **Export:** SVGO, `file-saver`. Persistence is not wired yet (see `docs/architecture.md`)
 - **Testing:** Vitest, Playwright (e2e + visual)
 - **Workbench:** Storybook 10
 
@@ -49,7 +49,7 @@ pnpm build-storybook  # Build static Storybook
 
 - **Project:** The top-level container holding many icons. One in-memory project per session (`projectAtom`).
 - **Icon:** One designable SVG — name, viewBox, shapes. Formerly "Document" (term retired). The **active icon** is what the canvas edits, accessed via the `activeIconAtom` lens.
-- **Shape:** A single element (rect, circle, path, group). Each has a stable `id`.
+- **Shape:** A single element. Today `rect` is the only type; the union in `src/types/shapes.ts` grows per `docs/shapes.md`. Each has a stable `id`.
 - **Selection:** Array of shape IDs. Multi-select is first-class.
 - **Command:** Every mutation goes through a command (for undo/redo). See `src/store/commands/`.
 
