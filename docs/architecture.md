@@ -23,7 +23,7 @@ The system overview: how state, commands, rendering, and persistence fit togethe
 ├─────────────────────────────────────────────┤
 │  Command Layer (store/commands/)            │
 │  - Write-only atoms                         │
-│  - Push onto history stack                  │
+│  - Push onto the active icon's history      │
 ├─────────────────────────────────────────────┤
 │  State Layer (store/atoms/)                 │
 │  - Primitive atoms (document, selection)    │
@@ -38,7 +38,7 @@ The system overview: how state, commands, rendering, and persistence fit togethe
 
 ## State at a Glance
 
-`projectAtom` (the single Immer root) holds the whole `Project`; the `activeIconAtom` lens projects the active icon onto everything downstream (shapes, layers, bboxes, export). Selection lives in its own read-only atom written only through command seams; history snapshots the whole project per entry. Schemas, atoms, and the Project-vs-UI split → [`state.md`](./state.md). How mutations and undo/redo work → [`commands.md`](./commands.md).
+`projectAtom` (the single Immer root) holds the whole `Project`; the `activeIconAtom` lens projects the active icon onto everything downstream (shapes, layers, bboxes, export). Selection lives in its own read-only atom written only through command seams; history is kept per icon — each icon has its own undo/redo stacks of icon snapshots, and undo/redo only touch the active icon ([ADR 0002](./adr/0002-undo-history-per-icon.md)). Schemas, atoms, and the Project-vs-UI split → [`state.md`](./state.md). How mutations and undo/redo work → [`commands.md`](./commands.md).
 
 ## Rendering the Canvas
 

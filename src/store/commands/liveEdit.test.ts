@@ -73,7 +73,7 @@ describe('Live Edit', () => {
 
   it('commit after changes adds exactly one undo step; one undo restores the start', () => {
     const store = makeStore()
-    const start = store.get(projectAtom)
+    const start = store.get(activeIconAtom)
     const end = store.set(beginLiveEditAtom)
 
     store.set(setWidthCommand, 5)
@@ -84,7 +84,7 @@ describe('Live Edit', () => {
     expect(widths(store)).toEqual([7, 7])
     expect(store.get(canUndoAtom)).toBe(true)
     store.set(undoCommand)
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
     expect(store.get(canUndoAtom)).toBe(false)
     store.set(redoCommand)
     expect(widths(store)).toEqual([7, 7])
@@ -92,14 +92,14 @@ describe('Live Edit', () => {
 
   it('commit with no net change adds no undo step', () => {
     const store = makeStore()
-    const start = store.get(projectAtom)
+    const start = store.get(activeIconAtom)
     const end = store.set(beginLiveEditAtom)
 
     store.set(growByCommand, 3)
     store.set(growByCommand, 0)
     end('commit')
 
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
     expect(store.get(canUndoAtom)).toBe(false)
   })
 
@@ -117,13 +117,13 @@ describe('Live Edit', () => {
     store.set(renameCommand, 'One')
     store.set(renameCommand, 'Two')
     store.set(undoCommand)
-    const start = store.get(projectAtom)
+    const start = store.get(activeIconAtom)
 
     const end = store.set(beginLiveEditAtom)
     store.set(setWidthCommand, 9)
     end('revert')
 
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
     expect(store.get(canRedoAtom)).toBe(true)
     store.set(redoCommand)
     expect(store.get(activeIconAtom).name).toBe('Two')
@@ -160,7 +160,7 @@ describe('Live Edit', () => {
 
   it('a command with a different label commits the open Live Edit first and runs as its own step', () => {
     const store = makeStore()
-    const start = store.get(projectAtom)
+    const start = store.get(activeIconAtom)
     const end = store.set(beginLiveEditAtom)
     store.set(setWidthCommand, 7)
 
@@ -175,10 +175,10 @@ describe('Live Edit', () => {
     expect(widths(store)).toEqual([7, 7])
     expect(store.get(activeIconAtom).name).toBe('Test')
     store.set(undoCommand)
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
     expect(store.get(canUndoAtom)).toBe(false)
     end('revert')
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
   })
 
   it.each([
@@ -206,35 +206,34 @@ describe('Live Edit', () => {
         s.set(switchIconCommand, 'icon-other')
       },
     ],
-  ])('a project command (%s) commits the open Live Edit first', (_name, run) => {
+  ])('a project command (%s) commits the open Live Edit first, into its icon', (_name, run) => {
     const store = makeStore()
-    const start = store.get(projectAtom)
+    const start = store.get(activeIconAtom)
     const end = store.set(beginLiveEditAtom)
     store.set(setWidthCommand, 7)
 
     run(store)
     end('revert')
+    store.set(switchIconCommand, start.id)
 
-    store.set(undoCommand)
-    expect(store.get(projectAtom)).not.toBe(start)
     expect(widths(store)).toEqual([7, 7])
     store.set(undoCommand)
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
     expect(store.get(canUndoAtom)).toBe(false)
   })
 
   it('undo commits the open Live Edit first', () => {
     const store = makeStore()
     store.set(renameCommand, 'One')
-    const afterRename = store.get(projectAtom)
+    const afterRename = store.get(activeIconAtom)
     const end = store.set(beginLiveEditAtom)
     store.set(setWidthCommand, 7)
 
     store.set(undoCommand)
 
-    expect(store.get(projectAtom)).toBe(afterRename)
+    expect(store.get(activeIconAtom)).toBe(afterRename)
     end('revert')
-    expect(store.get(projectAtom)).toBe(afterRename)
+    expect(store.get(activeIconAtom)).toBe(afterRename)
     store.set(redoCommand)
     expect(widths(store)).toEqual([7, 7])
   })
@@ -302,7 +301,7 @@ describe('Live Edit', () => {
 
   it('a clamping command returns exactly to the start when the cumulative payload goes back', () => {
     const store = makeStore()
-    const start = store.get(projectAtom)
+    const start = store.get(activeIconAtom)
     const end = store.set(beginLiveEditAtom)
 
     store.set(growByCommand, -6)
@@ -311,7 +310,7 @@ describe('Live Edit', () => {
     expect(widths(store)).toEqual([2, 8])
     store.set(growByCommand, 0)
 
-    expect(store.get(projectAtom)).toBe(start)
+    expect(store.get(activeIconAtom)).toBe(start)
     end('commit')
     expect(store.get(canUndoAtom)).toBe(false)
   })

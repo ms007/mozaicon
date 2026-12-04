@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { iconListAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
-import { countUndoSteps, peekUndo } from '@/test/history'
+import { countUndoSteps } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 import { IconItem } from './IconItem'
@@ -265,25 +265,28 @@ describe('IconItem', () => {
 
     it('click does not also trigger a switch (stopPropagation)', async () => {
       const user = userEvent.setup()
-      const iconA = makeIcon([], { id: 'a', name: 'A' })
+      const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a', name: 'A' })
       const iconB = makeIcon([], { id: 'b', name: 'B' })
       const store = createStore()
       store.set(projectAtom, makeProject([iconA, iconB]))
+      seedSelection(store, ['s1'])
 
       renderItem({ id: 'b', name: 'B' }, store, 2)
 
       await user.click(screen.getByRole('button', { name: 'Delete icon' }))
 
-      expect(countUndoSteps(store)).toBe(1)
-      expect(peekUndo(store).project).toEqual(makeProject([iconA, iconB]))
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a'])
+      expect(store.get(projectAtom).activeIconId).toBe('a')
+      expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
 
     it('keyboard activation deletes the icon and does not switch', async () => {
       const user = userEvent.setup()
-      const iconA = makeIcon([], { id: 'a', name: 'A' })
+      const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a', name: 'A' })
       const iconB = makeIcon([], { id: 'b', name: 'B' })
       const store = createStore()
       store.set(projectAtom, makeProject([iconA, iconB]))
+      seedSelection(store, ['s1'])
 
       renderItem({ id: 'b', name: 'B' }, store, 2)
 
@@ -293,8 +296,9 @@ describe('IconItem', () => {
       expect(store.get(iconListAtom)).toHaveLength(1)
       expect(store.get(iconListAtom)[0].id).toBe('a')
       expect(store.get(projectAtom).activeIconId).toBe('a')
-      expect(countUndoSteps(store)).toBe(1)
-      expect(peekUndo(store).project).toEqual(makeProject([iconA, iconB]))
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a'])
+      expect(store.get(projectAtom).activeIconId).toBe('a')
+      expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
 
     it('is hidden while in edit mode', async () => {

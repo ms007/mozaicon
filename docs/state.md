@@ -161,32 +161,41 @@ If a future surface needs "which shape did the user click first" (e.g. an Align 
 
 ```ts
 import { atom } from 'jotai'
-import type { Project } from '@/types/shapes'
+import type { Icon } from '@/types/shapes'
 
 export type HistoryEntry = {
-  label: string // e.g. "Move shape", "Switch icon"
-  before: Project
-  after: Project
+  label: string // e.g. "Move shape", "Rename icon"
+  before: Icon
+  after: Icon
   selectionBefore: string[]
   selectionAfter: string[]
 }
 
-export const undoStackAtom = atom<HistoryEntry[]>([])
-export const redoStackAtom = atom<HistoryEntry[]>([])
+export type IconHistory = { undo: HistoryEntry[]; redo: HistoryEntry[] }
 
-export const liveEditAtom = atom<LiveEdit | null>(null) // { token, base, baseSelection, label }
+// Module-private: one undo/redo pair per icon id, session-local.
+const historiesAtom = atom<ReadonlyMap<string, IconHistory>>(new Map())
+
+export const activeHistoryAtom = atom(/* the active icon's pair, or empty */)
+export const pushHistoryEntryAtom = atom(/* (iconId, entry): push undo, clear redo */)
+export const updateHistoryAtom = atom(/* (iconId, fn): used by undo/redo */)
+export const discardHistoryAtom = atom(/* (iconId): drop a deleted icon's stacks */)
+
+export const liveEditAtom = atom<LiveEdit | null>(null) // { token, base: Icon, baseSelection, label }
 
 // Both flags fold in the gesture check: while an Active Gesture runs, history
 // is frozen and the toolbar's undo/redo buttons grey out automatically. An open
-// Live Edit that changed the project counts as undoable and blocks redo, because
+// Live Edit that changed the active icon counts as undoable and blocks redo, because
 // undo and redo commit it first.
-export const canUndoAtom = atom(/* undo stack non-empty or Live Edit changed, and no gesture */)
-export const canRedoAtom = atom(/* redo stack non-empty, Live Edit unchanged, and no gesture */)
+export const canUndoAtom =
+  atom(/* active icon's undo non-empty or Live Edit changed, and no gesture */)
+export const canRedoAtom =
+  atom(/* active icon's redo non-empty, Live Edit unchanged, and no gesture */)
 ```
 
 `liveEditAtom` is the slot for the open _Live Edit_; it is written only by `beginLiveEditAtom` / `closeLiveEditAtom` (`src/store/commands/liveEdit.ts`) and by `createCommand`. Mechanics → [`commands.md`](./commands.md) § Live Edit.
 
-**History is Project-level.** `before`/`after` snapshot the whole `Project` — including `activeIconId` — so icon creation, switching, renaming, and deletion are ordinary entries on the same timeline as shape edits, and undo across an icon switch restores the prior icon as active together with its earlier selection. Immer structural sharing keeps unchanged icons referentially stable between snapshots, so widening the snapshot root from one icon to the project did not change per-entry memory cost in practice.
+**History is per icon** ([ADR 0002](./adr/0002-undo-history-per-icon.md)). An icon is treated as a file: each has its own undo and redo stack, keyed by icon id. `before`/`after` snapshot one icon, and undo/redo write it back through the `activeIconAtom` lens, so an undo in one icon can never overwrite edits made in another. `undoCommand`/`redoCommand` and `canUndoAtom`/`canRedoAtom` act on the active icon's stacks only. Switching icons is navigation — no entry, no stack touched; adding and deleting an icon push no entry, and deleting discards the icon's stacks. Renaming an icon is one entry on that icon's stack. Immer structural sharing keeps unchanged shapes referentially stable between snapshots.
 
 ### Per-Shape Atoms (`atomFamily`)
 
@@ -202,11 +211,11 @@ When a UI surface (e.g. a single shape's property editor) cares about one shape 
 
 Atoms in the store fall into two categories with different mutation rules:
 
-**Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands so they're undoable. Shape-level commands reach it through the `activeIconAtom` lens; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly.
+**Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands. Shape-level commands reach it through the `activeIconAtom` lens and are undoable in that icon; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly — only rename is undoable (in the renamed icon); add, delete and switch are not history steps.
 
 **UI state** (`activeToolAtom`, `draftShapeAtom`, `resizeDraftAtom`, `moveDraftAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write these directly — no command, no history entry. UI state is **not** restored by undo/redo.
 
-**Selection is the exception.** `selectedIdsAtom` is UI state by lifecycle (session-local, not persisted by export or save), but every effective change to it is itself a Figma-style Undo step — click shape A, then click shape B, then `Cmd+Z` restores the selection to A without touching the project. Selection therefore lives on the _same_ history stack as the project. The public `selectedIdsAtom` is read-only — its backing atom is module-private. The only write paths are `commitSelectionAtom` (normalising, used by `createCommand`) and `restoreSelectionAtom` (verbatim, used by undo/redo). This is a structural guarantee, not a convention. A `HistoryEntry` snapshots both axes (`before`/`after` for the project, `selectionBefore`/`selectionAfter` for selection); a _Selection-Command_ leaves the project axis untouched (`before === after`), a _Combined Command_ moves both atomically.
+**Selection is the exception.** `selectedIdsAtom` is UI state by lifecycle (session-local, not persisted by export or save), but every effective change to it is itself a Figma-style Undo step — click shape A, then click shape B, then `Cmd+Z` restores the selection to A without touching the icon. Selection therefore lives on the _same_ history stack as the active icon's edits. The public `selectedIdsAtom` is read-only — its backing atom is module-private. The only write paths are `commitSelectionAtom` (normalising, used by `createCommand`) and `restoreSelectionAtom` (verbatim, used by undo/redo). This is a structural guarantee, not a convention. A `HistoryEntry` snapshots both axes (`before`/`after` for the icon, `selectionBefore`/`selectionAfter` for selection); a _Selection-Command_ leaves the icon axis untouched (`before === after`), a _Combined Command_ moves both atomically.
 
 Consumers of selection still filter stale ids against the per-shape atoms as defense-in-depth (`selectedShapesAtom` already does this), but the primary mechanism that keeps selection consistent across history is the snapshot, not the filter.
 

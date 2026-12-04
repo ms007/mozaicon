@@ -16,8 +16,13 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   from a component. Dispatch via command atoms in `src/store/commands/`. Undo
   and redo depend on this — bypassing it silently breaks history.
 - **Use the `createCommand` helper.** Don't write raw write-only atoms. The
-  only exceptions are the history meta-operations: `undoCommand`,
-  `redoCommand`, `beginLiveEditAtom` and `closeLiveEditAtom`.
+  only exceptions are project-level icon commands (`createProjectCommand`)
+  and the history meta-operations: `undoCommand`, `redoCommand`,
+  `beginLiveEditAtom` and `closeLiveEditAtom`.
+- **History is per icon** (ADR 0002). Entries snapshot one icon and go on
+  that icon's stack; undo/redo touch only the active icon. Switching, adding
+  and deleting an icon push no entry; deleting discards the icon's stacks.
+  See @docs/commands.md § Icon Commands.
 - **Close an open Live Edit first.** Any path that pushes a History Entry or
   rewinds history starts with `set(closeLiveEditAtom, 'commit')`, otherwise a
   foreign change folds into the Live Edit's entry. Only `createCommand`,

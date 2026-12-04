@@ -8,7 +8,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Icon** — One designable unit `{ id, name, viewBox, shapes }`; each icon keeps its own viewBox, and the `name` drives the export filename. Formerly _Document_ (term retired).
 
-**Active Icon** — The icon currently projected onto the canvas (`project.activeIconId`), read and written through the `activeIconAtom` lens. Switching it clears the selection as one combined _History Entry_ (Figma page-switch model).
+**Active Icon** — The icon currently projected onto the canvas (`project.activeIconId`), read and written through the `activeIconAtom` lens. Each icon behaves like a file with its own undo/redo history; undo and redo only touch the active icon. Switching it is navigation, not a _History Entry_, and leaves every icon's history untouched. See [ADR 0002](./adr/0002-undo-history-per-icon.md).
 
 **Document** — Retired term; where it still appears, read it as "the active icon".
 
@@ -102,7 +102,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Marquee Draft** — Transient marquee state in `marqueeDraftAtom` during a _Drag-to-Select_; the selection commits only on pointerup. See [`gestures.md`](./gestures.md).
 
-**Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the project axis untouched. Distinct from a _Combined Command_.
+**Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the icon axis untouched. Distinct from a _Combined Command_.
 
 **Combined Command** — A command returning both `icon` and `selection` in one atomic _History Entry_ (e.g. `addShapeCommand`); one undo press reverts both axes. See [`commands.md`](./commands.md).
 
@@ -122,7 +122,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## History
 
-**History Entry** — One record on the undo/redo stack: `label`, `before`/`after` `Project` snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as project edits. May cover a whole _Live Edit_. See [`state.md`](./state.md).
+**History Entry** — One record on an icon's undo/redo stack: `label`, `before`/`after` _Icon_ snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as the icon's edits. Every icon has its own stacks; adding, deleting and switching icons are not entries, renaming one is an entry on that icon's stack. May cover a whole _Live Edit_. See [`state.md`](./state.md) and [ADR 0002](./adr/0002-undo-history-per-icon.md).
 
 **Live Edit** — An edit that writes the document on every change while it is open and ends as at most one _History Entry_. Each change is computed from the document as it stood when the edit began, so stepping back past a clamp restores the original exactly. It ends by commit (one _History Entry_, none if the document is back where it began) or by revert (document restored, history untouched). Distinct from a _Gesture_, which previews through a draft and leaves the document untouched until it commits. _Avoid_: "live preview" for draft-based previews. See [`commands.md`](./commands.md) § Live Edit and [ADR 0001](./adr/0001-live-edits-write-the-document.md).
 

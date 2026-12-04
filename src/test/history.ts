@@ -5,10 +5,10 @@ import {
   canRedoAtom,
   canUndoAtom,
   liveEditAtom,
-  redoStackAtom,
-  undoStackAtom,
+  resetAllHistoryAtom,
+  updateHistoryAtom,
 } from '@/store/atoms/history'
-import { activeIconAtom, projectAtom } from '@/store/atoms/project'
+import { activeIconAtom, activeIconIdAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { redoCommand, undoCommand } from '@/store/commands/historyCommands'
 import type { Icon, Project } from '@/types/shapes'
@@ -22,23 +22,25 @@ export type HistoryState = {
 }
 
 export function resetHistory(store: Store): void {
-  store.set(undoStackAtom, [])
-  store.set(redoStackAtom, [])
+  store.set(resetAllHistoryAtom)
 }
 
 export function seedRedoStep(store: Store): void {
-  const project = store.get(projectAtom)
+  const icon = store.get(activeIconAtom)
   const selection = store.get(selectedIdsAtom)
-  store.set(redoStackAtom, (s) => [
-    ...s,
-    {
-      label: 'seeded',
-      before: project,
-      after: project,
-      selectionBefore: selection,
-      selectionAfter: selection,
-    },
-  ])
+  store.set(updateHistoryAtom, store.get(activeIconIdAtom), (h) => ({
+    undo: h.undo,
+    redo: [
+      ...h.redo,
+      {
+        label: 'seeded',
+        before: icon,
+        after: icon,
+        selectionBefore: selection,
+        selectionAfter: selection,
+      },
+    ],
+  }))
 }
 
 export function readState(store: Store): HistoryState {

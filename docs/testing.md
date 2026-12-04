@@ -158,7 +158,7 @@ it('round-trips through undo/redo', () => {
 
 ### History in Tests
 
-**Rule: no raw stacks in tests.** No test reads or writes `undoStackAtom` / `redoStackAtom`. Assert history through behaviour: `canUndoAtom` / `canRedoAtom`, and the state after `undoCommand` / `redoCommand`. The stack representation is free to change (per-icon history, ADR 0002) without rewriting tests.
+**Rule: no raw stacks in tests.** No test reads or writes the per-icon stacks in `history.ts`. Assert history through behaviour: `canUndoAtom` / `canRedoAtom`, and the state after `undoCommand` / `redoCommand`. The stack representation is free to change without rewriting tests.
 
 `src/test/history.ts` is the only test code that knows the stack internals:
 
