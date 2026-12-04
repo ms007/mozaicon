@@ -1,6 +1,7 @@
 import type { createStore } from 'jotai'
 
 import type { ShortcutBinding } from '@/features/shortcuts/registry'
+import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import {
   anyGestureDraftActiveAtom,
   cancelGesturesAtom as cancelDraftAtom,
@@ -8,7 +9,7 @@ import {
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { activeToolAtom } from '@/store/atoms/tool'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
-import { clearSelectionCommand } from '@/store/commands/selectionCommands'
+import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
 
 export function createCanvasBindings(store: ReturnType<typeof createStore>): ShortcutBinding[] {
   const deleteSelected = () => {
@@ -25,7 +26,9 @@ export function createCanvasBindings(store: ReturnType<typeof createStore>): Sho
       hint: 'Esc',
       run: () => {
         if (store.get(anyGestureDraftActiveAtom)) {
+          const pendingSelection = store.get(moveDraftAtom)?.selection
           store.set(cancelDraftAtom)
+          if (pendingSelection) store.set(selectShapesCommand, pendingSelection)
           return
         }
         if (store.get(activeToolAtom) !== null) {

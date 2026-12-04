@@ -2,9 +2,10 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { canRedoAtom, redoStackAtom, undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom } from '@/store/atoms/project'
+import { canRedoAtom } from '@/store/atoms/history'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import { countUndoSteps, peekUndo, seedRedoStep } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
 import { addShapeCommand } from './addShape'
@@ -80,30 +81,15 @@ describe('addShapeCommand', () => {
 
     store.set(addShapeCommand, { type: 'rect', x: 4, y: 4, width: 16, height: 16, fill: '#000' })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Add shape')
-    expect(undo[0].before.icons[0].shapes).toHaveLength(0)
-    expect(undo[0].after.icons[0].shapes).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).project.icons[0].shapes).toHaveLength(0)
+    expect(store.get(projectAtom).icons[0].shapes).toHaveLength(1)
   })
 
   it('clears the redo stack on dispatch', () => {
     const store = makeStore()
-    const fakeProject = {
-      id: 'proj-1',
-      icons: [emptyDoc],
-      activeIconId: emptyDoc.id,
-      nextIconNumber: 2,
-    }
-    store.set(redoStackAtom, [
-      {
-        label: 'stale',
-        before: fakeProject,
-        after: fakeProject,
-        selectionBefore: [],
-        selectionAfter: [],
-      },
-    ])
+    seedRedoStep(store)
+    expect(store.get(canRedoAtom)).toBe(true)
 
     store.set(addShapeCommand, { type: 'rect', x: 0, y: 0, width: 1, height: 1 })
 
@@ -220,10 +206,9 @@ describe('addShapeCommand', () => {
 
     store.set(addShapeCommand, { type: 'rect', id: 'new-rect', x: 0, y: 0, width: 5, height: 5 })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].selectionBefore).toEqual(['old-id'])
-    expect(undo[0].selectionAfter).toEqual(['new-rect'])
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).selection).toEqual(['old-id'])
+    expect(store.get(selectedIdsAtom)).toEqual(['new-rect'])
   })
 
   it('undo rolls back both document and selection atomically', () => {

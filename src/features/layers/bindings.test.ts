@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 import { buildBindings } from '@/features/shortcuts/registry'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Icon, RectShape } from '@/types/shapes'
 
@@ -89,7 +89,7 @@ describe('reorder layer bindings', () => {
     findBinding(store, 'layers.bringForward').run()
 
     expect(store.get(activeIconAtom).shapes.map((s) => s.id)).toEqual(['b', 'a', 'c'])
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('sendBackward run() dispatches the reorder command', () => {
@@ -99,7 +99,7 @@ describe('reorder layer bindings', () => {
     findBinding(store, 'layers.sendBackward').run()
 
     expect(store.get(activeIconAtom).shapes.map((s) => s.id)).toEqual(['a', 'c', 'b'])
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('run() is a no-op when nothing is selected', () => {
@@ -107,7 +107,7 @@ describe('reorder layer bindings', () => {
 
     findBinding(store, 'layers.bringForward').run()
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })
 
@@ -158,7 +158,7 @@ describe('layers.bringToFront binding', () => {
 
     bringToFront.run()
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when already at front', () => {
@@ -167,7 +167,7 @@ describe('layers.bringToFront binding', () => {
 
     bringToFront.run()
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('collapses non-contiguous selection preserving relative order', () => {
@@ -202,7 +202,7 @@ describe('layers.sendToBack binding', () => {
 
     sendToBack.run()
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when already at back', () => {
@@ -211,7 +211,7 @@ describe('layers.sendToBack binding', () => {
 
     sendToBack.run()
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('collapses non-contiguous selection preserving relative order', () => {
@@ -277,6 +277,6 @@ describe('locked shapes as fixed anchors', () => {
 
     bringToFront.run()
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })

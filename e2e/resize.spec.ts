@@ -79,7 +79,7 @@ test.describe('Resize gesture', () => {
     expect(new1Width).toBeGreaterThan(Number(orig1.width))
     expect(new2Width).toBeGreaterThan(Number(orig2.width))
 
-    await page.keyboard.press('Control+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(rect1).toHaveAttribute('x', orig1.x)
     await expect(rect1).toHaveAttribute('y', orig1.y)
     await expect(rect1).toHaveAttribute('width', orig1.width)
@@ -125,7 +125,7 @@ test.describe('Resize gesture', () => {
     expect(newWidth).toBeGreaterThan(Number(origWidth))
     expect(newHeight).toBeGreaterThan(Number(origHeight))
 
-    await page.keyboard.press('Control+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(rect).toHaveAttribute('x', origX)
     await expect(rect).toHaveAttribute('y', origY)
     await expect(rect).toHaveAttribute('width', origWidth)
@@ -234,7 +234,7 @@ test.describe('Resize gesture', () => {
     await page.keyboard.up('Shift')
     await page.keyboard.up('Alt')
 
-    await page.keyboard.press('Control+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(rect).toHaveAttribute('x', origX)
     await expect(rect).toHaveAttribute('y', origY)
     await expect(rect).toHaveAttribute('width', origWidth)

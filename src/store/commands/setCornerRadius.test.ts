@@ -2,11 +2,13 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
+import { countUndoSteps } from '@/test/history'
 import type { Corners, Icon, RectShape } from '@/types/shapes'
 
+import { undoCommand } from './historyCommands'
 import { setCornerRadiusCommand } from './setCornerRadius'
 
 function corners(radii: [number, number, number, number]): Corners {
@@ -51,9 +53,7 @@ describe('setCornerRadiusCommand', () => {
     const shape = store.get(activeIconAtom).shapes[0]
     expect(shape.corners.radii).toEqual([3, 3, 3, 3])
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Set corner radius')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('undo restores the previous corners', () => {
@@ -63,8 +63,8 @@ describe('setCornerRadiusCommand', () => {
     store.set(setCornerRadiusCommand, { radius: 3 })
     expect(store.get(activeIconAtom).shapes[0].corners.radii).toEqual([3, 3, 3, 3])
 
-    const entry = store.get(undoStackAtom)[0]
-    expect(entry.before).toBe(before)
+    store.set(undoCommand)
+    expect(store.get(projectAtom)).toEqual(before)
   })
 
   it('sets a single corner and stores per-corner radii', () => {

@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { draftShapeAtom } from '@/store/atoms/draft'
-import { canRedoAtom, canUndoAtom, redoStackAtom } from '@/store/atoms/history'
+import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { countRedoSteps, peekRedo } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
 import { createCommand } from './createCommand'
@@ -38,7 +39,8 @@ describe('undoCommand', () => {
     expect(store.get(activeIconAtom).name).toBe('A')
     expect(store.get(canUndoAtom)).toBe(false)
     expect(store.get(canRedoAtom)).toBe(true)
-    expect(store.get(redoStackAtom)[0].label).toBe('Rename')
+    expect(countRedoSteps(store)).toBe(1)
+    expect(peekRedo(store).icon.name).toBe('B')
   })
 
   it('is a no-op when the undo stack is empty', () => {

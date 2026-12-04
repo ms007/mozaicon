@@ -2,11 +2,13 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
+import { countUndoSteps } from '@/test/history'
 import type { Corners, Icon, RectShape } from '@/types/shapes'
 
+import { undoCommand } from './historyCommands'
 import { setSmoothingCommand } from './setSmoothing'
 
 const baseRect: RectShape = {
@@ -51,9 +53,7 @@ describe('setSmoothingCommand', () => {
     const shape = store.get(activeIconAtom).shapes[0]
     expect(shape.corners.smoothing).toBe(60)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Set smoothing')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op when setting the same smoothing value', () => {
@@ -165,7 +165,7 @@ describe('setSmoothingCommand', () => {
     store.set(setSmoothingCommand, 80)
     expect(store.get(activeIconAtom).shapes[0].corners.smoothing).toBe(80)
 
-    const entry = store.get(undoStackAtom)[0]
-    expect(entry.before).toBe(before)
+    store.set(undoCommand)
+    expect(store.get(projectAtom)).toEqual(before)
   })
 })
