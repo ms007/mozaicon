@@ -38,7 +38,7 @@ test.describe('Drag-to-Move gesture', () => {
     expect(xAfter).toBeGreaterThan(xBefore)
     expect(yAfter).toBeGreaterThan(yBefore)
 
-    await page.keyboard.press('Control+z')
+    await page.keyboard.press('ControlOrMeta+z')
 
     const xRestored = Number(await rect.getAttribute('x'))
     const yRestored = Number(await rect.getAttribute('y'))
@@ -139,7 +139,7 @@ test.describe('Drag-to-Move gesture', () => {
     expect(x2After).toBeGreaterThan(x2Before)
     expect(y2After).toBeGreaterThan(y2Before)
 
-    await page.keyboard.press('Control+z')
+    await page.keyboard.press('ControlOrMeta+z')
 
     const x1Restored = Number(await rect1.getAttribute('x'))
     const y1Restored = Number(await rect1.getAttribute('y'))
@@ -187,7 +187,7 @@ test.describe('Drag-to-Move gesture', () => {
       await expect(firstRow).toHaveAttribute('data-selected', 'true')
       await expect(secondRow).toHaveAttribute('data-selected', 'false')
 
-      await page.keyboard.press('Control+z')
+      await page.keyboard.press('ControlOrMeta+z')
 
       const restored = await position(first)
       expect(restored.x).toBeCloseTo(before.x, 0)
@@ -212,7 +212,7 @@ test.describe('Drag-to-Move gesture', () => {
       await expect(firstRow).toHaveAttribute('data-selected', 'true')
       await expect(secondRow).toHaveAttribute('data-selected', 'true')
 
-      await page.keyboard.press('Control+z')
+      await page.keyboard.press('ControlOrMeta+z')
 
       expect((await position(first)).x).toBeCloseTo(firstBefore.x, 0)
       expect((await position(second)).x).toBeCloseTo(secondBefore.x, 0)
@@ -230,7 +230,7 @@ test.describe('Drag-to-Move gesture', () => {
       await expect(secondRow).toHaveAttribute('data-selected', 'false')
       expect(await position(first)).toEqual(before)
 
-      await page.keyboard.press('Control+z')
+      await page.keyboard.press('ControlOrMeta+z')
 
       await expect(firstRow).toHaveAttribute('data-selected', 'false')
       await expect(secondRow).toHaveAttribute('data-selected', 'true')
@@ -253,7 +253,7 @@ test.describe('Drag-to-Move gesture', () => {
       expect(await position(first)).toEqual(before)
       await expect(firstRow).toHaveAttribute('data-selected', 'true')
 
-      await page.keyboard.press('Control+z')
+      await page.keyboard.press('ControlOrMeta+z')
 
       await expect(firstRow).toHaveAttribute('data-selected', 'false')
       await expect(secondRow).toHaveAttribute('data-selected', 'true')

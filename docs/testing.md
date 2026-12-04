@@ -1,92 +1,37 @@
 # Testing
 
-This document describes how we test the SVG Icon Creator: what to test where, patterns for SVG-specific assertions, and the golden-file approach for export.
+This document describes how we test Mozaicon: what to test where, patterns for SVG-specific assertions, and the golden-file approach for export.
 
 ## Testing Philosophy
 
 - **Test at the lowest layer where the logic lives.** A pure geometry function doesn't need a Playwright test.
 - **Prefer many fast tests over few slow ones.** Unit tests run in milliseconds; e2e tests run in seconds.
 - **Golden files for SVG output.** Don't hand-write expected SVG strings — generate, review once, commit.
+- **Components: test the logic, not the markup.** See Layer 3.
 - **No snapshot-spam.** Only snapshot when the output is stable and meaningful (export, not component markup).
 
 ## The Testing Pyramid
 
 ```
          ┌─────────────┐
-         │  Playwright │   ~20 tests    canvas interactions, drag, export flow
+         │  Playwright │   canvas interactions, drag, export flow
          └─────────────┘
        ┌─────────────────┐
-       │  Component (RTL)│   ~50 tests  property editors, toolbar, dialogs
+       │  Component (RTL)│   property editors, toolbar, dialogs
        └─────────────────┘
     ┌───────────────────────┐
-    │   Atom / Command      │   ~80 tests  store logic, undo/redo, selection
+    │   Atom / Command      │   store logic, undo/redo, selection
     └───────────────────────┘
   ┌─────────────────────────────┐
-  │   Pure lib/ (Vitest)        │   ~200 tests  geometry, path math, serialize
+  │   Pure lib/ (Vitest)        │   geometry, path math, serialize
   └─────────────────────────────┘
 ```
-
-Rough target ratios — not strict rules, but a sanity check.
 
 ## Layer 1: Pure Functions (`lib/`)
 
 These are the easiest and highest-value tests. Every function in `lib/` should have tests.
 
-### Example: Quantization
-
-`src/lib/geometry/quantize.test.ts`:
-
-```ts
-import { describe, expect, it } from 'vitest'
-import { makeRect } from '@/test/fixtures/shapes'
-import { quantizeRect, quantizeShape } from './quantize'
-
-describe('quantizeRect', () => {
-  it('rounds every field to 2 decimal places', () => {
-    expect(quantizeRect({ x: 1.234, y: 5.678, width: 9.005, height: 2.001 })).toEqual({
-      x: 1.23,
-      y: 5.68,
-      width: 9.01,
-      height: 2,
-    })
-  })
-
-  it('leaves already-clean values untouched', () => {
-    const rect = { x: 1.25, y: 0, width: 10, height: 4.5 }
-    expect(quantizeRect(rect)).toEqual(rect)
-  })
-})
-
-describe('quantizeShape', () => {
-  it('rounds position and dimensions, preserving other fields', () => {
-    const shape = makeRect({ id: 'a', x: 1.111, y: 2.999, width: 3.005, height: 4.004 })
-    const result = quantizeShape(shape)
-    expect(result).toMatchObject({ id: 'a', x: 1.11, y: 3, width: 3.01, height: 4 })
-    expect(result.corners).toBe(shape.corners)
-  })
-})
-```
-
-**Pattern:** Cover the happy path, edge cases (zero, negatives), and invariants (idempotence, round-trips).
-
-### Example: Bounding Box
-
-`src/lib/svg/bbox/bboxOf.test.ts`:
-
-```ts
-describe('bboxOf', () => {
-  it('dispatches to bboxOfRect for a rect shape', () => {
-    expect(bboxOf(makeRect({ x: 5, y: 10, width: 20, height: 15 }))).toEqual({
-      x: 5,
-      y: 10,
-      width: 20,
-      height: 15,
-    })
-  })
-})
-```
-
-When a new shape type lands, add one case per type here.
+Cover the happy path, edge cases (zero, negatives), and invariants (idempotence, round-trips). Reference: `src/lib/geometry/quantize.test.ts`. Per-shape dispatchers such as `bboxOf` (`src/lib/svg/bbox/bboxOf.test.ts`) get one case per shape type.
 
 ## Layer 2: Atoms and Commands
 
@@ -94,7 +39,7 @@ Test store logic in isolation using Jotai's `createStore`.
 
 ### Pattern: Testing a Command
 
-`src/store/commands/moveSelection.test.ts`:
+Every command has at least a happy-path and a no-op test. Condensed from `src/store/commands/moveSelection.test.ts`:
 
 ```ts
 import { createStore } from 'jotai'
@@ -181,56 +126,11 @@ The walking helpers throw while a Gesture is active (undo is frozen) or a Live E
 
 ## Layer 3: Components
 
+**Rule: test the logic, not the markup.** A component test earns its place by covering what the component _decides_: what a user action changes in the store, what state it shows, what it enables or disables. Assert **observable behavior** (store state changed, text appeared, control disabled), never implementation details (which atom was called) or markup (element nesting, class names, DOM structure). A test that breaks when the markup is restyled but the behaviour is unchanged is a wrong test. Don't chase coverage on markup-only components.
+
 Use `@testing-library/react` with a Jotai `Provider` wrapping tests.
 
-### Test Helper
-
-`src/test/renderWithStore.tsx`:
-
-```tsx
-import { render, type RenderResult } from '@testing-library/react'
-import { Provider, createStore } from 'jotai'
-import type { ReactElement } from 'react'
-
-export type TestStore = ReturnType<typeof createStore>
-
-export interface RenderWithStoreResult extends RenderResult {
-  store: TestStore
-}
-
-export function renderWithStore(
-  ui: ReactElement,
-  seed?: (store: TestStore) => void,
-): RenderWithStoreResult {
-  const store = createStore()
-  seed?.(store)
-  const utils = render(<Provider store={store}>{ui}</Provider>)
-  return { ...utils, store }
-}
-```
-
-A `renderHookWithStore` companion (same signature, wraps `renderHook`) lives next to it for hook tests.
-
-### Example: Properties Editor
-
-```tsx
-import { screen, fireEvent } from '@testing-library/react'
-import { renderWithStore } from '@/test/renderWithStore'
-
-it('updates fill color on input', async () => {
-  const { store } = renderWithStore(<PropertiesPanel />, (s) => {
-    s.set(projectAtom, makeProject([makeIcon([makeRect()])]))
-    s.set(selectShapesCommand, ['r1'])
-  })
-
-  const fillInput = screen.getByLabelText('Fill')
-  fireEvent.change(fillInput, { target: { value: '#ff0000' } })
-
-  expect(store.get(activeIconAtom).shapes[0].fill).toBe('#ff0000')
-})
-```
-
-**Rule:** Component tests should assert **observable behavior** (store state changed, text appeared), not implementation details (which atom was called).
+`renderWithStore(ui, seed?)` in `src/test/renderWithStore.tsx` renders inside a fresh store, runs the optional `seed` on it first, and returns the store with the RTL result. `renderHookWithStore` is the same for hooks. Drive the UI with `userEvent`; `src/features/properties/PropertiesPanel.test.tsx` is the reference.
 
 A dispatch across a feature seam counts as observable behavior: `ExportSection` calling `performExport(doc, target)` _is_ the component's contract. Mock the seam module and assert the call — what happens behind the seam (filenames, pipeline, downloads) is verified in that module's own tests (`performExport.test.ts`), not re-tested through the component.
 
@@ -272,7 +172,6 @@ describe('serializeIcon', () => {
 - Each shape type in isolation
 - Combined icon with multiple shape types
 - Style serialization (fill, stroke, dash arrays)
-- Transform handling
 - Empty icon
 - Very small numbers (precision)
 - SVGO-optimized vs unoptimized output
@@ -281,60 +180,17 @@ describe('serializeIcon', () => {
 
 Reserve Playwright for flows that cross boundaries: real browser, real pointer events, real file downloads.
 
-### Example: Draw-Move-Export Flow
+Every critical user journey has at least one e2e test.
 
-Illustrative composite — the real specs split this per flow (`e2e/drag-to-draw.spec.ts`, `e2e/drag-to-move.spec.ts`, `e2e/export-svg.spec.ts`):
-
-```ts
-import { test, expect } from '@playwright/test'
-
-test('draws a rect, moves it, exports valid SVG', async ({ page }) => {
-  await page.goto('/')
-
-  // Select rect tool
-  await page.getByRole('button', { name: 'Rectangle' }).click()
-
-  // Draw on canvas
-  const canvas = page.locator('svg.canvas')
-  await canvas.click({ position: { x: 100, y: 100 } })
-  await canvas.click({ position: { x: 200, y: 200 } })
-
-  // Move it
-  const handle = canvas.locator('[data-shape-id]').first()
-  await handle.dragTo(canvas, { targetPosition: { x: 300, y: 300 } })
-
-  // Export
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export SVG' }).click(),
-  ])
-
-  const path = await download.path()
-  const content = await import('node:fs').then((fs) => fs.readFileSync(path, 'utf-8'))
-  expect(content).toMatch(/<rect/)
-  expect(content).toMatch(/viewBox="/)
-})
-```
+One spec per flow, e.g. `e2e/drag-to-draw.spec.ts`, `e2e/drag-to-move.spec.ts`, `e2e/export-svg.spec.ts`. Shared selectors and pointer helpers live in `e2e/helpers.ts`.
 
 ### Playwright Conventions
 
 A few setup-specific gotchas that bite every new spec:
 
-- **Undo is `Control+z`, never `Meta+z`.** Chromium on the Playwright runner doesn't translate `Meta` to the OS-level command modifier on macOS, so `Meta+z` is silently a no-op. Use `await page.keyboard.press('Control+z')` everywhere.
+- **Mod shortcuts use `ControlOrMeta`.** The app's `mod` modifier is Cmd on macOS and Ctrl elsewhere (`src/features/shortcuts/match.ts`), and a stray Ctrl on macOS rejects the shortcut. Playwright's `ControlOrMeta` resolves the same way, so press `ControlOrMeta+z`, never a hard-coded `Control+z` or `Meta+z`.
 - **Always activate the tool first.** `activeToolAtom` is `string | null` and starts `null`. Tools like `rect` are one-shot — they unset themselves after one drag. A direct pointerdown on the canvas without an active tool falls through to marquee-select, not draw. Use the `activateRectTool(page)` helper in `e2e/helpers.ts` (presses `r`) before any canvas pointer interaction that's meant to draw, and re-activate it between successive draws.
 - **Use the keyboard, not the toolbar button.** Tool palette buttons may move; keyboard shortcuts are stable.
-
-### Visual Regression
-
-Playwright can capture screenshots:
-
-```ts
-await expect(canvas).toHaveScreenshot('rect-drawn.png', {
-  maxDiffPixels: 10, // tolerate anti-aliasing jitter
-})
-```
-
-Store baselines in `e2e/__screenshots__/`. Regenerate with `--update-snapshots`.
 
 ## SVG-Specific Testing Tips
 
@@ -353,10 +209,6 @@ it('produces valid SVG', () => {
 ```
 
 String comparison is fine for golden files (where we control every byte) but not for assertions about structure.
-
-### Round-Trip Tests
-
-Once an SVG import/parse module lands (planned for paste/import), add the round-trip invariant: **serialize → parse → serialize should be stable.** If it fails, either serialization is lossy or parsing is lossy — both are bugs.
 
 ### Numeric Precision
 
@@ -378,13 +230,6 @@ pnpm test:e2e --headed # Watch it happen
 pnpm test:e2e --ui     # Playwright UI mode
 ```
 
-## Coverage Expectations
-
-- **`lib/`**: 95%+ line coverage. Pure functions are cheap to test.
-- **Commands**: 90%+ — every command should have at least a "happy path" and a "no-op" test.
-- **Components**: 70%+ — don't chase 100%, test the logic not the markup.
-- **E2E**: coverage isn't meaningful here; aim for "every critical user journey has at least one test".
-
 ## Anti-Patterns
 
 - ❌ **Don't test Jotai itself.** `useAtomValue` works. Test what YOU wrote.
@@ -397,7 +242,7 @@ pnpm test:e2e --ui     # Playwright UI mode
 
 `pnpm check` runs:
 
-1. `tsc --noEmit` (types)
+1. `tsc -b --noEmit` (types)
 2. `eslint` (lint)
 3. `prettier --check` (formatting)
 4. `vitest run --project unit` (unit + component)
