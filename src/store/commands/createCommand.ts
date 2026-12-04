@@ -1,7 +1,7 @@
 import { atom, type Getter, type Setter } from 'jotai'
 
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
-import { liveEditAtom, pushHistoryEntryAtom } from '@/store/atoms/history'
+import { activeHistoryAtom, liveEditAtom, pushHistoryEntryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import type { Icon } from '@/types/shapes'
@@ -40,6 +40,9 @@ export function createCommand<Payload>(
 
     const iconChanged = afterIcon !== beforeIcon
     if (!iconChanged && !selChanged) return
+
+    // Figma rule (ADR 0002): a selection-only change made while redo is available must not discard it
+    if (!iconChanged && get(activeHistoryAtom).redo.length > 0) return
 
     if (iconChanged) set(activeIconAtom, afterIcon)
 

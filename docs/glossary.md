@@ -96,13 +96,13 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Selection
 
-**Selection** — The set of selected shape IDs in `selectedIdsAtom`: deduplicated, z-order-sorted, session-local; every effective change is one _History Entry_. Remembered per icon: `selectedIdsAtom` shows the _Active Icon_'s selection, switching back to an icon restores its selection (stale ids dropped), a new icon starts empty and deleting an icon discards it. Distinct from _Selection bbox_ (the geometric envelope). See [`state.md`](./state.md).
+**Selection** — The set of selected shape IDs in `selectedIdsAtom`: deduplicated, z-order-sorted, session-local; every effective change is one _History Entry_, except while the active icon's redo stack is non-empty (then it is written without an entry, see _Selection-Command_). Remembered per icon: `selectedIdsAtom` shows the _Active Icon_'s selection, switching back to an icon restores its selection (stale ids dropped), a new icon starts empty and deleting an icon discards it. Distinct from _Selection bbox_ (the geometric envelope). See [`state.md`](./state.md).
 
 **Selectable Shape** — A shape qualifying for user-driven selection: `visible && !locked`. Both marquee and click selection consult this predicate; programmatic selection bypasses it.
 
 **Marquee Draft** — Transient marquee state in `marqueeDraftAtom` during a _Drag-to-Select_; the selection commits only on pointerup. See [`gestures.md`](./gestures.md).
 
-**Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the icon axis untouched. Distinct from a _Combined Command_.
+**Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the icon axis untouched. Figma-style redo protection ([ADR 0002](./adr/0002-undo-history-per-icon.md)): it pushes an entry and clears redo only when the active icon's redo stack is empty; while redo is available the selection is just written (normalised), nothing is pushed and redo survives, so the next redo/undo pair behaves as if the click had not happened. An unchanged selection is never an entry. Distinct from a _Combined Command_, which always pushes and clears redo.
 
 **Combined Command** — A command returning both `icon` and `selection` in one atomic _History Entry_ (e.g. `addShapeCommand`); one undo press reverts both axes. See [`commands.md`](./commands.md).
 

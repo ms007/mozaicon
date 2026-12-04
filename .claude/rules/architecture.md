@@ -23,6 +23,11 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   that icon's stack; undo/redo touch only the active icon. Switching, adding
   and deleting an icon push no entry; deleting discards the icon's stacks.
   See @docs/commands.md § Icon Commands.
+- **Selection steps protect redo.** A selection-only result pushes an entry
+  only while the active icon's redo stack is empty; otherwise it is written
+  (normalised) without an entry and redo survives. Icon-changing commands
+  always push one entry and clear redo. Enforced in `createCommand` — don't
+  re-implement it per command. See @docs/commands.md § Command Template.
 - **Close an open Live Edit first.** Any path that pushes a History Entry or
   rewinds history starts with `set(closeLiveEditAtom, 'commit')`, otherwise a
   foreign change folds into the Live Edit's entry. Only `createCommand`,

@@ -10,6 +10,8 @@ Commands are **write-only atoms**. They:
 2. Push a `HistoryEntry` onto the **active icon's** undo stack
 3. Clear the active icon's redo stack
 
+Steps 2 and 3 are skipped for a selection-only change while the active icon's redo stack is non-empty — see _Redo protection_ below.
+
 History is kept **per icon** ([ADR 0002](./adr/0002-undo-history-per-icon.md)): every icon has its own undo and redo stack, and undo/redo only ever touch the active icon.
 
 Three flavours fall out of the `createCommand` primitive: **icon-only** commands (e.g. `moveSelectionCommand`), **selection-only** commands (e.g. `clearSelectionCommand`), and **combined** commands (e.g. `addShapeCommand`, which creates a shape _and_ selects it as one atomic step). A fourth family — the **project-level icon commands** — lives outside `createCommand`; see _Icon Commands_ below.
@@ -21,7 +23,7 @@ import { atom } from 'jotai'
 import { activeIconAtom } from '../atoms/project'
 import { commitSelectionAtom, selectedIdsAtom } from '../atoms/selection'
 import { isGestureActiveAtom } from '../atoms/gesture'
-import { pushHistoryEntryAtom } from '../atoms/history'
+import { activeHistoryAtom, pushHistoryEntryAtom } from '../atoms/history'
 import type { Icon } from '@/types/shapes'
 
 export type CommandResult = {
@@ -48,6 +50,9 @@ export function createCommand<Payload>(
     const iconChanged = afterIcon !== beforeIcon
     if (!iconChanged && !selChanged) return // no-op on both axes
 
+    // redo protection: selection-only while redo is available → written, not recorded
+    if (!iconChanged && get(activeHistoryAtom).redo.length > 0) return
+
     if (iconChanged) set(activeIconAtom, afterIcon)
 
     // pushes onto beforeIcon.id's undo stack and clears its redo stack
@@ -64,21 +69,22 @@ export function createCommand<Payload>(
 
 Both `apply` and the history snapshot are **icon-scoped**: shape commands never see the Project, and the entry holds `before`/`after` snapshots of the active icon. Undo/redo write the snapshot back through the `activeIconAtom` lens, so an undo in one icon can never overwrite edits made in another.
 
-Three things this primitive owns and no caller has to think about (plus the _Live Edit_ branch, see § Live Edit below):
+Four things this primitive owns and no caller has to think about (plus the _Live Edit_ branch, see § Live Edit below):
 
 - **Gesture freeze.** A dispatch during an _Active Gesture_ no-ops, regardless of flavour.
 - **Selection normalisation.** Dedup + z-order sort + stale-id drop happens at the write boundary. Commands return any list; what lands in `selectedIdsAtom` is canonical.
 - **No-op guard on both axes.** An idempotent selection write (same set, same order after normalisation) doesn't push history any more than a no-op document mutation does.
+- **Redo protection** (Figma, [ADR 0002](./adr/0002-undo-history-per-icon.md)). A selection-only result pushes an entry and clears the active icon's redo stack **only when that redo stack is empty**. While it is non-empty, the selection is written (normalised) and nothing is pushed or cleared, so a click after an undo never destroys redo, and the next redo/undo pair behaves as if the click had not happened (redo restores the redone entry's `selectionAfter`, undo its `selectionBefore`). Commands that change the icon — including _Combined Commands_ — always push one entry and clear redo.
 
 **Testing rule.** Every command must cover both of these. The canonical pattern lives in `src/store/commands/createCommand.test.ts`:
 
 1. **Happy path** — dispatch with a valid payload, assert the axis (or axes) it claims to touch actually changed, assert it is one undo step, and assert that undo restores the icon and selection from before (and redo the ones after). Tests observe history through public atoms and the helpers in `src/test/history.ts` (`countUndoSteps`, `peekUndo`, …), never through the raw stacks.
 2. **No-op invariant** — pick the variant that fits the command:
    - Icon-only commands: if `apply()` can return `{ icon: before }` for some payload (e.g. moving a missing id), dispatch that and assert the undo stack stays empty. If `apply()` structurally always changes the icon (e.g. `addShape` appending with a fresh ULID), prove the invariant that makes that the case — e.g. two dispatches yield shapes with distinct ids.
-   - Selection-only commands: dispatch with the same selection that's already active (after normalisation) and assert the undo stack stays empty.
+   - Selection-only commands: dispatch with the same selection that's already active (after normalisation) and assert the undo stack stays empty. Redo protection is covered once for all selection commands in `selectionRedoProtection.test.ts`; when testing it, don't use `countRedoSteps`/`peekRedo` after the unrecorded write — their round-trip check fails by design, because the write is not in history. Walk `redoCommand`/`undoCommand` directly instead.
    - Combined commands: cover both — e.g. `addShape` always pushes (new id ⇒ document and selection both change); `deleteShape` of a missing id is a full no-op.
 
-Redo-stack clearing is guaranteed by `createCommand` itself; individual command tests may repeat it as belt-and-suspenders but it isn't required.
+Redo-stack clearing (and its exception for selection-only changes) is guaranteed by `createCommand` itself; individual command tests may repeat it as belt-and-suspenders but it isn't required.
 
 ### Example Command: Move Selection (`src/store/commands/moveSelection.ts`)
 

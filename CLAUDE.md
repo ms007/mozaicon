@@ -89,7 +89,7 @@ src/
 
 - **All mutations via commands.** Don't call `set` on primitive atoms from components — dispatch via command atoms in `store/commands/` (use `createCommand`).
 - **Small atoms, derived views.** Prefer many focused atoms + `atom((get) => …)` for computed state over one big atom.
-- **Selection is session-local but goes through commands.** Don't embed selection in shape data, and don't `set(selectedIdsAtom, …)` directly from features — dispatch `selectShapesCommand` / `toggleSelectionCommand` / `clearSelectionCommand`. Selection is an undo step on the active icon's own history (ADR 0002, `docs/adr/0002-undo-history-per-icon.md`). Details → `docs/state.md` (Selection Atom) + `docs/commands.md`.
+- **Selection is session-local but goes through commands.** Don't embed selection in shape data, and don't `set(selectedIdsAtom, …)` directly from features — dispatch `selectShapesCommand` / `toggleSelectionCommand` / `clearSelectionCommand`. Selection is an undo step on the active icon's own history, except while that icon has something to redo (ADR 0002, `docs/adr/0002-undo-history-per-icon.md`). Details → `docs/state.md` (Selection Atom) + `docs/commands.md`.
 
 Details (atomFamily, splitAtom, atomWithImmer) → `docs/state.md`; command internals → `docs/commands.md`.
 
