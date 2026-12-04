@@ -1,11 +1,12 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
 import { undoCommand } from './historyCommands'
@@ -67,9 +68,7 @@ describe('moveSelectionCommand', () => {
 
     store.set(moveSelectionCommand, { ids: ['a'], dx: 1, dy: 1 })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Move selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op on empty ids', () => {

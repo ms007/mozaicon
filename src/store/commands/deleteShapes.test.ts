@@ -2,9 +2,10 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { redoStackAtom, undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom, shapeAtom } from '@/store/atoms/project'
+import { canRedoAtom } from '@/store/atoms/history'
+import { activeIconAtom, projectAtom, shapeAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import { countRedoSteps, countUndoSteps, peekUndo, seedRedoStep } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { deleteShapesCommand } from './deleteShapes'
@@ -91,13 +92,11 @@ describe('deleteShapesCommand', () => {
 
     store.set(deleteShapesCommand, { ids: ['a'] })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Delete shapes')
-    expect(undo[0].before.icons[0].shapes).toHaveLength(1)
-    expect(undo[0].after.icons[0].shapes).toHaveLength(0)
-    expect(undo[0].selectionBefore).toEqual(['a'])
-    expect(undo[0].selectionAfter).toEqual([])
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).project.icons[0].shapes).toHaveLength(1)
+    expect(store.get(projectAtom).icons[0].shapes).toHaveLength(0)
+    expect(peekUndo(store).selection).toEqual(['a'])
+    expect(store.get(selectedIdsAtom)).toEqual([])
   })
 
   it('undo restores both deleted shapes and prior selection atomically', () => {
@@ -137,7 +136,7 @@ describe('deleteShapesCommand', () => {
 
     store.set(deleteShapesCommand, { ids: [] })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(activeIconAtom).shapes).toHaveLength(1)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
@@ -148,7 +147,7 @@ describe('deleteShapesCommand', () => {
 
     store.set(deleteShapesCommand, { ids: ['nonexistent'] })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(activeIconAtom).shapes).toHaveLength(1)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
@@ -165,24 +164,11 @@ describe('deleteShapesCommand', () => {
 
   it('clears the redo stack on dispatch', () => {
     const store = makeStore({ ...emptyDoc, shapes: [makeRect('a')] })
-    const fakeProject = {
-      id: 'proj-1',
-      icons: [emptyDoc],
-      activeIconId: emptyDoc.id,
-      nextIconNumber: 2,
-    }
-    store.set(redoStackAtom, [
-      {
-        label: 'stale',
-        before: fakeProject,
-        after: fakeProject,
-        selectionBefore: [],
-        selectionAfter: [],
-      },
-    ])
+    seedRedoStep(store)
+    expect(store.get(canRedoAtom)).toBe(true)
 
     store.set(deleteShapesCommand, { ids: ['a'] })
 
-    expect(store.get(redoStackAtom)).toHaveLength(0)
+    expect(countRedoSteps(store)).toBe(0)
   })
 })

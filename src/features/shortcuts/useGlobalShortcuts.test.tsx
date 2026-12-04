@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { draftShapeAtom } from '@/store/atoms/draft'
-import { undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { activeToolAtom } from '@/store/atoms/tool'
+import { countUndoSteps } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { createCanvasBindings } from '../canvas/bindings'
@@ -362,7 +362,7 @@ describe('useGlobalShortcuts', () => {
       fireKey('Delete')
 
       expect(store.get(activeIconAtom).shapes).toHaveLength(1)
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     })
 
     it('deletion is undoable and restores prior selection', () => {
@@ -413,7 +413,7 @@ describe('useGlobalShortcuts', () => {
 
       fireKey('Delete')
 
-      expect(store.get(undoStackAtom)).toHaveLength(1)
+      expect(countUndoSteps(store)).toBe(1)
     })
   })
 })

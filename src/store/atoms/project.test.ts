@@ -1,7 +1,6 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom, projectAtom, shapesAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { addShapeCommand } from '@/store/commands/addShape'
@@ -9,6 +8,7 @@ import { createCommand } from '@/store/commands/createCommand'
 import { redoCommand, undoCommand } from '@/store/commands/historyCommands'
 import { moveSelectionCommand } from '@/store/commands/moveSelection'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 function makeStore() {
@@ -128,15 +128,11 @@ describe('Project-level history', () => {
 
     store.set(addShapeCommand, { type: 'rect', id: 'r1', x: 0, y: 0, width: 5, height: 5 })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-
-    const entry = undo[0]
-    expect(entry.before.icons).toBeDefined()
-    expect(entry.before.activeIconId).toBeDefined()
-    expect(entry.after.icons).toBeDefined()
-    expect(entry.before.icons[0].shapes).toHaveLength(0)
-    expect(entry.after.icons[0].shapes).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
+    const undone = peekUndo(store).project
+    expect(undone.activeIconId).toBe(store.get(projectAtom).activeIconId)
+    expect(undone.icons[0].shapes).toHaveLength(0)
+    expect(store.get(projectAtom).icons[0].shapes).toHaveLength(1)
   })
 
   it('undo/redo roundtrip restores the full project state', () => {

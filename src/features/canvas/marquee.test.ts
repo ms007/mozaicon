@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 
 import { cancelDraftAtom } from '@/store/atoms/draft'
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
-import { undoStackAtom } from '@/store/atoms/history'
 import {
   type MarqueeDraft,
   marqueeDraftAtom,
@@ -16,6 +15,7 @@ import { undoCommand } from '@/store/commands/historyCommands'
 import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeMarqueeDraft } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 const testDoc = makeIcon([
@@ -48,9 +48,8 @@ describe('marquee integration: full drag-past-threshold', () => {
     store.set(marqueeDraftAtom, null)
     store.set(selectShapesCommand, ids)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].selectionAfter).toEqual(['a', 'b'])
+    expect(countUndoSteps(store)).toBe(1)
+    expect(store.get(selectedIdsAtom)).toEqual(['a', 'b'])
   })
 
   it('sub-threshold + no Shift commits a clearSelectionCommand', () => {
@@ -62,9 +61,7 @@ describe('marquee integration: full drag-past-threshold', () => {
     store.set(clearSelectionCommand, undefined)
 
     expect(store.get(selectedIdsAtom)).toEqual([])
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Clear selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('sub-threshold + Shift commits nothing', () => {
@@ -75,7 +72,7 @@ describe('marquee integration: full drag-past-threshold', () => {
     store.set(marqueeDraftAtom, null)
 
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('Shift+drag commits symmetric difference', () => {
@@ -105,7 +102,7 @@ describe('marquee integration: full drag-past-threshold', () => {
 
     expect(store.get(marqueeDraftAtom)).toBe(null)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('pointercancel clears draft same as Escape', () => {
@@ -117,7 +114,7 @@ describe('marquee integration: full drag-past-threshold', () => {
 
     expect(store.get(marqueeDraftAtom)).toBe(null)
     expect(store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('command dispatch during an armed marquee applies (marquee does not freeze commands)', () => {
@@ -127,7 +124,7 @@ describe('marquee integration: full drag-past-threshold', () => {
     store.set(selectShapesCommand, ['c'])
 
     expect(store.get(selectedIdsAtom)).toEqual(['c'])
-    expect(store.get(undoStackAtom).length).toBe(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 })
 

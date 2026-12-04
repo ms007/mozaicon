@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { DrawTool } from '@/features/toolbar/tools/registry'
 import type { FrameScheduler } from '@/lib/svg/gestureSampler'
-import { undoStackAtom } from '@/store/atoms/history'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
 
@@ -214,7 +214,7 @@ describe('useToolPointerBridge', () => {
     result.current.onPointerUp(makePointerEvent({ clientX: 101, clientY: 101 }).event)
 
     expect(store.get(selectedIdsAtom)).toEqual([])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('sub-threshold pointerup pushes a history entry when selection is non-empty', () => {
@@ -224,9 +224,7 @@ describe('useToolPointerBridge', () => {
     result.current.onPointerDown(makePointerEvent({ clientX: 100, clientY: 100 }).event)
     result.current.onPointerUp(makePointerEvent({ clientX: 101, clientY: 101 }).event)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Clear selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('Cmd+Z after sub-threshold pointerup restores previous selection', () => {
@@ -290,9 +288,7 @@ describe('useToolPointerBridge', () => {
 
     expect(store.get(marqueeDraftAtom)).toBe(null)
     expect(store.get(selectedIdsAtom)).toEqual(['s1', 's2'])
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Select shapes')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('Shift+pointerdown arms additive marquee with baseSelection', () => {
@@ -316,7 +312,7 @@ describe('useToolPointerBridge', () => {
     result.current.onPointerUp(makePointerEvent({ clientX: 101, clientY: 101 }).event)
 
     expect(store.get(selectedIdsAtom)).toEqual(['s1'])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('pointerup releases pointer capture on currentTarget even when tool is undefined', () => {

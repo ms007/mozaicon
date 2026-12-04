@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
 
@@ -199,7 +200,7 @@ describe('useShapeInteraction — click-to-select', () => {
     })
 
     expect(store.get(selectedIdsAtom)).toEqual(['s1'])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it.each([
@@ -923,7 +924,7 @@ describe('useShapeInteraction — locked-shape filter', () => {
       result.current.onPointerUp(pointerEvent({ clientX: 20, clientY: 20 }).event)
     })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(moveDraftAtom)).toBeNull()
   })
 })

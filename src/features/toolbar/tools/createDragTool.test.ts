@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { cancelDraftAtom, draftShapeAtom } from '@/store/atoms/draft'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import { undoCommand } from '@/store/commands/historyCommands'
+import { countUndoSteps, peekRedo } from '@/test/history'
 
 import type { DragToolConfig } from './createDragTool'
 import { createDragTool } from './createDragTool'
@@ -445,10 +446,10 @@ describe('createDragTool', () => {
     tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
     tool.onPointerUp(ctx, ev({ x: 2, y: 2 }, { x: 101, y: 100 }))
 
-    const undo = ctx.store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
+    expect(countUndoSteps(ctx.store)).toBe(1)
     const committedId = ctx.store.get(activeIconAtom).shapes[0].id
-    expect(undo[0].selectionAfter).toEqual([committedId])
+    ctx.store.set(undoCommand)
+    expect(peekRedo(ctx.store).selection).toEqual([committedId])
   })
 
   it('undo after drag-tool gesture restores both document and selection', () => {

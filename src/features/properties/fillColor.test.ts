@@ -2,9 +2,10 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
+import { countUndoSteps } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { commitFillColorAtom } from './commitFillColor'
@@ -61,11 +62,11 @@ describe('previewFillColorAtom', () => {
   it('does not push an undo entry', () => {
     const store = makeStore()
     store.set(commitSelectionAtom, { ids: ['r1'], doc: testDoc })
-    const stackBefore = store.get(undoStackAtom).length
+    const stackBefore = countUndoSteps(store)
 
     store.set(previewFillColorAtom, '#00ff00')
 
-    expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    expect(countUndoSteps(store)).toBe(stackBefore)
   })
 
   it('sets draft for all selected shapes', () => {

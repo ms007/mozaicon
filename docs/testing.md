@@ -100,8 +100,8 @@ Test store logic in isolation using Jotai's `createStore`.
 import { createStore } from 'jotai'
 import { describe, it, expect } from 'vitest'
 import { activeIconAtom } from '../atoms/project'
-import { undoStackAtom } from '../atoms/history'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { moveSelectionCommand } from './moveSelection'
 
 function makeStore(shapes: Shape[] = []) {
@@ -120,17 +120,17 @@ describe('moveSelectionCommand', () => {
     expect(icon.shapes[0]).toMatchObject({ x: 15, y: 17 })
   })
 
-  it('pushes to undo stack', () => {
-    const store = makeStore([makeRect({ id: 'r1' })])
+  it('is one undo step back to the old position', () => {
+    const store = makeStore([makeRect({ id: 'r1', x: 10, y: 10 })])
     store.set(moveSelectionCommand, { ids: ['r1'], dx: 5, dy: 5 })
-    expect(store.get(undoStackAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)[0].label).toBe('Move selection')
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).icon.shapes[0]).toMatchObject({ x: 10, y: 10 })
   })
 
   it('is a no-op for unknown id', () => {
     const store = makeStore([])
     store.set(moveSelectionCommand, { ids: ['nonexistent'], dx: 5, dy: 5 })
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })
 ```
@@ -155,6 +155,29 @@ it('round-trips through undo/redo', () => {
   expect(store.get(projectAtom)).toEqual(after)
 })
 ```
+
+### History in Tests
+
+**Rule: no raw stacks in tests.** No test reads or writes `undoStackAtom` / `redoStackAtom`. Assert history through behaviour: `canUndoAtom` / `canRedoAtom`, and the state after `undoCommand` / `redoCommand`. The stack representation is free to change (per-icon history, ADR 0002) without rewriting tests.
+
+`src/test/history.ts` is the only test code that knows the stack internals:
+
+| Helper                                | Use                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resetHistory(store)`                 | Clear undo and redo after setup, so the test starts from "nothing to undo".                                                                                |
+| `seedSelection(store, ids)`           | (`@/test/seedSelection`) Select via `selectShapesCommand`, then `resetHistory`.                                                                            |
+| `seedRedoStep(store)`                 | Put one no-op step on the redo stack, e.g. to check that a command clears redo.                                                                            |
+| `countUndoSteps` / `countRedoSteps`   | How many undo/redo steps are reachable. Walks undo/redo to the end and back, so it replaces "pushes exactly one entry".                                    |
+| `peekUndo(store)` / `peekRedo(store)` | `{ project, icon, selection }` one step back/forward, then restores the current state. Replaces checks on an entry's `before`/`selectionBefore` and so on. |
+| `readState(store)`                    | The same `{ project, icon, selection }` for the current state.                                                                                             |
+
+Translating old stack assertions without weakening them:
+
+- "pushes exactly one entry" → `countUndoSteps(store)` is 1, and `peekUndo` (or an explicit undo) shows the previous state.
+- `selectionBefore` / `before` → `peekUndo(store).selection` / `.icon`. `selectionAfter` / `after` → the state right after the command (or `peekRedo` after an undo).
+- Labels are asserted only where behaviour depends on them (Live Edit merging).
+
+The walking helpers throw while a Gesture is active (undo is frozen) or a Live Edit is open (undo would commit it). End the Gesture first, or assert through `canUndoAtom` there. They also throw if the undo/redo round trip does not land on the state they started from.
 
 ## Layer 3: Components
 

@@ -1,10 +1,11 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom } from '@/store/atoms/project'
+import { canUndoAtom } from '@/store/atoms/history'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Icon } from '@/types/shapes'
 
@@ -41,9 +42,7 @@ describe('selectShapesCommand', () => {
 
     store.set(selectShapesCommand, ['a'])
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Select shapes')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op when selecting already-selected ids', () => {
@@ -70,9 +69,8 @@ describe('selectShapesCommand', () => {
     store.set(selectShapesCommand, ['a'])
 
     expect(store.get(activeIconAtom)).toBe(before)
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].before).toBe(undo[0].after)
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).project).toEqual(store.get(projectAtom))
   })
 
   it('all-stale ids clears selection when non-empty', () => {
@@ -118,9 +116,7 @@ describe('toggleSelectionCommand', () => {
 
     store.set(toggleSelectionCommand, 'a')
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Toggle selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('toggle add then undo restores prior selection', () => {
@@ -171,9 +167,7 @@ describe('clearSelectionCommand', () => {
 
     store.set(clearSelectionCommand, undefined)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Clear selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op when selection is already empty', () => {

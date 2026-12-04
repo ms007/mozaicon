@@ -1,9 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
+import { countUndoSteps } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { setStrokeColorCommand } from './setStrokeColor'
@@ -51,9 +52,7 @@ describe('setStrokeColorCommand', () => {
     expect(shape.stroke).toBe('#ff0000')
     expect(shape.strokeWidth).toBe(2)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Set stroke color')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('activates stroke on stroke-less shapes', () => {

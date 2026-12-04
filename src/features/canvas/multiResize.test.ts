@@ -6,12 +6,12 @@ import type { Rect } from '@/lib/geometry/rect'
 import { scaleShape } from '@/lib/geometry/scale'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import { bboxOf } from '@/lib/svg/bbox'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { resizeDraftAtom } from '@/store/atoms/resize-draft'
 import { selectionBboxAtom } from '@/store/atoms/selection'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 const r1: RectShape = {
@@ -104,9 +104,7 @@ describe('Multi-shape resize', () => {
 
     store.set(resizeShapeCommand, draft)
 
-    expect(store.get(canUndoAtom)).toBe(true)
-    const undo = store.get(undoStackAtom)
-    expect(undo[0].label).toBe('Resize shape')
+    expect(countUndoSteps(store)).toBe(1)
 
     const doc = store.get(activeIconAtom)
     expect(doc.shapes[0]).toMatchObject(draft.r1)
@@ -134,17 +132,17 @@ describe('Multi-shape resize', () => {
     store.set(resizeShapeCommand, draft)
     expect(store.get(activeIconAtom)).not.toBe(beforeDoc)
 
-    expect(store.get(canUndoAtom)).toBe(true)
-    const undo = store.get(undoStackAtom)
+    expect(countUndoSteps(store)).toBe(1)
+    const before = peekUndo(store).icon
 
-    expect(undo[0].before.icons[0].shapes[0]).toMatchObject({
+    expect(before.shapes[0]).toMatchObject({
       id: 'r1',
       x: 2,
       y: 2,
       width: 4,
       height: 4,
     })
-    expect(undo[0].before.icons[0].shapes[1]).toMatchObject({
+    expect(before.shapes[1]).toMatchObject({
       id: 'r2',
       x: 10,
       y: 10,

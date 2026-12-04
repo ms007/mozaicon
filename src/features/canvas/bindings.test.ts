@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 
 import { draftShapeAtom } from '@/store/atoms/draft'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
-import { undoStackAtom } from '@/store/atoms/history'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { resizeDraftAtom } from '@/store/atoms/resize-draft'
@@ -12,6 +11,7 @@ import { activeToolAtom } from '@/store/atoms/tool'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 import { createCanvasBindings } from './bindings'
@@ -117,9 +117,7 @@ describe('canvas Escape priority ladder', () => {
 
       escape.run()
 
-      const undo = store.get(undoStackAtom)
-      expect(undo).toHaveLength(1)
-      expect(undo[0].label).toBe('Clear selection')
+      expect(countUndoSteps(store)).toBe(1)
     })
 
     it('Cmd+Z after Escape restores previous selection', () => {
@@ -138,7 +136,7 @@ describe('canvas Escape priority ladder', () => {
 
       escape.run()
 
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     })
   })
 

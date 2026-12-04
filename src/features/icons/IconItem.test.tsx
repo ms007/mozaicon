@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { undoStackAtom } from '@/store/atoms/history'
 import { iconListAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 import { IconItem } from './IconItem'
@@ -117,7 +117,7 @@ describe('IconItem', () => {
 
       expect(iconItem().dataset.editing).toBe('false')
       expect(store.get(iconListAtom)[0].name).toBe('New Name')
-      expect(store.get(undoStackAtom)).toHaveLength(1)
+      expect(countUndoSteps(store)).toBe(1)
     })
 
     it('blur commits the rename', async () => {
@@ -152,7 +152,7 @@ describe('IconItem', () => {
 
       expect(iconItem().dataset.editing).toBe('false')
       expect(store.get(iconListAtom)[0].name).toBe('Original')
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     })
 
     it('empty commit behaves like cancel', async () => {
@@ -170,7 +170,7 @@ describe('IconItem', () => {
 
       expect(iconItem().dataset.editing).toBe('false')
       expect(store.get(iconListAtom)[0].name).toBe('Keep')
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     })
 
     it('whitespace-only commit behaves like cancel', async () => {
@@ -188,7 +188,7 @@ describe('IconItem', () => {
 
       expect(iconItem().dataset.editing).toBe('false')
       expect(store.get(iconListAtom)[0].name).toBe('Keep')
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     })
 
     it('committing the unchanged name does not push history', async () => {
@@ -204,7 +204,7 @@ describe('IconItem', () => {
       await user.type(input, '{Enter}')
 
       expect(iconItem().dataset.editing).toBe('false')
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     })
 
     it('clicking the row while editing commits the rename via blur', async () => {
@@ -274,8 +274,8 @@ describe('IconItem', () => {
 
       await user.click(screen.getByRole('button', { name: 'Delete icon' }))
 
-      expect(store.get(undoStackAtom)).toHaveLength(1)
-      expect(store.get(undoStackAtom)[0].label).toBe('Delete icon')
+      expect(countUndoSteps(store)).toBe(1)
+      expect(peekUndo(store).project).toEqual(makeProject([iconA, iconB]))
     })
 
     it('keyboard activation deletes the icon and does not switch', async () => {
@@ -293,8 +293,8 @@ describe('IconItem', () => {
       expect(store.get(iconListAtom)).toHaveLength(1)
       expect(store.get(iconListAtom)[0].id).toBe('a')
       expect(store.get(projectAtom).activeIconId).toBe('a')
-      expect(store.get(undoStackAtom)).toHaveLength(1)
-      expect(store.get(undoStackAtom)[0].label).toBe('Delete icon')
+      expect(countUndoSteps(store)).toBe(1)
+      expect(peekUndo(store).project).toEqual(makeProject([iconA, iconB]))
     })
 
     it('is hidden while in edit mode', async () => {

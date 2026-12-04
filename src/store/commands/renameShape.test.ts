@@ -2,8 +2,8 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom } from '@/store/atoms/project'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { undoCommand } from './historyCommands'
@@ -59,7 +59,7 @@ describe('renameShapeCommand', () => {
 
     store.set(renameShapeCommand, { id: 'a', name: 'Same' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when the trimmed name equals the current name', () => {
@@ -67,7 +67,7 @@ describe('renameShapeCommand', () => {
 
     store.set(renameShapeCommand, { id: 'a', name: '  Same  ' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when the new name is empty — no history entry', () => {
@@ -75,7 +75,7 @@ describe('renameShapeCommand', () => {
 
     store.set(renameShapeCommand, { id: 'a', name: '' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(activeIconAtom).shapes[0].name).toBe('Keep')
   })
 
@@ -84,7 +84,7 @@ describe('renameShapeCommand', () => {
 
     store.set(renameShapeCommand, { id: 'a', name: '   ' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(activeIconAtom).shapes[0].name).toBe('Keep')
   })
 
@@ -93,11 +93,9 @@ describe('renameShapeCommand', () => {
 
     store.set(renameShapeCommand, { id: 'a', name: 'New' })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Rename shape')
-    expect(undo[0].before.icons[0].shapes[0].name).toBe('Old')
-    expect(undo[0].after.icons[0].shapes[0].name).toBe('New')
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).project.icons[0].shapes[0].name).toBe('Old')
+    expect(store.get(projectAtom).icons[0].shapes[0].name).toBe('New')
   })
 
   it('undo restores the previous name', () => {
@@ -126,6 +124,6 @@ describe('renameShapeCommand', () => {
 
     store.set(renameShapeCommand, { id: 'nope', name: 'Whatever' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })

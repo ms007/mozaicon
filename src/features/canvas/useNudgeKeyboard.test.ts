@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
-import { undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import type { Icon } from '@/types/shapes'
 
@@ -115,9 +115,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(3)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Move selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('moves multiple selected shapes by the same delta', () => {
@@ -144,7 +142,7 @@ describe('useNudgeKeyboard', () => {
       fireKey('keyup', 'ArrowRight')
     })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(nudgeDraftAtom)).toBeNull()
   })
 
@@ -161,7 +159,7 @@ describe('useNudgeKeyboard', () => {
         fireKey('keyup', 'ArrowRight')
       })
 
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     } finally {
       document.body.removeChild(input)
     }
@@ -180,7 +178,7 @@ describe('useNudgeKeyboard', () => {
         fireKey('keyup', 'ArrowRight')
       })
 
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     } finally {
       document.body.removeChild(textarea)
     }
@@ -200,7 +198,7 @@ describe('useNudgeKeyboard', () => {
         fireKey('keyup', 'ArrowRight')
       })
 
-      expect(store.get(undoStackAtom)).toHaveLength(0)
+      expect(countUndoSteps(store)).toBe(0)
     } finally {
       document.body.removeChild(div)
     }
@@ -256,7 +254,7 @@ describe('useNudgeKeyboard', () => {
     expect(store.get(nudgeDraftAtom)).toBeNull()
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op on blur when no nudge is active', () => {
@@ -266,7 +264,7 @@ describe('useNudgeKeyboard', () => {
       window.dispatchEvent(new Event('blur'))
     })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(nudgeDraftAtom)).toBeNull()
   })
 
@@ -284,7 +282,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
     expect(a?.y).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('Escape cancels mid-nudge without committing', () => {
@@ -304,7 +302,7 @@ describe('useNudgeKeyboard', () => {
     expect(store.get(nudgeDraftAtom)).toBeNull()
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('keyup after Escape does not commit the cancelled delta', () => {
@@ -326,7 +324,7 @@ describe('useNudgeKeyboard', () => {
     expect(store.get(nudgeDraftAtom)).toBeNull()
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('does not start a nudge while a pointer gesture is active', () => {
@@ -339,7 +337,8 @@ describe('useNudgeKeyboard', () => {
     })
 
     expect(store.get(nudgeDraftAtom)).toBeNull()
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    store.set(moveDraftAtom, null)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('handles multi-axis hold: commit only when all arrow keys released', () => {
@@ -366,7 +365,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(1)
     expect(a?.y).toBe(1)
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   describe('modifier steps', () => {
@@ -408,7 +407,7 @@ describe('useNudgeKeyboard', () => {
 
       const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
       expect(a?.x).toBeCloseTo(11.1)
-      expect(store.get(undoStackAtom)).toHaveLength(1)
+      expect(countUndoSteps(store)).toBe(1)
     })
 
     it('Shift+Alt: Shift wins (x10)', () => {
@@ -459,7 +458,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
     expect(a?.y).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('cancels the run and restores position on window blur', () => {
@@ -480,7 +479,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
     expect(a?.y).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('cancels the run on visibilitychange to hidden', () => {
@@ -506,7 +505,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
     expect(a?.y).toBe(0)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
 
     Object.defineProperty(document, 'visibilityState', {
       value: 'visible',
@@ -539,7 +538,7 @@ describe('useNudgeKeyboard', () => {
 
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(1)
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('starts a fresh run after cancellation', () => {
@@ -554,7 +553,7 @@ describe('useNudgeKeyboard', () => {
       fireKey('keydown', 'Escape')
     })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
 
     act(() => {
       fireKey('keydown', 'ArrowDown')
@@ -564,7 +563,7 @@ describe('useNudgeKeyboard', () => {
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
     expect(a?.y).toBe(1)
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op when Escape is pressed with no active run', () => {
@@ -574,7 +573,7 @@ describe('useNudgeKeyboard', () => {
       fireKey('keydown', 'Escape')
     })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(nudgeDraftAtom)).toBeNull()
   })
 
@@ -598,7 +597,7 @@ describe('useNudgeKeyboard', () => {
     })
 
     expect(store.get(nudgeDraftAtom)).toBeNull()
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(0)
     expect(a?.y).toBe(0)
@@ -617,7 +616,7 @@ describe('useNudgeKeyboard', () => {
     const b = doc.shapes.find((s) => s.id === 'b')
     expect(a?.x).toBe(1)
     expect(b?.x).toBe(10)
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('excludes hidden shapes from the nudge run', () => {
@@ -633,7 +632,7 @@ describe('useNudgeKeyboard', () => {
     const b = doc.shapes.find((s) => s.id === 'b')
     expect(a?.x).toBe(1)
     expect(b?.x).toBe(10)
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('blocks the run when all selected shapes are locked', () => {
@@ -645,7 +644,7 @@ describe('useNudgeKeyboard', () => {
     })
 
     expect(store.get(nudgeDraftAtom)).toBeNull()
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     const doc = store.get(activeIconAtom)
     expect(doc.shapes.find((s) => s.id === 'a')?.x).toBe(0)
     expect(doc.shapes.find((s) => s.id === 'b')?.x).toBe(10)
