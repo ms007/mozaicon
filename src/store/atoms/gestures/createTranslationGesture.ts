@@ -13,6 +13,7 @@ export type TranslationDraft = {
   ids: string[]
   dx: number
   dy: number
+  selection?: string[]
 }
 
 export type TranslationGesture = {

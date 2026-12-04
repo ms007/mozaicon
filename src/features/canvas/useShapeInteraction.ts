@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react'
 
 import { DRAG_THRESHOLD_PX, screenDistance } from '@/lib/geometry/distance'
 import type { Vec2 } from '@/lib/geometry/vec2'
-import { isSelectable } from '@/lib/selection'
+import { isSelectable, symmetricDifference } from '@/lib/selection'
 import {
   createGestureSampler,
   type FrameScheduler,
@@ -12,9 +12,9 @@ import {
 } from '@/lib/svg/gestureSampler'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { anyGestureDraftActiveAtom } from '@/store/atoms/gestures/registry'
-import { shapeAtom } from '@/store/atoms/project'
-import { selectedIdsAtom } from '@/store/atoms/selection'
-import { moveSelectionCommand } from '@/store/commands/moveSelection'
+import { activeIconAtom, shapeAtom } from '@/store/atoms/project'
+import { normalizeSelection, selectedIdsAtom } from '@/store/atoms/selection'
+import { moveSelectionCommand, selectAndMoveCommand } from '@/store/commands/moveSelection'
 import { selectShapesCommand, toggleSelectionCommand } from '@/store/commands/selectionCommands'
 
 import { computeMoveDraft } from './computeMoveDraft'
@@ -27,7 +27,15 @@ type DragState = {
   shiftKey: boolean
   promoted: boolean
   moveIds: string[] | null
+  pendingSelection: string[] | null
   draftWritten: boolean
+}
+
+function pendingSelectionFor(store: Store, shapeId: string, shiftKey: boolean): string[] | null {
+  const current = store.get(selectedIdsAtom)
+  if (current.includes(shapeId)) return null
+  const ids = shiftKey ? symmetricDifference(current, [shapeId]) : [shapeId]
+  return normalizeSelection(ids, store.get(activeIconAtom))
 }
 
 function applyShapeClick(store: Store, shapeId: string, shiftKey: boolean) {
@@ -75,6 +83,7 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
         shiftKey: e.shiftKey,
         promoted: false,
         moveIds: null,
+        pendingSelection: null,
         draftWritten: false,
       }
     },
@@ -106,10 +115,8 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
         // second is silently swallowed by the command freeze.
         if (store.get(anyGestureDraftActiveAtom)) return
 
-        const isSelected = store.get(selectedIdsAtom).includes(shapeId)
-        if (!isSelected) applyShapeClick(store, shapeId, state.shiftKey)
-
-        const moveIds = store.get(selectedIdsAtom).filter((id) => {
+        const pendingSelection = pendingSelectionFor(store, shapeId, state.shiftKey)
+        const moveIds = (pendingSelection ?? store.get(selectedIdsAtom)).filter((id) => {
           const s = store.get(shapeAtom(id))
           return s && isSelectable(s)
         })
@@ -118,10 +125,12 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
 
         state.promoted = true
         state.moveIds = moveIds
+        state.pendingSelection = pendingSelection
       }
 
       const ids = state.moveIds
       if (!ids) return
+      const selection = state.pendingSelection
 
       const startViewBox = state.startViewBox
       sampler.schedule(
@@ -129,7 +138,7 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
         { shift: e.shiftKey, alt: e.altKey },
         (sample) => {
           const { dx, dy } = computeMoveDraft(startViewBox, sample.point, sample.modifiers.shift)
-          store.set(moveDraftAtom, { ids, dx, dy })
+          store.set(moveDraftAtom, selection ? { ids, dx, dy, selection } : { ids, dx, dy })
           state.draftWritten = true
         },
       )
@@ -167,7 +176,9 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
 
       store.set(moveDraftAtom, null)
 
-      if (dx !== 0 || dy !== 0) {
+      if (state.pendingSelection) {
+        store.set(selectAndMoveCommand, { ids, dx, dy, selection: state.pendingSelection })
+      } else if (dx !== 0 || dy !== 0) {
         store.set(moveSelectionCommand, { ids, dx, dy })
       }
     },
@@ -176,13 +187,15 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
 
   const onPointerCancel = useCallback(
     (e: React.PointerEvent) => {
-      if (!dragRef.current) return
+      const state = dragRef.current
+      if (!state) return
       dragRef.current = null
       const sampler = samplerRef.current
       samplerRef.current = null
       if (sampler) sampler.stop()
       releaseCapture(e)
       store.set(moveDraftAtom, null)
+      if (state.pendingSelection) store.set(selectShapesCommand, state.pendingSelection)
     },
     [store],
   )

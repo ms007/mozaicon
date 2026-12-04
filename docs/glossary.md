@@ -34,7 +34,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Drag-to-Select** — The marquee gesture from a background pointerdown while no draw tool is active; commits replace (or Shift: symmetric-difference) selection on pointerup. See [`gestures.md`](./gestures.md).
 
-**Drag-to-Move** — Translating the selected shapes by dragging one of them; the _Move Set_ is captured at promotion, one `moveSelectionCommand` commits on pointerup. See [`gestures.md`](./gestures.md).
+**Drag-to-Move** — Translating the selected shapes by dragging one of them; the _Move Set_ is captured at promotion, one `moveSelectionCommand` commits on pointerup. Dragging an unselected shape (with or without Shift) is _select-and-move_: the draft carries the pending selection until pointerup, then one `selectAndMoveCommand` moves and selects as a single _History Entry_ (ADR 0002); Escape still commits the selection as one selection step. See [`gestures.md`](./gestures.md).
 
 **Layer Reorder** — Changing z-order via the Layers panel: _Drag-to-Reorder_ plus the four Z-order shortcuts. Panel top = front = last array index; not a registry gesture. See [`commands.md`](./commands.md) § Layer Reorder.
 
@@ -46,7 +46,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
-**Translation Draft** — The shared transient type `{ ids, dx, dy } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start.
+**Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
 **Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`).
 

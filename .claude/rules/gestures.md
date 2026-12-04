@@ -29,6 +29,10 @@ samplers, and per-gesture mechanics in full.
   use the `createTranslationGesture` factory.
 - **The gesture set is frozen at promotion.** Renderers and `displayBbox`
   key off `draft.ids`, never `selectedIdsAtom`.
+- **Select-and-move is one undo step.** A drag on an unselected shape
+  dispatches nothing before the drag; the pending selection rides on the
+  move draft (`selectedIdsAtom` shows it) and one `selectAndMoveCommand`
+  commits on pointerup. Escape/pointercancel commit only the selection.
 - **Paint-merging drafts override paint, not geometry.** Fill and stroke
   colour only — no `strokeWidth` override. The paint preview
   adapter (`paintPreviewAdapter`) uses `blocksCommands: false` — commands

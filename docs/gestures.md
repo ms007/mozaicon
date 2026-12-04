@@ -53,7 +53,9 @@ All pointer gestures share the **3-screen-pixel drag threshold** (`DRAG_THRESHOL
 
 ### Drag-to-Move
 
-Pointerdown on a shape installs a pending interaction with a captured `startPoint`; crossing the threshold promotes it into a Drag-to-Move. At promotion the _Move Set_ is captured as the snapshot of the current selection filtered to _Selectable Shapes_ (`visible && !locked`); an empty Move Set blocks promotion — pointerdown on a lone locked shape cannot start a move. Pointerdown on a shape that is _not_ part of the current selection additionally dispatches `selectShapesCommand([id])` immediately before the first `moveDraftAtom` write, so the Move Set is the just-selected single shape — **the selection command must commit before `isGestureActiveAtom` flips to true**, otherwise the gesture freeze swallows it. Shift held during the drag axis-locks the delta to the dominant axis since `startPoint` (read per frame). On `pointerup` a single `moveSelectionCommand` commits the final `{ ids, dx, dy }` — one _History Entry_. Escape and pointercancel clear the draft, leaving the document at its pre-gesture value.
+Pointerdown on a shape installs a pending interaction with a captured `startPoint`; crossing the threshold promotes it into a Drag-to-Move. At promotion the _Move Set_ is captured as the snapshot of the current selection filtered to _Selectable Shapes_ (`visible && !locked`); an empty Move Set blocks promotion — pointerdown on a lone locked shape cannot start a move. Shift held during the drag axis-locks the delta to the dominant axis since `startPoint` (read per frame). On `pointerup` a single `moveSelectionCommand` commits the final `{ ids, dx, dy }` — one _History Entry_. Escape and pointercancel clear the draft, leaving the document at its pre-gesture value.
+
+**Select-and-move.** Pressing a shape that is _not_ part of the current selection and dragging it is one undo step (ADR 0002). Nothing is dispatched at the press or at promotion; instead promotion computes the _pending selection_ — `[id]`, or with Shift held at pointerdown the current selection plus `id` — and the Move Set is taken from it. The pending selection rides on the draft (`moveDraftAtom.selection`), and `selectedIdsAtom` reads it while the draft is non-null, so the pressed shape shows as selected and moves with the Move Set during the drag. On `pointerup` one combined `selectAndMoveCommand` moves the shapes and sets the selection; its `selectionBefore` is the selection from before the press, because the real selection never changed during the gesture. A release back at the start point commits only the selection step. Escape (tier 1 of the ladder) and pointercancel clear the draft and then commit the pending selection with `selectShapesCommand` — the shape stays selected as one selection step, the document is unchanged.
 
 ### Drag-to-Select (Marquee)
 
@@ -77,17 +79,17 @@ Eight **Resize Handles** render around the selection bbox: 4 at corners, 4 at ed
 
 What a sub-threshold pointer down/up does instead of the gesture:
 
-| Pending gesture | Sub-threshold pointerup                                                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Drag-to-Draw    | Inserts a default-size shape with the click point as top-left corner                                                                                                                                                                                    |
-| Drag-to-Select  | `clearSelectionCommand` without Shift; no-op with Shift                                                                                                                                                                                                 |
-| Drag-to-Move    | Click-to-select semantics — `selectShapesCommand([id])` without Shift, `toggleSelectionCommand(id)` with Shift — deferred from pointerdown so an above-threshold drag on a multi-selection member doesn't collapse the selection before the move starts |
+| Pending gesture | Sub-threshold pointerup                                                                                                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drag-to-Draw    | Inserts a default-size shape with the click point as top-left corner                                                                                                                                                                                 |
+| Drag-to-Select  | `clearSelectionCommand` without Shift; no-op with Shift                                                                                                                                                                                              |
+| Drag-to-Move    | Click-to-select semantics — `selectShapesCommand([id])` without Shift, `toggleSelectionCommand(id)` with Shift — one selection step, deferred from pointerdown so an above-threshold drag on a multi-selection member doesn't collapse the selection |
 
 ## Cancellation & Escape Priority
 
 `Escape` is a priority ladder, evaluated in `bindings.ts` (`canvas.escape`) with **early return after the first matching tier**:
 
-1. Active gesture → `cancelDraftAtom`, return. The pending change is not a _History Entry_ yet, so there is nothing to undo — only transient drafts to clear.
+1. Active gesture → `cancelDraftAtom`, return. The pending change is not a _History Entry_ yet, so there is nothing to undo — only transient drafts to clear. One exception: a select-and-move's pending selection is committed as a selection step after the cancel, so cancelling the move doesn't also lose the click.
 2. Active tool → deactivate (`activeToolAtom → null`), return.
 3. Non-empty selection → `clearSelectionCommand`, return.
 

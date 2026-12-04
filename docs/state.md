@@ -141,8 +141,11 @@ const activeSelectionAtom = atom(
   (get, set, ids: string[]) => set(rememberSelectionAtom, get(activeIconIdAtom), ids),
 )
 
-// Public: read-only. A direct set() fails to compile.
-export const selectedIdsAtom = atom((get) => get(activeSelectionAtom))
+// Public: read-only. A direct set() fails to compile. A select-and-move's
+// pending selection (on the move draft) shows until the gesture commits.
+export const selectedIdsAtom = atom(
+  (get) => get(moveDraftAtom)?.selection ?? get(activeSelectionAtom),
+)
 
 // Derived: the actual selected Shape objects. Subscribes only to the
 // per-id atoms — mutating an unrelated shape doesn't re-run this.

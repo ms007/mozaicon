@@ -56,6 +56,21 @@ describe('canvas Escape priority ladder', () => {
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
 
+    it('commits the pending selection of a select-and-move as one selection step', () => {
+      const { store, escape } = setup()
+      seedSelection(store, ['s1'])
+      store.set(moveDraftAtom, { ids: ['s2'], dx: 10, dy: 5, selection: ['s2'] })
+      expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+
+      escape.run()
+
+      expect(store.get(moveDraftAtom)).toBeNull()
+      expect(store.get(activeIconAtom)).toBe(testDoc)
+      expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+      expect(countUndoSteps(store)).toBe(1)
+      expect(peekUndo(store).selection).toEqual(['s1'])
+    })
+
     it('clears marquee draft without clearing selection', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1'])

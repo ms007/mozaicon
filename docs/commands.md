@@ -112,7 +112,7 @@ export const moveSelectionCommand = createCommand<{
 })
 ```
 
-Multi-shape on purpose: a single dispatch translates every shape in the _Move Set_ by the same `{ dx, dy }` and pushes one _History Entry_. The per-shape type switch lives in `translateShape` (pure function in `lib/`), so the command stays generic. The Move Set is captured at gesture promotion and arrives here as `ids`; this command does not consult `selectedIdsAtom` itself.
+Multi-shape on purpose: a single dispatch translates every shape in the _Move Set_ by the same `{ dx, dy }` and pushes one _History Entry_. The per-shape type switch lives in `translateShape` (pure function in `lib/`), so the command stays generic. The Move Set is captured at gesture promotion and arrives here as `ids`; this command does not consult `selectedIdsAtom` itself. Its combined sibling `selectAndMoveCommand` takes `{ ids, dx, dy, selection }` and returns `{ icon, selection }`: the one entry a drag on an unselected shape commits (see [`gestures.md`](./gestures.md) § Drag-to-Move).
 
 ### Usage in a Component
 
