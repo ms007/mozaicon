@@ -80,14 +80,16 @@ describe('createCommand', () => {
       selection: ids,
     }))
     const store = makeStore(twoShapeDoc)
+    const project = store.get(projectAtom)
 
     store.set(selectCommand, ['a'])
 
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(store.get(projectAtom)).toBe(project)
     expect(countUndoSteps(store)).toBe(1)
     const undone = peekUndo(store)
     expect(undone.selection).toEqual([])
-    expect(undone.project).toEqual(store.get(projectAtom))
+    expect(undone.project).toBe(project)
   })
 
   it('handles combined commands (icon + selection)', () => {
