@@ -15,7 +15,7 @@ import { undoCommand } from '@/store/commands/historyCommands'
 import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeMarqueeDraft } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
-import { countUndoSteps } from '@/test/history'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 const testDoc = makeIcon([
@@ -62,6 +62,7 @@ describe('marquee integration: full drag-past-threshold', () => {
 
     expect(store.get(selectedIdsAtom)).toEqual([])
     expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).selection).toEqual(['a', 'b'])
   })
 
   it('sub-threshold + Shift commits nothing', () => {

@@ -6,7 +6,7 @@ import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
-import { countUndoSteps } from '@/test/history'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import type { Icon } from '@/types/shapes'
 
@@ -116,6 +116,7 @@ describe('useNudgeKeyboard', () => {
     expect(a?.x).toBe(3)
 
     expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).icon.shapes.find((s) => s.id === 'a')?.x).toBe(0)
   })
 
   it('moves multiple selected shapes by the same delta', () => {

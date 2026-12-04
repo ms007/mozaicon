@@ -7,7 +7,7 @@ import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
-import { countUndoSteps } from '@/test/history'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
 
@@ -225,6 +225,7 @@ describe('useToolPointerBridge', () => {
     result.current.onPointerUp(makePointerEvent({ clientX: 101, clientY: 101 }).event)
 
     expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).selection).toEqual(['s1', 's2'])
   })
 
   it('Cmd+Z after sub-threshold pointerup restores previous selection', () => {
@@ -289,6 +290,7 @@ describe('useToolPointerBridge', () => {
     expect(store.get(marqueeDraftAtom)).toBe(null)
     expect(store.get(selectedIdsAtom)).toEqual(['s1', 's2'])
     expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).selection).toEqual([])
   })
 
   it('Shift+pointerdown arms additive marquee with baseSelection', () => {

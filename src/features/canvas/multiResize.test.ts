@@ -105,6 +105,9 @@ describe('Multi-shape resize', () => {
     store.set(resizeShapeCommand, draft)
 
     expect(countUndoSteps(store)).toBe(1)
+    const before = peekUndo(store).icon
+    expect(before.shapes[0]).toMatchObject({ x: r1.x, y: r1.y, width: r1.width, height: r1.height })
+    expect(before.shapes[1]).toMatchObject({ x: r2.x, y: r2.y, width: r2.width, height: r2.height })
 
     const doc = store.get(activeIconAtom)
     expect(doc.shapes[0]).toMatchObject(draft.r1)

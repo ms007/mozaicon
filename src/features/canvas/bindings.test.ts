@@ -11,7 +11,7 @@ import { activeToolAtom } from '@/store/atoms/tool'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
-import { countUndoSteps } from '@/test/history'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 import { createCanvasBindings } from './bindings'
@@ -118,6 +118,7 @@ describe('canvas Escape priority ladder', () => {
       escape.run()
 
       expect(countUndoSteps(store)).toBe(1)
+      expect(peekUndo(store).selection).toEqual(['s1', 's2'])
     })
 
     it('Cmd+Z after Escape restores previous selection', () => {
