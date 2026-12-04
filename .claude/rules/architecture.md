@@ -21,7 +21,8 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   `beginLiveEditAtom` and `closeLiveEditAtom`.
 - **History is per icon** (ADR 0002). Entries snapshot one icon and go on
   that icon's stack; undo/redo touch only the active icon. Switching, adding
-  and deleting an icon push no entry; deleting discards the icon's stacks.
+  and deleting an icon push no entry; deleting discards the icon's stacks,
+  so the UI dispatches it only after the delete confirmation.
   See @docs/commands.md § Icon Commands.
 - **Selection steps protect redo.** A selection-only result pushes an entry
   only while the active icon's redo stack is empty; otherwise it is written

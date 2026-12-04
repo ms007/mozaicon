@@ -1,12 +1,16 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createStore, Provider } from 'jotai'
+import { createStore, Provider, useStore } from 'jotai'
+import { useMemo } from 'react'
 import { describe, expect, it } from 'vitest'
 
+import { createCanvasBindings } from '@/features/canvas/bindings'
+import { useGlobalShortcuts } from '@/features/shortcuts/useGlobalShortcuts'
 import { iconListAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { renameIconCommand } from '@/store/commands/iconCommands'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
-import { countUndoSteps } from '@/test/history'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 import { IconItem } from './IconItem'
@@ -28,6 +32,25 @@ function renderItem(
       <IconItem icon={icon} iconCount={count} />
     </Provider>,
   )
+}
+
+function twoIcons() {
+  const store = createStore()
+  store.set(
+    projectAtom,
+    makeProject([
+      makeIcon([makeRect({ id: 's1' })], { id: 'a', name: 'A' }),
+      makeIcon([], { id: 'b', name: 'B' }),
+    ]),
+  )
+  return store
+}
+
+function CanvasShortcuts() {
+  const store = useStore()
+  const bindings = useMemo(() => createCanvasBindings(store), [store])
+  useGlobalShortcuts(bindings)
+  return null
 }
 
 describe('IconItem', () => {
@@ -248,57 +271,126 @@ describe('IconItem', () => {
       expect(screen.getByRole('button', { name: 'Delete icon' })).toBeInTheDocument()
     })
 
-    it('clicking it deletes the icon', async () => {
+    it('opens a confirmation naming the icon and stating it cannot be undone', async () => {
       const user = userEvent.setup()
-      const iconA = makeIcon([], { id: 'a', name: 'A' })
-      const iconB = makeIcon([], { id: 'b', name: 'B' })
-      const store = createStore()
-      store.set(projectAtom, makeProject([iconA, iconB]))
+      const store = twoIcons()
 
-      renderItem({ id: 'b', name: 'B' }, store, 2)
+      renderItem({ id: 'b', name: 'Arrow' }, store, 2)
 
       await user.click(screen.getByRole('button', { name: 'Delete icon' }))
 
-      expect(store.get(iconListAtom)).toHaveLength(1)
-      expect(store.get(iconListAtom)[0].id).toBe('a')
+      const dialog = screen.getByRole('alertdialog')
+      expect(within(dialog).getByRole('heading')).toHaveTextContent('Delete “Arrow”?')
+      expect(dialog).toHaveTextContent(/cannot be undone/i)
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a', 'b'])
     })
 
-    it('click does not also trigger a switch (stopPropagation)', async () => {
+    it('focuses Cancel by default, so Enter by reflex does not delete', async () => {
       const user = userEvent.setup()
-      const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a', name: 'A' })
-      const iconB = makeIcon([], { id: 'b', name: 'B' })
-      const store = createStore()
-      store.set(projectAtom, makeProject([iconA, iconB]))
+      const store = twoIcons()
+
+      renderItem({ id: 'b', name: 'Arrow' }, store, 2)
+
+      await user.click(screen.getByRole('button', { name: 'Delete icon' }))
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+      await user.keyboard('{Enter}')
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a', 'b'])
+    })
+
+    it('Cancel keeps the icon, its history and its selection', async () => {
+      const user = userEvent.setup()
+      const store = twoIcons()
+      seedSelection(store, ['s1'])
+      store.set(renameIconCommand, { iconId: 'a', name: 'Renamed' })
+      const undoSteps = countUndoSteps(store)
+
+      renderItem({ id: 'a', name: 'Renamed' }, store, 2)
+
+      await user.click(screen.getByRole('button', { name: 'Delete icon' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a', 'b'])
+      expect(store.get(projectAtom).activeIconId).toBe('a')
+      expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+      expect(countUndoSteps(store)).toBe(undoSteps)
+      expect(peekUndo(store).icon.name).toBe('A')
+    })
+
+    it('Delete removes the icon without switching to it', async () => {
+      const user = userEvent.setup()
+      const store = twoIcons()
       seedSelection(store, ['s1'])
 
       renderItem({ id: 'b', name: 'B' }, store, 2)
 
       await user.click(screen.getByRole('button', { name: 'Delete icon' }))
+      await user.click(screen.getByRole('button', { name: 'Delete' }))
 
       expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a'])
       expect(store.get(projectAtom).activeIconId).toBe('a')
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
 
-    it('keyboard activation deletes the icon and does not switch', async () => {
+    it('keyboard activation opens the confirmation and does not switch', async () => {
       const user = userEvent.setup()
-      const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a', name: 'A' })
-      const iconB = makeIcon([], { id: 'b', name: 'B' })
-      const store = createStore()
-      store.set(projectAtom, makeProject([iconA, iconB]))
-      seedSelection(store, ['s1'])
+      const store = twoIcons()
 
       renderItem({ id: 'b', name: 'B' }, store, 2)
 
       screen.getByRole('button', { name: 'Delete icon' }).focus()
       await user.keyboard('{Enter}')
 
-      expect(store.get(iconListAtom)).toHaveLength(1)
-      expect(store.get(iconListAtom)[0].id).toBe('a')
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
       expect(store.get(projectAtom).activeIconId).toBe('a')
-      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a'])
-      expect(store.get(projectAtom).activeIconId).toBe('a')
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a', 'b'])
+    })
+
+    it('Escape closes only the dialog and keeps the canvas selection', async () => {
+      const user = userEvent.setup()
+      const store = twoIcons()
+      seedSelection(store, ['s1'])
+
+      render(
+        <Provider store={store}>
+          <CanvasShortcuts />
+          <IconItem icon={{ id: 'b', name: 'B' }} iconCount={2} />
+        </Provider>,
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Delete icon' }))
+      await user.keyboard('{Escape}')
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a', 'b'])
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+    })
+
+    it('an outside click does not dismiss it', async () => {
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      const store = twoIcons()
+
+      renderItem({ id: 'b', name: 'B' }, store, 2)
+
+      await user.click(screen.getByRole('button', { name: 'Delete icon' }))
+      await user.click(document.body)
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+      expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a', 'b'])
+    })
+
+    it('clicks inside the dialog do not switch to the icon', async () => {
+      const user = userEvent.setup()
+      const store = twoIcons()
+
+      renderItem({ id: 'b', name: 'B' }, store, 2)
+
+      await user.click(screen.getByRole('button', { name: 'Delete icon' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(store.get(projectAtom).activeIconId).toBe('a')
     })
 
     it('is hidden while in edit mode', async () => {

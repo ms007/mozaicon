@@ -222,7 +222,7 @@ When a UI surface (e.g. a single shape's property editor) cares about one shape 
 
 Atoms in the store fall into two categories with different mutation rules:
 
-**Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands. Shape-level commands reach it through the `activeIconAtom` lens and are undoable in that icon; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly — only rename is undoable (in the renamed icon); add, delete and switch are not history steps.
+**Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands. Shape-level commands reach it through the `activeIconAtom` lens and are undoable in that icon; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly — only rename is undoable (in the renamed icon); add, delete and switch are not history steps. Because deleting an icon cannot be undone, the Icons panel asks for confirmation first (see [`commands.md`](./commands.md) § Icon Commands).
 
 **UI state** (`activeToolAtom`, `draftShapeAtom`, `resizeDraftAtom`, `moveDraftAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write these directly — no command, no history entry. UI state is **not** restored by undo/redo.
 

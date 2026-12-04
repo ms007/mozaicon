@@ -6,7 +6,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Project** — The top-level container holding many _Icons_: `{ id, icons, activeIconId, nextIconNumber }`, one in-memory project per session in `projectAtom` (the single Immer root). `nextIconNumber` is a monotonic default-name counter — never reused after a delete. See [`state.md`](./state.md).
 
-**Icon** — One designable unit `{ id, name, viewBox, shapes }`; each icon keeps its own viewBox, and the `name` drives the export filename. Formerly _Document_ (term retired).
+**Icon** — One designable unit `{ id, name, viewBox, shapes }`; each icon keeps its own viewBox, and the `name` drives the export filename. Deleting an icon is final and asks for confirmation first; the last icon cannot be deleted. Formerly _Document_ (term retired).
 
 **Active Icon** — The icon currently projected onto the canvas (`project.activeIconId`), read and written through the `activeIconAtom` lens. Each icon behaves like a file with its own undo/redo history; undo and redo only touch the active icon. Switching it is navigation, not a _History Entry_, and leaves every icon's history untouched. See [ADR 0002](./adr/0002-undo-history-per-icon.md).
 
