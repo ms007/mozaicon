@@ -130,13 +130,19 @@ Switching the active icon swaps the entire editable canvas: every atom downstrea
 
 ```ts
 import { atom } from 'jotai'
-import { shapeAtom } from './project'
+import { activeIconIdAtom, shapeAtom } from './project'
 
-// Module-private — the only writable atom for selection state.
-const _selectedIdsAtom = atom<string[]>([])
+// Module-private — the only writable atom for selection state, keyed by icon id.
+const selectionsByIconAtom = atom<ReadonlyMap<string, string[]>>(new Map())
+
+// Module-private lens onto the active icon's entry.
+const activeSelectionAtom = atom(
+  (get) => get(selectionsByIconAtom).get(get(activeIconIdAtom)) ?? EMPTY,
+  (get, set, ids: string[]) => set(rememberSelectionAtom, get(activeIconIdAtom), ids),
+)
 
 // Public: read-only. A direct set() fails to compile.
-export const selectedIdsAtom = atom((get) => get(_selectedIdsAtom))
+export const selectedIdsAtom = atom((get) => get(activeSelectionAtom))
 
 // Derived: the actual selected Shape objects. Subscribes only to the
 // per-id atoms — mutating an unrelated shape doesn't re-run this.
@@ -152,6 +158,8 @@ export const hasSelectionAtom = atom((get) => get(selectedIdsAtom).length > 0)
 
 - `commitSelectionAtom` — normalises (dedup, z-order, stale-ID drop), compares to prior value, writes only on change. Used by `createCommand`.
 - `restoreSelectionAtom` — writes verbatim without normalisation. Used by undo/redo to restore a snapshot.
+
+**Selection is remembered per icon** ([ADR 0002](./adr/0002-undo-history-per-icon.md)) for the session. Both seams above write the active icon's entry; the visible selection is always the active icon's. The icon commands manage the other entries through two more seams: `recallSelectionAtom` (switch, and the successor after a delete) re-normalises an icon's remembered selection against that icon so ids of shapes that no longer exist drop silently, and `forgetSelectionAtom` (add, delete) empties an icon's entry. `rememberedSelectionAtom` reads any icon's entry (rename records it in its _History Entry_). None of these push an entry or touch a stack.
 
 `selectShapesCommand` (replace), `toggleSelectionCommand` (additive shift+click), and `clearSelectionCommand` (Escape / background click) each push one `HistoryEntry`. They enforce two invariants on every write: IDs are deduplicated, and the array is sorted by z-order (position in the active icon's `shapes`). The stale-id filter inside `selectedShapesAtom` stays as defense-in-depth — the primary mechanism that keeps selection consistent across history is the snapshot, not the filter.
 
@@ -195,7 +203,7 @@ export const canRedoAtom =
 
 `liveEditAtom` is the slot for the open _Live Edit_; it is written only by `beginLiveEditAtom` / `closeLiveEditAtom` (`src/store/commands/liveEdit.ts`) and by `createCommand`. Mechanics → [`commands.md`](./commands.md) § Live Edit.
 
-**History is per icon** ([ADR 0002](./adr/0002-undo-history-per-icon.md)). An icon is treated as a file: each has its own undo and redo stack, keyed by icon id. `before`/`after` snapshot one icon, and undo/redo write it back through the `activeIconAtom` lens, so an undo in one icon can never overwrite edits made in another. `undoCommand`/`redoCommand` and `canUndoAtom`/`canRedoAtom` act on the active icon's stacks only. Switching icons is navigation — no entry, no stack touched; adding and deleting an icon push no entry, and deleting discards the icon's stacks. Renaming an icon is one entry on that icon's stack. Immer structural sharing keeps unchanged shapes referentially stable between snapshots.
+**History is per icon** ([ADR 0002](./adr/0002-undo-history-per-icon.md)). An icon is treated as a file: each has its own undo and redo stack, keyed by icon id. `before`/`after` snapshot one icon, and undo/redo write it back through the `activeIconAtom` lens, so an undo in one icon can never overwrite edits made in another. `undoCommand`/`redoCommand` and `canUndoAtom`/`canRedoAtom` act on the active icon's stacks only. Switching icons is navigation — no entry, no stack touched, the target's remembered selection comes back; adding and deleting an icon push no entry, and deleting discards the icon's stacks. Renaming an icon is one entry on that icon's stack. Immer structural sharing keeps unchanged shapes referentially stable between snapshots.
 
 ### Per-Shape Atoms (`atomFamily`)
 

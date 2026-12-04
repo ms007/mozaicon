@@ -6,13 +6,33 @@ import { rectEqual } from '@/lib/geometry/rect'
 import { bboxOfMany } from '@/lib/svg/bbox'
 import type { Icon } from '@/types/shapes'
 
-import { shapeAtom } from './project'
+import { activeIconIdAtom, shapeAtom } from './project'
 
 const EMPTY: string[] = []
 
-const _selectedIdsAtom = atom<string[]>(EMPTY)
+const selectionsByIconAtom = atom<ReadonlyMap<string, string[]>>(new Map())
 
-export const selectedIdsAtom = atom((get) => get(_selectedIdsAtom))
+const rememberSelectionAtom = atom(null, (_get, set, iconId: string, ids: string[]) => {
+  set(selectionsByIconAtom, (prev) => {
+    const next = new Map(prev)
+    if (ids.length === 0) next.delete(iconId)
+    else next.set(iconId, ids)
+    return next
+  })
+})
+
+const activeSelectionAtom = atom(
+  (get) => get(selectionsByIconAtom).get(get(activeIconIdAtom)) ?? EMPTY,
+  (get, set, ids: string[]) => {
+    set(rememberSelectionAtom, get(activeIconIdAtom), ids)
+  },
+)
+
+export const selectedIdsAtom = atom((get) => get(activeSelectionAtom))
+
+export const rememberedSelectionAtom = atom(
+  (get) => (iconId: string) => get(selectionsByIconAtom).get(iconId) ?? EMPTY,
+)
 
 export const selectedShapesAtom = atom((get) => {
   const ids = get(selectedIdsAtom)
@@ -60,13 +80,23 @@ export function normalizeSelection(ids: string[], doc: Icon): string[] {
 // store — needed by add-and-select commands where the new id is not yet in
 // activeIconAtom at commit time.
 export const commitSelectionAtom = atom(null, (get, set, payload: { ids: string[]; doc: Icon }) => {
-  const before = get(_selectedIdsAtom)
+  const before = get(activeSelectionAtom)
   const normalized = normalizeSelection(payload.ids, payload.doc)
   const changed = !selectionEqual(normalized, before)
-  if (changed) set(_selectedIdsAtom, normalized)
+  if (changed) set(activeSelectionAtom, normalized)
   return { changed, ids: normalized }
 })
 
 export const restoreSelectionAtom = atom(null, (_get, set, ids: string[]) => {
-  set(_selectedIdsAtom, ids)
+  set(activeSelectionAtom, ids)
+})
+
+export const recallSelectionAtom = atom(null, (get, set, icon: Icon) => {
+  const remembered = get(selectionsByIconAtom).get(icon.id) ?? EMPTY
+  const normalized = normalizeSelection(remembered, icon)
+  if (!selectionEqual(normalized, remembered)) set(rememberSelectionAtom, icon.id, normalized)
+})
+
+export const forgetSelectionAtom = atom(null, (get, set, iconId: string) => {
+  if (get(selectionsByIconAtom).has(iconId)) set(rememberSelectionAtom, iconId, EMPTY)
 })

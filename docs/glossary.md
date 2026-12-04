@@ -96,7 +96,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Selection
 
-**Selection** — The set of selected shape IDs in `selectedIdsAtom`: deduplicated, z-order-sorted, session-local; every effective change is one _History Entry_. Distinct from _Selection bbox_ (the geometric envelope). See [`state.md`](./state.md).
+**Selection** — The set of selected shape IDs in `selectedIdsAtom`: deduplicated, z-order-sorted, session-local; every effective change is one _History Entry_. Remembered per icon: `selectedIdsAtom` shows the _Active Icon_'s selection, switching back to an icon restores its selection (stale ids dropped), a new icon starts empty and deleting an icon discards it. Distinct from _Selection bbox_ (the geometric envelope). See [`state.md`](./state.md).
 
 **Selectable Shape** — A shape qualifying for user-driven selection: `visible && !locked`. Both marquee and click selection consult this predicate; programmatic selection bypasses it.
 

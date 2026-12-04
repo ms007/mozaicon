@@ -168,7 +168,7 @@ describe('switchIconCommand', () => {
     expect(store.get(activeIconAtom).name).toBe('B')
   })
 
-  it('clears selection on switch', () => {
+  it('shows an empty selection in a target icon with nothing remembered', () => {
     const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
@@ -391,7 +391,7 @@ describe('deleteIconCommand', () => {
     expect(store.get(projectAtom).activeIconId).toBe('a')
   })
 
-  it('clears selection when deleting the active icon', () => {
+  it('shows the successor’s empty selection when deleting the active icon', () => {
     const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])

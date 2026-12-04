@@ -201,7 +201,7 @@ describe('undo history per icon', () => {
     store.set(selectShapesCommand, ['ra'])
     store.set(switchIconCommand, 'b')
     store.set(switchIconCommand, 'a')
-    expect(store.get(selectedIdsAtom)).toEqual([])
+    expect(store.get(selectedIdsAtom)).toEqual(['ra'])
 
     store.set(undoCommand)
     expect(store.get(selectedIdsAtom)).toEqual([])
@@ -227,5 +227,114 @@ describe('undo history per icon', () => {
     store.set(draftShapeAtom, null)
     expect(countUndoSteps(store)).toBe(1)
     expect(countRedoSteps(store)).toBe(1)
+  })
+})
+
+describe('selection memory per icon', () => {
+  it('restores A’s selection after switching to B and back', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['ra'])
+    store.set(switchIconCommand, 'b')
+    expect(store.get(selectedIdsAtom)).toEqual([])
+
+    store.set(selectShapesCommand, ['rb'])
+    store.set(switchIconCommand, 'a')
+    expect(store.get(selectedIdsAtom)).toEqual(['ra'])
+
+    store.set(switchIconCommand, 'b')
+    expect(store.get(selectedIdsAtom)).toEqual(['rb'])
+  })
+
+  it('drops remembered ids whose shapes no longer exist', () => {
+    const store = createStore()
+    store.set(
+      projectAtom,
+      makeProject([
+        makeIcon([makeRect({ id: 'r1' }), makeRect({ id: 'r2' })], { id: 'a' }),
+        makeIcon([], { id: 'b' }),
+      ]),
+    )
+    store.set(selectShapesCommand, ['r1', 'r2'])
+    store.set(switchIconCommand, 'b')
+    store.set(projectAtom, (draft) => {
+      const a = draft.icons.find((i) => i.id === 'a')
+      if (a) a.shapes = a.shapes.filter((s) => s.id !== 'r2')
+    })
+
+    store.set(switchIconCommand, 'a')
+
+    expect(store.get(selectedIdsAtom)).toEqual(['r1'])
+  })
+
+  it('a new icon starts with nothing selected and keeps the source’s selection', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['ra'])
+
+    store.set(addIconCommand)
+    expect(store.get(selectedIdsAtom)).toEqual([])
+
+    store.set(switchIconCommand, 'a')
+    expect(store.get(selectedIdsAtom)).toEqual(['ra'])
+  })
+
+  it('deleting the active icon restores the successor’s remembered selection', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['ra'])
+    store.set(switchIconCommand, 'b')
+    store.set(selectShapesCommand, ['rb'])
+
+    store.set(deleteIconCommand, 'b')
+
+    expect(store.get(projectAtom).activeIconId).toBe('a')
+    expect(store.get(selectedIdsAtom)).toEqual(['ra'])
+  })
+
+  it('deleting an icon discards its remembered selection', () => {
+    const store = makeStore()
+    store.set(switchIconCommand, 'b')
+    store.set(selectShapesCommand, ['rb'])
+    store.set(switchIconCommand, 'a')
+    store.set(deleteIconCommand, 'b')
+
+    store.set(
+      projectAtom,
+      makeProject(
+        [
+          makeIcon([makeRect({ id: 'ra', width: 1 })], { id: 'a', name: 'A' }),
+          makeIcon([makeRect({ id: 'rb', width: 1 })], { id: 'b', name: 'B' }),
+        ],
+        { activeIconId: 'a' },
+      ),
+    )
+    store.set(switchIconCommand, 'b')
+
+    expect(store.get(selectedIdsAtom)).toEqual([])
+  })
+
+  it('restoring a selection on switch is no undo step and clears no redo', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['ra'])
+    store.set(setWidthCommand, 2)
+    store.set(undoCommand)
+
+    store.set(switchIconCommand, 'b')
+    store.set(switchIconCommand, 'a')
+
+    expect(store.get(selectedIdsAtom)).toEqual(['ra'])
+    expect(countUndoSteps(store)).toBe(1)
+    expect(countRedoSteps(store)).toBe(1)
+  })
+
+  it('renaming a non-active icon records its remembered selection', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['ra'])
+    store.set(switchIconCommand, 'b')
+    store.set(renameIconCommand, { iconId: 'a', name: 'A2' })
+    store.set(switchIconCommand, 'a')
+
+    store.set(undoCommand)
+
+    expect(iconById(store, 'a').name).toBe('A')
+    expect(store.get(selectedIdsAtom)).toEqual(['ra'])
   })
 })

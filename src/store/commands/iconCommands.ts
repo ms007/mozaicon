@@ -1,7 +1,11 @@
 import { newId } from '@/lib/ids'
 import { discardHistoryAtom, pushHistoryEntryAtom } from '@/store/atoms/history'
 import { activeIconAtom, projectAtom, shapeAtom } from '@/store/atoms/project'
-import { commitSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import {
+  forgetSelectionAtom,
+  recallSelectionAtom,
+  rememberedSelectionAtom,
+} from '@/store/atoms/selection'
 import type { Icon } from '@/types/shapes'
 
 import { createProjectCommand } from './createCommand'
@@ -21,7 +25,7 @@ export const addIconCommand = createProjectCommand((get, set) => {
     draft.activeIconId = newIcon.id
     draft.nextIconNumber = draft.nextIconNumber + 1
   })
-  set(commitSelectionAtom, { ids: [], doc: newIcon })
+  set(forgetSelectionAtom, newIcon.id)
 })
 
 export const renameIconCommand = createProjectCommand<{ iconId: string; name: string }>(
@@ -36,7 +40,7 @@ export const renameIconCommand = createProjectCommand<{ iconId: string; name: st
     })
 
     const after = get(projectAtom).icons.find((i) => i.id === iconId) ?? before
-    const selection = project.activeIconId === iconId ? get(selectedIdsAtom) : []
+    const selection = get(rememberedSelectionAtom)(iconId)
     set(pushHistoryEntryAtom, iconId, {
       label: 'Rename icon',
       before,
@@ -56,7 +60,7 @@ export const switchIconCommand = createProjectCommand<string>((get, set, targetI
   set(projectAtom, (draft) => {
     draft.activeIconId = targetIconId
   })
-  set(commitSelectionAtom, { ids: [], doc: target })
+  set(recallSelectionAtom, target)
 })
 
 export const deleteIconCommand = createProjectCommand<string>((get, set, targetIconId) => {
@@ -73,7 +77,8 @@ export const deleteIconCommand = createProjectCommand<string>((get, set, targetI
     draft.icons.splice(idx, 1)
     if (successor) draft.activeIconId = successor.id
   })
-  if (successor) set(commitSelectionAtom, { ids: [], doc: successor })
+  if (successor) set(recallSelectionAtom, successor)
+  set(forgetSelectionAtom, targetIconId)
   set(discardHistoryAtom, targetIconId)
 
   for (const shape of target.shapes) {

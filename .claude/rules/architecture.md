@@ -48,6 +48,9 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
 - Selection lives in its own atom, never inside shape data. Writes are
   structurally sealed: the public `selectedIdsAtom` is read-only — dispatch
   `selectShapesCommand` / `toggleSelectionCommand` / `clearSelectionCommand`.
+  It is remembered per icon (ADR 0002): `selectedIdsAtom` is the active
+  icon's entry; switching restores the target's, normalised against it. See
+  @docs/state.md § Selection Atom.
 - **Evict `atomFamily` entries when their key dies.** A command that deletes
   a shape also calls `shapeAtom.remove(id)`, otherwise the family leaks.
 - **Per-shape canvas components stay stateless** (undo can remount them).
