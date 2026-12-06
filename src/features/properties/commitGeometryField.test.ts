@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { countUndoSteps } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
 import { commitGeometryFieldAtom } from './commitGeometryField'
@@ -86,7 +87,7 @@ describe('commitGeometryFieldAtom', () => {
 
     store.set(commitGeometryFieldAtom, { field: 'y', value: 0 })
 
-    expect(store.get(undoStackAtom)).toHaveLength(2) // 1 for selection + 1 for geometry
+    expect(countUndoSteps(store)).toBe(2) // 1 for selection + 1 for geometry
     expect(store.get(canUndoAtom)).toBe(true)
   })
 
@@ -119,10 +120,10 @@ describe('commitGeometryFieldAtom', () => {
   it('is a no-op when the value is already current', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    const stackBefore = store.get(undoStackAtom).length
+    const stackBefore = countUndoSteps(store)
 
     store.set(commitGeometryFieldAtom, { field: 'x', value: 2 })
 
-    expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+    expect(countUndoSteps(store)).toBe(stackBefore)
   })
 })

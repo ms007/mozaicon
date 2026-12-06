@@ -1,11 +1,11 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { undoStackAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { clearSelectionCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, resetHistory } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Icon } from '@/types/shapes'
 
@@ -56,7 +56,7 @@ describe('selectFromPanelAtom', () => {
 
       store.set(selectFromPanelAtom, { id: 'b', additive: false, range: false })
 
-      expect(store.get(undoStackAtom)).toHaveLength(1)
+      expect(countUndoSteps(store)).toBe(1)
     })
   })
 
@@ -92,7 +92,7 @@ describe('selectFromPanelAtom', () => {
 
       store.set(selectFromPanelAtom, { id: 'b', additive: true, range: false })
 
-      expect(store.get(undoStackAtom)).toHaveLength(1)
+      expect(countUndoSteps(store)).toBe(1)
     })
   })
 
@@ -102,7 +102,7 @@ describe('selectFromPanelAtom', () => {
       // Panel order (reverse z): d, c, b, a
       store.set(selectFromPanelAtom, { id: 'c', additive: false, range: false })
       // anchor = c, selection = [c]
-      store.set(undoStackAtom, [])
+      resetHistory(store)
 
       store.set(selectFromPanelAtom, { id: 'a', additive: false, range: true })
 
@@ -119,7 +119,7 @@ describe('selectFromPanelAtom', () => {
       store.set(selectFromPanelAtom, { id: 'd', additive: true, range: false })
       // Cmd-click b to add to selection + move anchor to b
       store.set(selectFromPanelAtom, { id: 'b', additive: true, range: false })
-      store.set(undoStackAtom, [])
+      resetHistory(store)
       // Now: selection = [b, d], anchor = b
 
       // Shift-click a: range [b … a] in panel order → b, a
@@ -145,7 +145,7 @@ describe('selectFromPanelAtom', () => {
       // Panel order: d, c, b, a
       // Set anchor at b
       store.set(selectFromPanelAtom, { id: 'b', additive: false, range: false })
-      store.set(undoStackAtom, [])
+      resetHistory(store)
 
       // Shift-click d (before b in panel order)
       store.set(selectFromPanelAtom, { id: 'd', additive: false, range: true })
@@ -157,7 +157,7 @@ describe('selectFromPanelAtom', () => {
     it('self-range (shift-click the anchor) keeps just the anchor selected', () => {
       const store = makeStore()
       store.set(selectFromPanelAtom, { id: 'b', additive: false, range: false })
-      store.set(undoStackAtom, [])
+      resetHistory(store)
 
       store.set(selectFromPanelAtom, { id: 'b', additive: false, range: true })
 
@@ -167,11 +167,11 @@ describe('selectFromPanelAtom', () => {
     it('pushes exactly one history entry', () => {
       const store = makeStore()
       store.set(selectFromPanelAtom, { id: 'c', additive: false, range: false })
-      store.set(undoStackAtom, [])
+      resetHistory(store)
 
       store.set(selectFromPanelAtom, { id: 'a', additive: false, range: true })
 
-      expect(store.get(undoStackAtom)).toHaveLength(1)
+      expect(countUndoSteps(store)).toBe(1)
     })
   })
 
@@ -190,7 +190,7 @@ describe('selectFromPanelAtom', () => {
     it('does not corrupt selection when range target is missing from the document', () => {
       const store = makeStore()
       store.set(selectFromPanelAtom, { id: 'a', additive: false, range: false })
-      store.set(undoStackAtom, [])
+      resetHistory(store)
 
       store.set(selectFromPanelAtom, { id: 'ghost', additive: false, range: true })
 

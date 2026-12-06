@@ -1,15 +1,16 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
 import { undoCommand } from './historyCommands'
-import { moveSelectionCommand } from './moveSelection'
+import { moveSelectionCommand, selectAndMoveCommand } from './moveSelection'
 
 const testDoc = makeIcon([
   makeRect({ id: 'a', name: 'A', x: 0, y: 0, width: 5, height: 5 }),
@@ -67,9 +68,7 @@ describe('moveSelectionCommand', () => {
 
     store.set(moveSelectionCommand, { ids: ['a'], dx: 1, dy: 1 })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Move selection')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op on empty ids', () => {
@@ -147,5 +146,70 @@ describe('moveSelectionCommand', () => {
     const a = doc.shapes.find((s) => s.id === 'a')
     expect(a?.x).toBe(1.23)
     expect(a?.y).toBe(6.79)
+  })
+})
+
+describe('selectAndMoveCommand', () => {
+  it('moves the shapes and sets the selection as one undo step', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['b'])
+    const before = store.get(activeIconAtom)
+    const stepsBefore = countUndoSteps(store)
+
+    store.set(selectAndMoveCommand, { ids: ['a'], dx: 4, dy: 6, selection: ['a'] })
+
+    const a = store.get(activeIconAtom).shapes.find((s) => s.id === 'a')
+    expect(a?.x).toBe(4)
+    expect(a?.y).toBe(6)
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(store)).toBe(stepsBefore + 1)
+
+    store.set(undoCommand)
+
+    expect(store.get(activeIconAtom)).toBe(before)
+    expect(store.get(selectedIdsAtom)).toEqual(['b'])
+  })
+
+  it('is a no-op on zero delta when the selection is already set', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['a'])
+    const before = store.get(activeIconAtom)
+    const stepsBefore = countUndoSteps(store)
+
+    store.set(selectAndMoveCommand, { ids: ['a'], dx: 0, dy: 0, selection: ['a'] })
+
+    expect(store.get(activeIconAtom)).toBe(before)
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(store)).toBe(stepsBefore)
+  })
+
+  it('is a no-op on empty ids when the selection is already set', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['a'])
+    const before = store.get(activeIconAtom)
+    const stepsBefore = countUndoSteps(store)
+
+    store.set(selectAndMoveCommand, { ids: [], dx: 5, dy: 5, selection: ['a'] })
+
+    expect(store.get(activeIconAtom)).toBe(before)
+    expect(countUndoSteps(store)).toBe(stepsBefore)
+  })
+
+  it('is a selection-only step on zero delta with a new selection', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['b'])
+    const before = store.get(activeIconAtom)
+    const stepsBefore = countUndoSteps(store)
+
+    store.set(selectAndMoveCommand, { ids: ['a'], dx: 0, dy: 0, selection: ['a'] })
+
+    expect(store.get(activeIconAtom)).toBe(before)
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(store)).toBe(stepsBefore + 1)
+
+    store.set(undoCommand)
+
+    expect(store.get(activeIconAtom)).toBe(before)
+    expect(store.get(selectedIdsAtom)).toEqual(['b'])
   })
 })

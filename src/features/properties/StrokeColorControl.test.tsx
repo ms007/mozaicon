@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 
 import { colorSlotsAtom } from '@/store/atoms/colorSlots'
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { countUndoSteps } from '@/test/history'
 import { renderWithStore } from '@/test/renderWithStore'
 import type { Icon, RectShape } from '@/types/shapes'
 
@@ -122,12 +123,12 @@ describe('StrokeColorControl', () => {
 
   it('writes picker edits to the preview draft, not to commands', async () => {
     const { store } = renderControl()
-    const baseline = store.get(undoStackAtom).length
+    const baseline = countUndoSteps(store)
 
     await openPicker()
 
     expect(store.get(paintPreviewDraftAtom)).not.toBeNull()
-    expect(store.get(undoStackAtom)).toHaveLength(baseline)
+    expect(countUndoSteps(store)).toBe(baseline)
   })
 
   it('persists picker edits into the selected slot (palette remembers)', async () => {
@@ -156,7 +157,7 @@ describe('StrokeColorControl', () => {
 
   it('commits the working color and closes when the close button is clicked', async () => {
     const { store } = renderControl()
-    const baseline = store.get(undoStackAtom).length
+    const baseline = countUndoSteps(store)
 
     await openPicker()
     const input = screen.getByLabelText('Hex color')
@@ -167,13 +168,13 @@ describe('StrokeColorControl', () => {
 
     expect(screen.queryByLabelText('Hex color')).not.toBeInTheDocument()
     expect(store.get(activeIconAtom).shapes[0].stroke).toBe('#ff5500')
-    expect(store.get(undoStackAtom)).toHaveLength(baseline + 1)
+    expect(countUndoSteps(store)).toBe(baseline + 1)
     expect(store.get(canUndoAtom)).toBe(true)
   })
 
   it('Escape reverts the preview and closes without committing', async () => {
     const { store } = renderControl()
-    const baseline = store.get(undoStackAtom).length
+    const baseline = countUndoSteps(store)
 
     await openPicker()
     expect(store.get(paintPreviewDraftAtom)).not.toBeNull()
@@ -182,12 +183,12 @@ describe('StrokeColorControl', () => {
 
     expect(screen.queryByLabelText('Hex color')).not.toBeInTheDocument()
     expect(store.get(paintPreviewDraftAtom)).toBeNull()
-    expect(store.get(undoStackAtom)).toHaveLength(baseline)
+    expect(countUndoSteps(store)).toBe(baseline)
   })
 
   it('a full picker visit produces exactly one undo step', async () => {
     const { store } = renderControl()
-    const baseline = store.get(undoStackAtom).length
+    const baseline = countUndoSteps(store)
 
     await openPicker()
     const input = screen.getByLabelText('Hex color')
@@ -195,7 +196,7 @@ describe('StrokeColorControl', () => {
     await userEvent.type(input, 'ff5500{Enter}')
     await userEvent.click(screen.getByLabelText('Close color picker'))
 
-    expect(store.get(undoStackAtom)).toHaveLength(baseline + 1)
+    expect(countUndoSteps(store)).toBe(baseline + 1)
     expect(store.get(activeIconAtom).shapes[0].stroke).toBe('#ff5500')
   })
 })

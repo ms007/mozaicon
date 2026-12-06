@@ -16,8 +16,19 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   from a component. Dispatch via command atoms in `src/store/commands/`. Undo
   and redo depend on this — bypassing it silently breaks history.
 - **Use the `createCommand` helper.** Don't write raw write-only atoms. The
-  only exceptions are the history meta-operations: `undoCommand`,
-  `redoCommand`, `beginLiveEditAtom` and `closeLiveEditAtom`.
+  only exceptions are project-level icon commands (`createProjectCommand`)
+  and the history meta-operations: `undoCommand`, `redoCommand`,
+  `beginLiveEditAtom` and `closeLiveEditAtom`.
+- **History is per icon** (ADR 0002). Entries snapshot one icon and go on
+  that icon's stack; undo/redo touch only the active icon. Switching, adding
+  and deleting an icon push no entry; deleting discards the icon's stacks,
+  so the UI dispatches it only after the delete confirmation.
+  See @docs/commands.md § Icon Commands.
+- **Selection steps protect redo.** A selection-only result pushes an entry
+  only while the active icon's redo stack is empty; otherwise it is written
+  (normalised) without an entry and redo survives. Icon-changing commands
+  always push one entry and clear redo. Enforced in `createCommand` — don't
+  re-implement it per command. See @docs/commands.md § Command Template.
 - **Close an open Live Edit first.** Any path that pushes a History Entry or
   rewinds history starts with `set(closeLiveEditAtom, 'commit')`, otherwise a
   foreign change folds into the Live Edit's entry. Only `createCommand`,
@@ -43,6 +54,9 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
 - Selection lives in its own atom, never inside shape data. Writes are
   structurally sealed: the public `selectedIdsAtom` is read-only — dispatch
   `selectShapesCommand` / `toggleSelectionCommand` / `clearSelectionCommand`.
+  It is remembered per icon (ADR 0002): `selectedIdsAtom` is the active
+  icon's entry; switching restores the target's, normalised against it. See
+  @docs/state.md § Selection Atom.
 - **Evict `atomFamily` entries when their key dies.** A command that deletes
   a shape also calls `shapeAtom.remove(id)`, otherwise the family leaks.
 - **Per-shape canvas components stay stateless** (undo can remount them).

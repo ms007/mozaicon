@@ -3,15 +3,17 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
 
+import { createCanvasBindings } from './bindings'
 import { useShapeInteraction } from './useShapeInteraction'
 
 const testDoc = makeIcon([
@@ -199,7 +201,7 @@ describe('useShapeInteraction — click-to-select', () => {
     })
 
     expect(store.get(selectedIdsAtom)).toEqual(['s1'])
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it.each([
@@ -923,7 +925,7 @@ describe('useShapeInteraction — locked-shape filter', () => {
       result.current.onPointerUp(pointerEvent({ clientX: 20, clientY: 20 }).event)
     })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(moveDraftAtom)).toBeNull()
   })
 })
@@ -973,5 +975,157 @@ describe('useShapeInteraction — frame coalescing', () => {
     const shape = doc.shapes.find((s) => s.id === 's1')
     expect(shape?.x).toBe(15)
     expect(shape?.y).toBe(12)
+  })
+})
+
+describe('useShapeInteraction — select-and-move', () => {
+  function setupOnS2(initialSelection: string[]) {
+    const scheduler = makeManualScheduler()
+    const rendered = renderHookWithStore(
+      () => useShapeInteraction('s2', scheduler),
+      (s) => {
+        s.set(activeIconAtom, testDoc)
+        seedSelection(s, initialSelection)
+      },
+    )
+    return { ...rendered, scheduler }
+  }
+
+  function shapeOf(store: ReturnType<typeof setupOnS2>['store'], id: string) {
+    return store.get(activeIconAtom).shapes.find((s) => s.id === id)
+  }
+
+  it('dragging an unselected shape is one undo step restoring position and previous selection', () => {
+    const { result, store, scheduler } = setupOnS2(['s1'])
+
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0 }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 5 }).event)
+      scheduler.flush()
+      result.current.onPointerUp(pointerEvent({ clientX: 10, clientY: 5 }).event)
+    })
+
+    expect(shapeOf(store, 's2')).toMatchObject({ x: 15, y: 10 })
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+    expect(countUndoSteps(store)).toBe(1)
+
+    store.set(undoCommand)
+    expect(shapeOf(store, 's2')).toMatchObject({ x: 5, y: 5 })
+    expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+  })
+
+  it('Shift+dragging an unselected shape is one undo step restoring position and previous selection', () => {
+    const { result, store, scheduler } = setupOnS2(['s1'])
+
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0, shiftKey: true }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 5 }).event)
+      scheduler.flush()
+      result.current.onPointerUp(pointerEvent({ clientX: 10, clientY: 5 }).event)
+    })
+
+    expect(shapeOf(store, 's1')).toMatchObject({ x: 10, y: 5 })
+    expect(shapeOf(store, 's2')).toMatchObject({ x: 15, y: 10 })
+    expect(store.get(selectedIdsAtom)).toEqual(['s1', 's2'])
+    expect(countUndoSteps(store)).toBe(1)
+
+    store.set(undoCommand)
+    expect(shapeOf(store, 's1')).toMatchObject({ x: 0, y: 0 })
+    expect(shapeOf(store, 's2')).toMatchObject({ x: 5, y: 5 })
+    expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+  })
+
+  it('a press without drag on an unselected shape stays one selection step', () => {
+    const { result, store } = setupOnS2(['s1'])
+    const docBefore = store.get(activeIconAtom)
+
+    act(() => {
+      clickSequence(result.current)
+    })
+
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+    expect(store.get(activeIconAtom)).toBe(docBefore)
+    expect(countUndoSteps(store)).toBe(1)
+
+    store.set(undoCommand)
+    expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+  })
+
+  it('shows the pressed shape as selected and moves it with the Move Set during the drag', () => {
+    const { result, store, scheduler } = setupOnS2(['s1'])
+
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0 }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 5 }).event)
+      scheduler.flush()
+    })
+
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+    expect(store.get(moveDraftAtom)).toEqual(
+      expect.objectContaining({ ids: ['s2'], dx: 10, dy: 5 }),
+    )
+    expect(shapeOf(store, 's2')).toMatchObject({ x: 5, y: 5 })
+  })
+
+  it('Escape during the drag leaves the shape selected as one selection step, position unchanged', () => {
+    const { result, store, scheduler } = setupOnS2(['s1'])
+    const docBefore = store.get(activeIconAtom)
+    const escape = createCanvasBindings(store).find((b) => b.key === 'Escape')
+
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0 }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 5 }).event)
+      scheduler.flush()
+      escape?.run()
+    })
+
+    expect(store.get(moveDraftAtom)).toBeNull()
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+
+    act(() => {
+      result.current.onPointerMove(pointerEvent({ clientX: 20, clientY: 15 }).event)
+      scheduler.flush()
+      result.current.onPointerUp(pointerEvent({ clientX: 20, clientY: 15 }).event)
+    })
+
+    expect(store.get(activeIconAtom)).toBe(docBefore)
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+    expect(countUndoSteps(store)).toBe(1)
+
+    store.set(undoCommand)
+    expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+  })
+
+  it('pointercancel during the drag leaves the shape selected as one selection step', () => {
+    const { result, store, scheduler } = setupOnS2(['s1'])
+    const docBefore = store.get(activeIconAtom)
+
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0 }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 5 }).event)
+      scheduler.flush()
+      result.current.onPointerCancel(pointerEvent().event)
+    })
+
+    expect(store.get(moveDraftAtom)).toBeNull()
+    expect(store.get(activeIconAtom)).toBe(docBefore)
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+    expect(countUndoSteps(store)).toBe(1)
+  })
+
+  it('dragging back to the start point on an unselected shape commits only the selection step', () => {
+    const { result, store, scheduler } = setupOnS2(['s1'])
+    const docBefore = store.get(activeIconAtom)
+
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0 }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 5 }).event)
+      scheduler.flush()
+      result.current.onPointerUp(pointerEvent({ clientX: 0, clientY: 0 }).event)
+    })
+
+    expect(store.get(activeIconAtom)).toBe(docBefore)
+    expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+    expect(countUndoSteps(store)).toBe(1)
   })
 })

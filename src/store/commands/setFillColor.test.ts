@@ -1,9 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
+import { countUndoSteps } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { setFillColorCommand } from './setFillColor'
@@ -46,9 +47,7 @@ describe('setFillColorCommand', () => {
     const shape = store.get(activeIconAtom).shapes[0]
     expect(shape.fill).toBe('#ff0000')
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Set fill color')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('writes fill on a shape with fill "none"', () => {

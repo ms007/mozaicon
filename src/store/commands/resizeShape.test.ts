@@ -2,8 +2,9 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
+import { countUndoSteps } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
 import { resizeShapeCommand } from './resizeShape'
@@ -53,9 +54,7 @@ describe('resizeShapeCommand', () => {
       height: 12,
     })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Resize shape')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('preserves strokeWidth after resize', () => {

@@ -6,9 +6,9 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Project** — The top-level container holding many _Icons_: `{ id, icons, activeIconId, nextIconNumber }`, one in-memory project per session in `projectAtom` (the single Immer root). `nextIconNumber` is a monotonic default-name counter — never reused after a delete. See [`state.md`](./state.md).
 
-**Icon** — One designable unit `{ id, name, viewBox, shapes }`; each icon keeps its own viewBox, and the `name` drives the export filename. Formerly _Document_ (term retired).
+**Icon** — One designable unit `{ id, name, viewBox, shapes }`; each icon keeps its own viewBox, and the `name` drives the export filename. Deleting an icon is final and asks for confirmation first; the last icon cannot be deleted. Formerly _Document_ (term retired).
 
-**Active Icon** — The icon currently projected onto the canvas (`project.activeIconId`), read and written through the `activeIconAtom` lens. Switching it clears the selection as one combined _History Entry_ (Figma page-switch model).
+**Active Icon** — The icon currently projected onto the canvas (`project.activeIconId`), read and written through the `activeIconAtom` lens. Each icon behaves like a file with its own undo/redo history; undo and redo only touch the active icon. Switching it is navigation, not a _History Entry_, and leaves every icon's history untouched. See [ADR 0002](./adr/0002-undo-history-per-icon.md).
 
 **Document** — Retired term; where it still appears, read it as "the active icon".
 
@@ -34,7 +34,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Drag-to-Select** — The marquee gesture from a background pointerdown while no draw tool is active; commits replace (or Shift: symmetric-difference) selection on pointerup. See [`gestures.md`](./gestures.md).
 
-**Drag-to-Move** — Translating the selected shapes by dragging one of them; the _Move Set_ is captured at promotion, one `moveSelectionCommand` commits on pointerup. See [`gestures.md`](./gestures.md).
+**Drag-to-Move** — Translating the selected shapes by dragging one of them; the _Move Set_ is captured at promotion, one `moveSelectionCommand` commits on pointerup. Dragging an unselected shape (with or without Shift) is _select-and-move_: the draft carries the pending selection until pointerup, then one `selectAndMoveCommand` moves and selects as a single _History Entry_ (ADR 0002); Escape still commits the selection as one selection step. See [`gestures.md`](./gestures.md).
 
 **Layer Reorder** — Changing z-order via the Layers panel: _Drag-to-Reorder_ plus the four Z-order shortcuts. Panel top = front = last array index; not a registry gesture. See [`commands.md`](./commands.md) § Layer Reorder.
 
@@ -46,7 +46,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
-**Translation Draft** — The shared transient type `{ ids, dx, dy } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start.
+**Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
 **Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`).
 
@@ -96,13 +96,13 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Selection
 
-**Selection** — The set of selected shape IDs in `selectedIdsAtom`: deduplicated, z-order-sorted, session-local; every effective change is one _History Entry_. Distinct from _Selection bbox_ (the geometric envelope). See [`state.md`](./state.md).
+**Selection** — The set of selected shape IDs in `selectedIdsAtom`: deduplicated, z-order-sorted, session-local; every effective change is one _History Entry_, except while the active icon's redo stack is non-empty (then it is written without an entry, see _Selection-Command_). Remembered per icon: `selectedIdsAtom` shows the _Active Icon_'s selection, switching back to an icon restores its selection (stale ids dropped), a new icon starts empty and deleting an icon discards it. Distinct from _Selection bbox_ (the geometric envelope). See [`state.md`](./state.md).
 
 **Selectable Shape** — A shape qualifying for user-driven selection: `visible && !locked`. Both marquee and click selection consult this predicate; programmatic selection bypasses it.
 
 **Marquee Draft** — Transient marquee state in `marqueeDraftAtom` during a _Drag-to-Select_; the selection commits only on pointerup. See [`gestures.md`](./gestures.md).
 
-**Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the project axis untouched. Distinct from a _Combined Command_.
+**Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the icon axis untouched. Figma-style redo protection ([ADR 0002](./adr/0002-undo-history-per-icon.md)): it pushes an entry and clears redo only when the active icon's redo stack is empty; while redo is available the selection is just written (normalised), nothing is pushed and redo survives, so the next redo/undo pair behaves as if the click had not happened. An unchanged selection is never an entry. Distinct from a _Combined Command_, which always pushes and clears redo.
 
 **Combined Command** — A command returning both `icon` and `selection` in one atomic _History Entry_ (e.g. `addShapeCommand`); one undo press reverts both axes. See [`commands.md`](./commands.md).
 
@@ -122,7 +122,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## History
 
-**History Entry** — One record on the undo/redo stack: `label`, `before`/`after` `Project` snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as project edits. May cover a whole _Live Edit_. See [`state.md`](./state.md).
+**History Entry** — One record on an icon's undo/redo stack: `label`, `before`/`after` _Icon_ snapshots, `selectionBefore`/`selectionAfter`. Covers both axes so selection rides on the same timeline as the icon's edits. Every icon has its own stacks; adding, deleting and switching icons are not entries, renaming one is an entry on that icon's stack. May cover a whole _Live Edit_. See [`state.md`](./state.md) and [ADR 0002](./adr/0002-undo-history-per-icon.md).
 
 **Live Edit** — An edit that writes the document on every change while it is open and ends as at most one _History Entry_. Each change is computed from the document as it stood when the edit began, so stepping back past a clamp restores the original exactly. It ends by commit (one _History Entry_, none if the document is back where it began) or by revert (document restored, history untouched). Distinct from a _Gesture_, which previews through a draft and leaves the document untouched until it commits. _Avoid_: "live preview" for draft-based previews. See [`commands.md`](./commands.md) § Live Edit and [ADR 0001](./adr/0001-live-edits-write-the-document.md).
 

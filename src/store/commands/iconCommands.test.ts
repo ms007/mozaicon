@@ -2,10 +2,11 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { draftShapeAtom } from '@/store/atoms/draft'
-import { canRedoAtom, redoStackAtom, undoStackAtom } from '@/store/atoms/history'
+import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, iconListAtom, projectAtom, shapeAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
+import { countRedoSteps, countUndoSteps, seedRedoStep } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 
 import { addShapeCommand } from './addShape'
@@ -73,17 +74,15 @@ describe('addIconCommand', () => {
     expect(list[1].name).toBe('Icon 2')
   })
 
-  it('reuses the number across add → undo → add (snapshot semantics, by design)', () => {
+  it('undo after add neither removes the icon nor rewinds the number', () => {
     const store = makeStore()
 
     store.set(addIconCommand)
-    expect(store.get(iconListAtom)[1].name).toBe('Icon 1')
-
     store.set(undoCommand)
     store.set(addIconCommand)
 
-    expect(store.get(iconListAtom)[1].name).toBe('Icon 1')
-    expect(store.get(projectAtom).nextIconNumber).toBe(2)
+    expect(store.get(iconListAtom).map((i) => i.name)).toEqual(['Test', 'Icon 1', 'Icon 2'])
+    expect(store.get(projectAtom).nextIconNumber).toBe(3)
   })
 
   it('inherits viewBox from the previously active icon', () => {
@@ -115,39 +114,34 @@ describe('addIconCommand', () => {
     expect(store.get(selectedIdsAtom)).toEqual([])
   })
 
-  it('pushes exactly one history entry', () => {
+  it('pushes no history entry', () => {
     const store = makeStore()
 
     store.set(addIconCommand)
 
-    expect(store.get(undoStackAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)[0].label).toBe('Add icon')
+    expect(countUndoSteps(store)).toBe(0)
+    expect(countRedoSteps(store)).toBe(0)
   })
 
-  it('redo restores the added icon', () => {
+  it('starts the new icon with no undo or redo', () => {
     const store = makeStore()
-
-    store.set(addIconCommand)
-    const addedId = store.get(projectAtom).activeIconId
-
-    store.set(undoCommand)
-    expect(store.get(iconListAtom)).toHaveLength(1)
-
-    store.set(redoCommand)
-    expect(store.get(iconListAtom)).toHaveLength(2)
-    expect(store.get(projectAtom).activeIconId).toBe(addedId)
-  })
-
-  it('clears the redo stack', () => {
-    const store = makeStore()
-    const proj = store.get(projectAtom)
-    store.set(redoStackAtom, [
-      { label: 'stale', before: proj, after: proj, selectionBefore: [], selectionAfter: [] },
-    ])
+    seedRedoStep(store)
 
     store.set(addIconCommand)
 
+    expect(store.get(canUndoAtom)).toBe(false)
     expect(store.get(canRedoAtom)).toBe(false)
+  })
+
+  it('leaves the previous icon’s redo intact', () => {
+    const store = makeStore()
+    const firstId = store.get(projectAtom).activeIconId
+    seedRedoStep(store)
+
+    store.set(addIconCommand)
+    store.set(switchIconCommand, firstId)
+
+    expect(store.get(canRedoAtom)).toBe(true)
   })
 
   it('is a no-op during an active gesture', () => {
@@ -157,7 +151,8 @@ describe('addIconCommand', () => {
     store.set(addIconCommand)
 
     expect(store.get(iconListAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    store.set(draftShapeAtom, null)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })
 
@@ -173,7 +168,7 @@ describe('switchIconCommand', () => {
     expect(store.get(activeIconAtom).name).toBe('B')
   })
 
-  it('clears selection on switch', () => {
+  it('shows an empty selection in a target icon with nothing remembered', () => {
     const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
@@ -184,15 +179,30 @@ describe('switchIconCommand', () => {
     expect(store.get(selectedIdsAtom)).toEqual([])
   })
 
-  it('pushes exactly one history entry', () => {
+  it('pushes no history entry', () => {
     const iconA = makeIcon([], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
 
     store.set(switchIconCommand, 'b')
 
-    expect(store.get(undoStackAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)[0].label).toBe('Switch icon')
+    expect(countUndoSteps(store)).toBe(0)
+    store.set(switchIconCommand, 'a')
+    expect(countUndoSteps(store)).toBe(0)
+  })
+
+  it('clears no redo, neither the source’s nor the target’s', () => {
+    const iconA = makeIcon([], { id: 'a' })
+    const iconB = makeIcon([], { id: 'b' })
+    const store = makeStore([iconA, iconB])
+    seedRedoStep(store)
+    store.set(switchIconCommand, 'b')
+    seedRedoStep(store)
+
+    store.set(switchIconCommand, 'a')
+    expect(store.get(canRedoAtom)).toBe(true)
+    store.set(switchIconCommand, 'b')
+    expect(store.get(canRedoAtom)).toBe(true)
   })
 
   it('is a no-op when switching to the already active icon', () => {
@@ -201,7 +211,7 @@ describe('switchIconCommand', () => {
 
     store.set(switchIconCommand, 'a')
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when target icon does not exist', () => {
@@ -209,19 +219,17 @@ describe('switchIconCommand', () => {
 
     store.set(switchIconCommand, 'nonexistent')
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
-  it('redo restores the switch', () => {
+  it('undo after a switch does not switch back', () => {
     const iconA = makeIcon([], { id: 'a', name: 'A' })
     const iconB = makeIcon([], { id: 'b', name: 'B' })
     const store = makeStore([iconA, iconB])
 
     store.set(switchIconCommand, 'b')
     store.set(undoCommand)
-    expect(store.get(projectAtom).activeIconId).toBe('a')
 
-    store.set(redoCommand)
     expect(store.get(projectAtom).activeIconId).toBe('b')
   })
 
@@ -234,7 +242,8 @@ describe('switchIconCommand', () => {
     store.set(switchIconCommand, 'b')
 
     expect(store.get(projectAtom).activeIconId).toBe('a')
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    store.set(draftShapeAtom, null)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })
 
@@ -254,8 +263,7 @@ describe('renameIconCommand', () => {
 
     store.set(renameIconCommand, { iconId: 'a', name: 'New' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)[0].label).toBe('Rename icon')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('undo restores the previous name', () => {
@@ -285,7 +293,7 @@ describe('renameIconCommand', () => {
 
     store.set(renameIconCommand, { iconId: 'a', name: 'Same' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when target icon does not exist', () => {
@@ -293,7 +301,7 @@ describe('renameIconCommand', () => {
 
     store.set(renameIconCommand, { iconId: 'nonexistent', name: 'X' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op during an active gesture', () => {
@@ -304,16 +312,15 @@ describe('renameIconCommand', () => {
     store.set(renameIconCommand, { iconId: 'a', name: 'New' })
 
     expect(store.get(iconListAtom)[0].name).toBe('Old')
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    store.set(draftShapeAtom, null)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('clears the redo stack', () => {
     const iconA = makeIcon([], { id: 'a', name: 'Old' })
     const store = makeStore([iconA])
-    const proj = store.get(projectAtom)
-    store.set(redoStackAtom, [
-      { label: 'stale', before: proj, after: proj, selectionBefore: [], selectionAfter: [] },
-    ])
+    seedRedoStep(store)
+    expect(store.get(canRedoAtom)).toBe(true)
 
     store.set(renameIconCommand, { iconId: 'a', name: 'New' })
 
@@ -349,7 +356,7 @@ describe('deleteIconCommand', () => {
     store.set(deleteIconCommand, store.get(projectAtom).icons[0].id)
 
     expect(store.get(iconListAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('selects previous sibling when deleting the active icon', () => {
@@ -384,7 +391,7 @@ describe('deleteIconCommand', () => {
     expect(store.get(projectAtom).activeIconId).toBe('a')
   })
 
-  it('clears selection when deleting the active icon', () => {
+  it('shows the successor’s empty selection when deleting the active icon', () => {
     const iconA = makeIcon([makeRect({ id: 's1' })], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
@@ -395,54 +402,52 @@ describe('deleteIconCommand', () => {
     expect(store.get(selectedIdsAtom)).toEqual([])
   })
 
-  it('pushes exactly one history entry', () => {
+  it('pushes no history entry', () => {
     const iconA = makeIcon([], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
 
     store.set(deleteIconCommand, 'a')
 
-    expect(store.get(undoStackAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)[0].label).toBe('Delete icon')
+    expect(countUndoSteps(store)).toBe(0)
+    expect(countRedoSteps(store)).toBe(0)
   })
 
-  it('undo restores the deleted icon', () => {
+  it('undo cannot bring the deleted icon back', () => {
     const iconA = makeIcon([], { id: 'a', name: 'A' })
     const iconB = makeIcon([], { id: 'b', name: 'B' })
-    const store = makeStore([iconA, iconB])
-
-    store.set(deleteIconCommand, 'b')
-    expect(store.get(iconListAtom)).toHaveLength(1)
-
-    store.set(undoCommand)
-    expect(store.get(iconListAtom)).toHaveLength(2)
-    expect(store.get(iconListAtom)[1].id).toBe('b')
-  })
-
-  it('redo re-deletes the icon', () => {
-    const iconA = makeIcon([], { id: 'a' })
-    const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
 
     store.set(deleteIconCommand, 'b')
     store.set(undoCommand)
     store.set(redoCommand)
 
-    expect(store.get(iconListAtom)).toHaveLength(1)
-    expect(store.get(iconListAtom)[0].id).toBe('a')
+    expect(store.get(iconListAtom).map((i) => i.id)).toEqual(['a'])
   })
 
-  it('clears the redo stack', () => {
+  it('leaves the remaining icon’s redo intact', () => {
     const iconA = makeIcon([], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
-    const proj = store.get(projectAtom)
-    store.set(redoStackAtom, [
-      { label: 'stale', before: proj, after: proj, selectionBefore: [], selectionAfter: [] },
-    ])
+    seedRedoStep(store)
+    expect(store.get(canRedoAtom)).toBe(true)
 
     store.set(deleteIconCommand, 'b')
 
+    expect(store.get(canRedoAtom)).toBe(true)
+  })
+
+  it('discards the deleted icon’s history', () => {
+    const iconA = makeIcon([], { id: 'a', name: 'A' })
+    const iconB = makeIcon([], { id: 'b', name: 'B' })
+    const store = makeStore([iconA, iconB], { activeIconId: 'b' })
+    store.set(renameIconCommand, { iconId: 'b', name: 'B2' })
+    seedRedoStep(store)
+
+    store.set(deleteIconCommand, 'b')
+
+    expect(store.get(projectAtom).activeIconId).toBe('a')
+    expect(store.get(canUndoAtom)).toBe(false)
     expect(store.get(canRedoAtom)).toBe(false)
   })
 
@@ -454,7 +459,7 @@ describe('deleteIconCommand', () => {
     store.set(deleteIconCommand, 'nonexistent')
 
     expect(store.get(iconListAtom)).toHaveLength(2)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op during an active gesture', () => {
@@ -466,7 +471,8 @@ describe('deleteIconCommand', () => {
     store.set(deleteIconCommand, 'b')
 
     expect(store.get(iconListAtom)).toHaveLength(2)
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    store.set(draftShapeAtom, null)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('evicts atomFamily entries for the deleted icon’s shape IDs', () => {
@@ -495,7 +501,7 @@ describe('deleteIconCommand — successor edge cases', () => {
     expect(store.get(iconListAtom)).toHaveLength(2)
   })
 
-  it('undo after deleting active icon restores the original activeIconId', () => {
+  it('undo after deleting the active icon stays on the successor', () => {
     const iconA = makeIcon([], { id: 'a', name: 'A' })
     const iconB = makeIcon([], { id: 'b', name: 'B' })
     const store = makeStore([iconA, iconB], { activeIconId: 'b' })
@@ -504,8 +510,8 @@ describe('deleteIconCommand — successor edge cases', () => {
     expect(store.get(projectAtom).activeIconId).toBe('a')
 
     store.set(undoCommand)
-    expect(store.get(projectAtom).activeIconId).toBe('b')
-    expect(store.get(iconListAtom)).toHaveLength(2)
+    expect(store.get(projectAtom).activeIconId).toBe('a')
+    expect(store.get(iconListAtom)).toHaveLength(1)
   })
 
   it('preserves selection when deleting a non-active icon', () => {
@@ -530,12 +536,12 @@ describe('deleteIconCommand — successor edge cases', () => {
 
     store.set(deleteIconCommand, 'a')
     expect(store.get(iconListAtom)).toHaveLength(1)
-    expect(store.get(undoStackAtom)).toHaveLength(1)
+    expect(countUndoSteps(store)).toBe(0)
   })
 })
 
 describe('history roundtrip across icon switch', () => {
-  it('undo walks back through switch and restores previous icon + selection', () => {
+  it('undo stays inside the active icon and restores its own selection', () => {
     const shapeA = makeRect({ id: 'sa' })
     const iconA = makeIcon([shapeA], { id: 'a', name: 'A' })
     const iconB = makeIcon([], { id: 'b', name: 'B' })
@@ -555,14 +561,16 @@ describe('history roundtrip across icon switch', () => {
     store.set(undoCommand)
     expect(store.get(activeIconAtom).shapes).toHaveLength(0)
     expect(store.get(selectedIdsAtom)).toEqual([])
+    expect(store.get(canUndoAtom)).toBe(false)
 
     store.set(undoCommand)
-    expect(store.get(projectAtom).activeIconId).toBe('a')
-    expect(store.get(selectedIdsAtom)).toEqual(['sb'])
+    expect(store.get(projectAtom).activeIconId).toBe('b')
 
+    store.set(switchIconCommand, 'a')
+    expect(store.get(activeIconAtom).shapes.map((s) => s.id)).toEqual(['sa', 'sb'])
     store.set(undoCommand)
-    expect(store.get(activeIconAtom).shapes).toHaveLength(1)
-    expect(store.get(activeIconAtom).shapes[0].id).toBe('sa')
+    expect(store.get(activeIconAtom).shapes.map((s) => s.id)).toEqual(['sa'])
     expect(store.get(selectedIdsAtom)).toEqual(['sa'])
+    expect(store.get(canUndoAtom)).toBe(false)
   })
 })

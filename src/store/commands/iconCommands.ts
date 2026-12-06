@@ -1,15 +1,18 @@
-import { atom } from 'jotai'
-
 import { newId } from '@/lib/ids'
-import { projectAtom, shapeAtom } from '@/store/atoms/project'
+import { discardHistoryAtom, pushHistoryEntryAtom } from '@/store/atoms/history'
+import { activeIconAtom, projectAtom, shapeAtom } from '@/store/atoms/project'
+import {
+  forgetSelectionAtom,
+  recallSelectionAtom,
+  rememberedSelectionAtom,
+} from '@/store/atoms/selection'
 import type { Icon } from '@/types/shapes'
 
 import { createProjectCommand } from './createCommand'
 
-export const addIconCommand = createProjectCommand('Add icon', (project) => {
-  const activeIcon = project.icons.find((i) => i.id === project.activeIconId)
-  if (!activeIcon) throw new Error(`activeIconId "${project.activeIconId}" not found`)
-
+export const addIconCommand = createProjectCommand((get, set) => {
+  const activeIcon = get(activeIconAtom)
+  const project = get(projectAtom)
   const newIcon: Icon = {
     id: newId(),
     name: `Icon ${String(project.nextIconNumber)}`,
@@ -17,78 +20,66 @@ export const addIconCommand = createProjectCommand('Add icon', (project) => {
     shapes: [],
   }
 
-  return {
-    mutate: (draft) => {
-      draft.icons.push(newIcon)
-      draft.activeIconId = newIcon.id
-      draft.nextIconNumber = draft.nextIconNumber + 1
-    },
-    selectionDoc: newIcon,
-  }
+  set(projectAtom, (draft) => {
+    draft.icons.push(newIcon)
+    draft.activeIconId = newIcon.id
+    draft.nextIconNumber = draft.nextIconNumber + 1
+  })
+  set(forgetSelectionAtom, newIcon.id)
 })
 
 export const renameIconCommand = createProjectCommand<{ iconId: string; name: string }>(
-  'Rename icon',
-  (project, { iconId, name }) => {
-    const icon = project.icons.find((i) => i.id === iconId)
-    if (!icon) return undefined
-    if (icon.name === name) return undefined
+  (get, set, { iconId, name }) => {
+    const project = get(projectAtom)
+    const before = project.icons.find((i) => i.id === iconId)
+    if (!before || before.name === name) return
 
-    return {
-      mutate: (draft) => {
-        const target = draft.icons.find((i) => i.id === iconId)
-        if (target) target.name = name
-      },
-    }
+    set(projectAtom, (draft) => {
+      const target = draft.icons.find((i) => i.id === iconId)
+      if (target) target.name = name
+    })
+
+    const after = get(projectAtom).icons.find((i) => i.id === iconId) ?? before
+    const selection = get(rememberedSelectionAtom)(iconId)
+    set(pushHistoryEntryAtom, iconId, {
+      label: 'Rename icon',
+      before,
+      after,
+      selectionBefore: selection,
+      selectionAfter: selection,
+    })
   },
 )
 
-export const switchIconCommand = createProjectCommand<string>(
-  'Switch icon',
-  (project, targetIconId) => {
-    if (project.activeIconId === targetIconId) return undefined
+export const switchIconCommand = createProjectCommand<string>((get, set, targetIconId) => {
+  const project = get(projectAtom)
+  if (project.activeIconId === targetIconId) return
+  const target = project.icons.find((i) => i.id === targetIconId)
+  if (!target) return
 
-    const targetIcon = project.icons.find((i) => i.id === targetIconId)
-    if (!targetIcon) return undefined
-
-    return {
-      mutate: (draft) => {
-        draft.activeIconId = targetIconId
-      },
-      selectionDoc: targetIcon,
-    }
-  },
-)
-
-const _deleteIconCommand = createProjectCommand<string>('Delete icon', (project, targetIconId) => {
-  if (project.icons.length <= 1) return undefined
-
-  const idx = project.icons.findIndex((i) => i.id === targetIconId)
-  if (idx === -1) return undefined
-
-  const wasActive = project.activeIconId === targetIconId
-  const successor = wasActive
-    ? idx > 0
-      ? project.icons[idx - 1]
-      : project.icons[idx + 1]
-    : undefined
-
-  return {
-    mutate: (draft) => {
-      draft.icons.splice(idx, 1)
-      if (successor) draft.activeIconId = successor.id
-    },
-    selectionDoc: successor,
-  }
+  set(projectAtom, (draft) => {
+    draft.activeIconId = targetIconId
+  })
+  set(recallSelectionAtom, target)
 })
 
-export const deleteIconCommand = atom(null, (get, set, targetIconId: string) => {
-  const beforeProject = get(projectAtom)
-  const target = beforeProject.icons.find((i) => i.id === targetIconId)
+export const deleteIconCommand = createProjectCommand<string>((get, set, targetIconId) => {
+  const project = get(projectAtom)
+  if (project.icons.length <= 1) return
+  const idx = project.icons.findIndex((i) => i.id === targetIconId)
+  if (idx === -1) return
 
-  set(_deleteIconCommand, targetIconId)
+  const target = project.icons[idx]
+  const successor =
+    project.activeIconId === targetIconId ? project.icons[idx > 0 ? idx - 1 : idx + 1] : undefined
 
-  if (!target || get(projectAtom) === beforeProject) return
+  set(projectAtom, (draft) => {
+    draft.icons.splice(idx, 1)
+    if (successor) draft.activeIconId = successor.id
+  })
+  if (successor) set(recallSelectionAtom, successor)
+  set(forgetSelectionAtom, targetIconId)
+  set(discardHistoryAtom, targetIconId)
 
   for (const shape of target.shapes) {
     shapeAtom.remove(shape.id)

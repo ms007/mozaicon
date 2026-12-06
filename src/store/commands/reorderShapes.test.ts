@@ -2,10 +2,10 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom } from '@/store/atoms/project'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Icon, RectShape } from '@/types/shapes'
 
@@ -83,11 +83,9 @@ describe('reorderStepCommand', () => {
 
     store.set(reorderStepCommand, { ids: ['a'], direction: 'forward' })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Reorder shapes')
-    expect(undo[0].before.icons[0].shapes.map((s) => s.id)).toEqual(['a', 'b'])
-    expect(undo[0].after.icons[0].shapes.map((s) => s.id)).toEqual(['b', 'a'])
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).project.icons[0].shapes.map((s) => s.id)).toEqual(['a', 'b'])
+    expect(store.get(projectAtom).icons[0].shapes.map((s) => s.id)).toEqual(['b', 'a'])
   })
 
   it('re-normalizes selection to the new z-order', () => {
@@ -112,7 +110,7 @@ describe('reorderStepCommand', () => {
 
     store.set(reorderStepCommand, { ids: ['b'], direction: 'forward' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(shapeIds(store)).toEqual(['a', 'b'])
   })
 
@@ -125,7 +123,7 @@ describe('reorderStepCommand', () => {
 
     store.set(reorderStepCommand, { ids: ['a'], direction: 'backward' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('undo restores both order and selection', () => {
@@ -153,7 +151,7 @@ describe('reorderStepCommand', () => {
 
     store.set(reorderStepCommand, { ids: ['a'], direction: 'forward' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(shapeIds(store)).toEqual(['a', 'b'])
   })
 })
@@ -186,9 +184,7 @@ describe('moveShapeBlockCommand', () => {
     store.set(moveShapeBlockCommand, { ids: ['a'], beforeId: null })
 
     expect(ids(store)).toEqual(['b', 'c', 'd', 'a'])
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Reorder shapes')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('moves shapes before a target', () => {
@@ -216,7 +212,7 @@ describe('moveShapeBlockCommand', () => {
 
     store.set(moveShapeBlockCommand, { ids: ['d'], beforeId: null })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(ids(store)).toEqual(['a', 'b', 'c', 'd'])
   })
 
@@ -225,7 +221,7 @@ describe('moveShapeBlockCommand', () => {
 
     store.set(moveShapeBlockCommand, { ids: [], beforeId: null })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('is a no-op when all selected shapes are locked', () => {
@@ -233,7 +229,7 @@ describe('moveShapeBlockCommand', () => {
 
     store.set(moveShapeBlockCommand, { ids: ['a'], beforeId: null })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('Cmd+Z restores both order and selection', () => {

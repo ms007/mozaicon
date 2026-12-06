@@ -1,9 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom } from '@/store/atoms/selection'
+import { countUndoSteps } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { setStrokeWidthCommand } from './setStrokeWidth'
@@ -46,9 +47,7 @@ describe('setStrokeWidthCommand', () => {
     const shape = store.get(activeIconAtom).shapes[0]
     expect(shape.strokeWidth).toBe(5)
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Set stroke width')
+    expect(countUndoSteps(store)).toBe(1)
   })
 
   it('is a no-op when setting the same strokeWidth value', () => {

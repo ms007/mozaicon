@@ -32,7 +32,7 @@ test.describe('Step Run in the width field', () => {
     expect(Number(await rect.getAttribute('width'))).toBeCloseTo(held, 5)
 
     const downloadPromise = page.waitForEvent('download')
-    await page.keyboard.press('ControlOrMeta+Shift+E')
+    await page.keyboard.press('Control+Shift+E')
     const download = await downloadPromise
     const filePath = await download.path()
     const content = fs.readFileSync(filePath, 'utf-8')
@@ -41,7 +41,7 @@ test.describe('Step Run in the width field', () => {
 
     await page.keyboard.up('ArrowUp')
     await widthField.blur()
-    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('Control+z')
 
     expect(Number(await widthField.inputValue())).toBeCloseTo(before, 5)
     expect(Number(await rect.getAttribute('width'))).toBeCloseTo(before, 5)

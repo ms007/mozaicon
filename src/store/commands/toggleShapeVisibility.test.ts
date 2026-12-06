@@ -2,9 +2,9 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom } from '@/store/atoms/project'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import { countUndoSteps, peekUndo } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { toggleShapeVisibilityCommand } from './toggleShapeVisibility'
@@ -59,11 +59,9 @@ describe('toggleShapeVisibilityCommand', () => {
 
     store.set(toggleShapeVisibilityCommand, { id: 'a' })
 
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].label).toBe('Toggle visibility')
-    expect(undo[0].before.icons[0].shapes[0].visible).toBe(true)
-    expect(undo[0].after.icons[0].shapes[0].visible).toBe(false)
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).project.icons[0].shapes[0].visible).toBe(true)
+    expect(store.get(projectAtom).icons[0].shapes[0].visible).toBe(false)
   })
 
   it('does not change selection', () => {
@@ -80,7 +78,7 @@ describe('toggleShapeVisibilityCommand', () => {
 
     store.set(toggleShapeVisibilityCommand, { id: 'nonexistent' })
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
     expect(store.get(activeIconAtom).shapes[0].visible).toBe(true)
   })
 })

@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
-import { canRedoAtom, canUndoAtom, undoStackAtom } from '@/store/atoms/history'
+import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { displayedSelectionBboxAtom } from '@/store/atoms/resize-draft'
 import { redoCommand, undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { countUndoSteps } from '@/test/history'
 import { renderWithStore, type TestStore } from '@/test/renderWithStore'
 import type { Icon } from '@/types/shapes'
 
@@ -328,13 +329,13 @@ describe('PropertiesPanel', () => {
 
     it('produces exactly one undo step per commit', async () => {
       const { store } = renderPanel(testDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('X'))
       await userEvent.type(field('X'), '50')
       await userEvent.keyboard('{Enter}')
 
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      expect(countUndoSteps(store)).toBe(stackBefore + 1)
     })
 
     it('reverts on Escape without committing', async () => {
@@ -362,14 +363,14 @@ describe('PropertiesPanel', () => {
 
     it('does not double-commit when Enter is followed by blur', async () => {
       const { store } = renderPanel(testDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('X'))
       await userEvent.type(field('X'), '50')
       await userEvent.keyboard('{Enter}')
       await userEvent.tab()
 
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      expect(countUndoSteps(store)).toBe(stackBefore + 1)
       expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ x: 50 })
     })
 
@@ -416,7 +417,7 @@ describe('PropertiesPanel', () => {
 
     it('restores the anchor with the value after an invalid entry', async () => {
       const { store } = renderPanel(testDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('X'))
       await userEvent.type(field('X'), 'abc')
@@ -427,7 +428,7 @@ describe('PropertiesPanel', () => {
       await userEvent.type(field('X'), '2')
       await userEvent.keyboard('{Enter}')
 
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('shows the next selection after the focused field was disabled by an empty selection', async () => {
@@ -650,7 +651,7 @@ describe('PropertiesPanel', () => {
       const user = userEvent.setup()
       const { store } = renderPanel(testDoc, ['r1', 'r2'])
       const before = store.get(activeIconAtom)
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
       await user.click(field('Y'))
 
       await user.keyboard('{ArrowUp>3}{/ArrowUp}')
@@ -658,7 +659,7 @@ describe('PropertiesPanel', () => {
       expect(field('Y')).toHaveValue('')
       expect(field('Y')).toHaveAttribute('placeholder', 'Mixed')
       expect(store.get(activeIconAtom)).toBe(before)
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('typed values do not change the document before commit', async () => {
@@ -692,7 +693,7 @@ describe('PropertiesPanel', () => {
 
     it('commits on Enter in one undo step and shows the stored value while focused', async () => {
       const { store } = renderPanel(strokedDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('Stroke width'))
       await userEvent.type(field('Stroke width'), '4.50')
@@ -700,13 +701,13 @@ describe('PropertiesPanel', () => {
 
       expect(field('Stroke width')).toHaveFocus()
       expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ strokeWidth: 4.5 })
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      expect(countUndoSteps(store)).toBe(stackBefore + 1)
       expect(field('Stroke width')).toHaveValue('4.5')
     })
 
     it('restores the document value and anchor after an invalid entry', async () => {
       const { store } = renderPanel(strokedDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('Stroke width'))
       await userEvent.type(field('Stroke width'), 'abc')
@@ -717,18 +718,18 @@ describe('PropertiesPanel', () => {
       await userEvent.type(field('Stroke width'), '2')
       await userEvent.keyboard('{Enter}')
 
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('restores the document value after an empty entry', async () => {
       const { store } = renderPanel(strokedDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('Stroke width'))
       await userEvent.tab()
 
       expect(field('Stroke width')).toHaveValue('2')
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('writes each step of a held key and makes the run one undo step', async () => {
@@ -797,7 +798,7 @@ describe('PropertiesPanel', () => {
 
     it('shows Mixed when the selection disagrees and ignores arrow keys', async () => {
       const { store } = renderPanel(strokedDoc, ['r1', 'r2'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       expect(field('Stroke width')).toHaveValue('')
       expect(field('Stroke width')).toHaveAttribute('placeholder', 'Mixed')
@@ -809,7 +810,7 @@ describe('PropertiesPanel', () => {
       expect(store.get(paintPreviewDraftAtom)).toBeNull()
 
       await userEvent.tab()
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('sets every selected shape when a number is typed into Mixed', async () => {
@@ -858,7 +859,7 @@ describe('PropertiesPanel', () => {
 
     it('typing a value into the uniform field sets all corners as a single undo step', async () => {
       const { store } = renderPanel(testDoc, ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('Corner Radius'))
       await userEvent.type(field('Corner Radius'), '3')
@@ -866,7 +867,7 @@ describe('PropertiesPanel', () => {
 
       const shape = store.get(activeIconAtom).shapes[0]
       expect(shape.corners.radii).toEqual([3, 3, 3, 3])
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      expect(countUndoSteps(store)).toBe(stackBefore + 1)
     })
 
     it('sets uniform radius on all selected rects', async () => {
@@ -1080,7 +1081,7 @@ describe('PropertiesPanel', () => {
 
     it('shows the clamped radius after Enter while focused, in one undo step', async () => {
       const { store } = await renderRadius()
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field(label))
       await userEvent.type(field(label), '100')
@@ -1089,12 +1090,12 @@ describe('PropertiesPanel', () => {
       expect(field(label)).toHaveFocus()
       expect(field(label)).toHaveValue('4')
       expect(radii(store)).toEqual(expand ? 4 : [4, 4, 4, 4])
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 1)
+      expect(countUndoSteps(store)).toBe(stackBefore + 1)
     })
 
     it('restores the document value and anchor after an invalid entry', async () => {
       const { store } = await renderRadius()
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field(label))
       await userEvent.type(field(label), 'abc')
@@ -1105,18 +1106,18 @@ describe('PropertiesPanel', () => {
       await userEvent.type(field(label), '0')
       await userEvent.keyboard('{Enter}')
 
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('restores the document value after an empty entry', async () => {
       const { store } = await renderRadius()
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field(label))
       await userEvent.tab()
 
       expect(field(label)).toHaveValue('0')
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('writes each step of a held key and makes the run one undo step', async () => {
@@ -1204,7 +1205,7 @@ describe('PropertiesPanel', () => {
         ],
       }
       const { store } = await renderRadius(doc, ['r1', 'r2'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       expect(field(label)).toHaveValue('')
       expect(field(label)).toHaveAttribute('placeholder', 'Mixed')
@@ -1215,7 +1216,7 @@ describe('PropertiesPanel', () => {
       expect(field(label)).toHaveValue('')
 
       await userEvent.tab()
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
   })
 
@@ -1237,20 +1238,20 @@ describe('PropertiesPanel', () => {
 
     it('applies each arrow step immediately and adds no history entry on Enter', async () => {
       const { store } = renderPanel(smoothDoc(50), ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.click(field('Smoothing'))
       await userEvent.keyboard('{ArrowUp}')
       expect(smoothingOf(store)).toBe(51)
       await userEvent.keyboard('{ArrowUp}')
       expect(smoothingOf(store)).toBe(52)
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+      expect(countUndoSteps(store)).toBe(stackBefore + 2)
 
       await userEvent.keyboard('{Enter}')
 
       expect(field('Smoothing')).toHaveValue('52')
       expect(smoothingOf(store)).toBe(52)
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+      expect(countUndoSteps(store)).toBe(stackBefore + 2)
     })
 
     it('makes a held run one undo step', async () => {
@@ -1291,7 +1292,7 @@ describe('PropertiesPanel', () => {
 
     it('commits a typed value equal to the pre-step value after a step', async () => {
       const { store } = renderPanel(smoothDoc(50), ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.click(field('Smoothing'))
       await userEvent.keyboard('{ArrowUp}')
@@ -1301,7 +1302,7 @@ describe('PropertiesPanel', () => {
 
       expect(field('Smoothing')).toHaveValue('50')
       expect(smoothingOf(store)).toBe(50)
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore + 2)
+      expect(countUndoSteps(store)).toBe(stackBefore + 2)
     })
 
     it('stays between 0 and 100 when stepping', async () => {
@@ -1333,7 +1334,7 @@ describe('PropertiesPanel', () => {
 
     it('restores the document value and anchor after an invalid entry', async () => {
       const { store } = renderPanel(smoothDoc(50), ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('Smoothing'))
       await userEvent.type(field('Smoothing'), 'abc')
@@ -1344,18 +1345,18 @@ describe('PropertiesPanel', () => {
       await userEvent.type(field('Smoothing'), '50')
       await userEvent.keyboard('{Enter}')
 
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('restores the document value after an empty entry', async () => {
       const { store } = renderPanel(smoothDoc(50), ['r1'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       await userEvent.clear(field('Smoothing'))
       await userEvent.tab()
 
       expect(field('Smoothing')).toHaveValue('50')
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
 
     it('shows Mixed when the selection disagrees and ignores arrow keys', async () => {
@@ -1374,7 +1375,7 @@ describe('PropertiesPanel', () => {
         ],
       }
       const { store } = renderPanel(doc, ['r1', 'r2'])
-      const stackBefore = store.get(undoStackAtom).length
+      const stackBefore = countUndoSteps(store)
 
       expect(field('Smoothing')).toHaveValue('')
       expect(field('Smoothing')).toHaveAttribute('placeholder', 'Mixed')
@@ -1384,7 +1385,7 @@ describe('PropertiesPanel', () => {
       await userEvent.tab()
 
       expect(field('Smoothing')).toHaveValue('')
-      expect(store.get(undoStackAtom)).toHaveLength(stackBefore)
+      expect(countUndoSteps(store)).toBe(stackBefore)
     })
   })
 })

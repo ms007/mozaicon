@@ -2,10 +2,11 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { draftShapeAtom } from '@/store/atoms/draft'
-import { canRedoAtom, canUndoAtom, redoStackAtom, undoStackAtom } from '@/store/atoms/history'
-import { activeIconAtom } from '@/store/atoms/project'
+import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
+import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps, peekUndo, seedRedoStep } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Icon, Shape } from '@/types/shapes'
 
@@ -33,13 +34,8 @@ describe('createCommand', () => {
     store.set(renameCommand, 'Next')
 
     expect(store.get(activeIconAtom).name).toBe('Next')
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0]).toMatchObject({
-      label: 'Rename',
-      before: { icons: [expect.objectContaining({ name: 'Test' })] },
-      after: { icons: [expect.objectContaining({ name: 'Next' })] },
-    })
+    expect(countUndoSteps(store)).toBe(1)
+    expect(peekUndo(store).icon.name).toBe('Test')
   })
 
   it('short-circuits when apply returns empty result (no-op on both axes)', () => {
@@ -58,21 +54,8 @@ describe('createCommand', () => {
       icon: { ...doc, name: `${doc.name}!` },
     }))
     const store = makeStore()
-    const fakeProject = {
-      id: 'proj-1',
-      icons: [emptyDoc],
-      activeIconId: emptyDoc.id,
-      nextIconNumber: 2,
-    }
-    store.set(redoStackAtom, [
-      {
-        label: 'stale',
-        before: fakeProject,
-        after: fakeProject,
-        selectionBefore: [],
-        selectionAfter: [],
-      },
-    ])
+    seedRedoStep(store)
+    expect(store.get(canRedoAtom)).toBe(true)
 
     store.set(bumpCommand, null)
 
@@ -97,15 +80,16 @@ describe('createCommand', () => {
       selection: ids,
     }))
     const store = makeStore(twoShapeDoc)
+    const project = store.get(projectAtom)
 
     store.set(selectCommand, ['a'])
 
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].selectionBefore).toEqual([])
-    expect(undo[0].selectionAfter).toEqual(['a'])
-    expect(undo[0].before).toBe(undo[0].after)
+    expect(store.get(projectAtom)).toBe(project)
+    expect(countUndoSteps(store)).toBe(1)
+    const undone = peekUndo(store)
+    expect(undone.selection).toEqual([])
+    expect(undone.project).toBe(project)
   })
 
   it('handles combined commands (icon + selection)', () => {
@@ -119,10 +103,10 @@ describe('createCommand', () => {
 
     expect(store.get(activeIconAtom).shapes).toHaveLength(1)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
-    const undo = store.get(undoStackAtom)
-    expect(undo).toHaveLength(1)
-    expect(undo[0].selectionBefore).toEqual([])
-    expect(undo[0].selectionAfter).toEqual(['a'])
+    expect(countUndoSteps(store)).toBe(1)
+    const undone = peekUndo(store)
+    expect(undone.selection).toEqual([])
+    expect(undone.icon.shapes).toEqual([])
   })
 
   it('is a no-op when selection resolves to same value after normalization', () => {
@@ -134,7 +118,7 @@ describe('createCommand', () => {
 
     store.set(selectCommand, ['a'])
 
-    expect(store.get(undoStackAtom)).toHaveLength(0)
+    expect(countUndoSteps(store)).toBe(0)
   })
 
   it('normalizes selection: dedup, z-order sort, drop stale ids', () => {
