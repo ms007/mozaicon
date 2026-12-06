@@ -11,9 +11,11 @@ export interface BindingSpec {
 
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
 
-// Chrome freezes `navigator.platform` to "Win32" in some contexts (e.g. headless
-// Playwright on macOS), so we consult `userAgentData.platform` first and only
-// fall back to the legacy fields. See https://wicg.github.io/ua-client-hints/.
+// `navigator.platform` is deprecated, so we consult `userAgentData.platform`
+// (https://wicg.github.io/ua-client-hints/) first and fall back to the legacy
+// fields in browsers without Client Hints (Safari, Firefox). Playwright's
+// `Desktop Chrome` profile reports Windows on every host, so e2e runs always
+// take the Ctrl path (docs/testing.md).
 function detectIsMac(): boolean {
   if (typeof navigator === 'undefined') return false
   const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
