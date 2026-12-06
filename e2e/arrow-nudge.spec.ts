@@ -102,7 +102,7 @@ test.describe('Arrow-key nudging', () => {
     expect(yAfter).toBeCloseTo(yBefore + 1, 1)
 
     // Single Ctrl+Z undoes the entire run
-    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('Control+z')
 
     const xRestored = Number(await rect.getAttribute('x'))
     const yRestored = Number(await rect.getAttribute('y'))

@@ -67,7 +67,7 @@ test.describe('Layer drag-to-reorder', () => {
     expect([...orderAfter].sort()).toEqual([...orderBefore].sort())
 
     // Undo should restore original order
-    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('Control+z')
     await page.waitForTimeout(100)
 
     const orderRestored = await shapeOrder(page)
