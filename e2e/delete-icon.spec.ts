@@ -80,8 +80,10 @@ test.describe('Delete icon confirmation', () => {
     const dialog = await openDeleteConfirmation(page, 'Icon 1')
 
     await page.mouse.click(5, 5)
-
     await expect(dialog).toBeVisible()
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toBeHidden()
     await expect(iconList(page).getByRole('option')).toHaveCount(2)
   })
 })
