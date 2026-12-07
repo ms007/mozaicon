@@ -1,9 +1,11 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { cancelGesturesAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { resizeDraftAtom } from '@/store/atoms/resize-draft'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { countUndoSteps } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
 
@@ -42,28 +44,28 @@ function windowPointerEvent(type: string, overrides: Partial<PointerEvent> = {})
   })
 }
 
-describe('useResizeGesture (sampler integration)', () => {
-  function setup(ctm?: DOMMatrix | null) {
-    const svgRef = makeSvgRef(ctm)
-    const bbox = { x: 0, y: 0, width: 100, height: 50 }
+function setup(ctm?: DOMMatrix | null) {
+  const svgRef = makeSvgRef(ctm)
+  const bbox = { x: 0, y: 0, width: 100, height: 50 }
 
-    const { result, store } = renderHookWithStore(
-      () => useResizeGesture(svgRef),
-      (s) => {
-        s.set(activeIconAtom, testDoc)
-        seedSelection(s, ['s1'])
-      },
-    )
+  const { result, store } = renderHookWithStore(
+    () => useResizeGesture(svgRef),
+    (s) => {
+      s.set(activeIconAtom, testDoc)
+      seedSelection(s, ['s1'])
+    },
+  )
 
-    function startDrag(e?: Partial<React.PointerEvent>) {
-      act(() => {
-        result.current.onHandlePointerDown('se', bbox, pointerDown(e))
-      })
-    }
-
-    return { result, store, startDrag, svgRef }
+  function startDrag(e?: Partial<React.PointerEvent>) {
+    act(() => {
+      result.current.onHandlePointerDown('se', bbox, pointerDown(e))
+    })
   }
 
+  return { result, store, startDrag, svgRef }
+}
+
+describe('useResizeGesture (sampler integration)', () => {
   it('creates sampler at gesture start — CTM read once', () => {
     const ctm = new DOMMatrix([2, 0, 0, 2, 10, 20])
     const { svgRef, startDrag } = setup(ctm)
@@ -190,5 +192,117 @@ describe('useResizeGesture (sampler integration)', () => {
     expect(store.get(resizeDraftAtom)).not.toBeNull()
 
     vi.useRealTimers()
+  })
+})
+
+describe('useResizeGesture (cancellation)', () => {
+  function withFrames() {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(vi.fn())
+    return () => {
+      const pending = rafCallbacks.splice(0)
+      act(() => {
+        for (const cb of pending) cb(performance.now())
+      })
+    }
+  }
+
+  function moveTo(flush: () => void, clientX: number, clientY: number) {
+    act(() => {
+      window.dispatchEvent(windowPointerEvent('pointermove', { clientX, clientY }))
+    })
+    flush()
+  }
+
+  function rectS1(store: ReturnType<typeof setup>['store']) {
+    return store.get(activeIconAtom).shapes.find((s) => s.id === 's1')
+  }
+
+  it('cancelGesturesAtom after a move, then pointerup, leaves the geometry and history unchanged', () => {
+    const flush = withFrames()
+    const { startDrag, store } = setup()
+    const undoBefore = countUndoSteps(store)
+
+    startDrag()
+    moveTo(flush, 150, 80)
+    expect(store.get(resizeDraftAtom)).not.toBeNull()
+
+    act(() => {
+      store.set(cancelGesturesAtom)
+    })
+    act(() => {
+      window.dispatchEvent(windowPointerEvent('pointerup', { clientX: 150, clientY: 80 }))
+    })
+
+    expect(rectS1(store)).toMatchObject({ x: 0, y: 0, width: 100, height: 50 })
+    expect(countUndoSteps(store)).toBe(undoBefore)
+  })
+
+  it('a frame still pending at cancelGesturesAtom does not bring the draft back', () => {
+    const flush = withFrames()
+    const { startDrag, store } = setup()
+    const undoBefore = countUndoSteps(store)
+
+    startDrag()
+    moveTo(flush, 150, 80)
+    act(() => {
+      window.dispatchEvent(windowPointerEvent('pointermove', { clientX: 160, clientY: 85 }))
+    })
+    act(() => {
+      store.set(cancelGesturesAtom)
+    })
+    flush()
+
+    expect(store.get(resizeDraftAtom)).toBeNull()
+
+    act(() => {
+      window.dispatchEvent(windowPointerEvent('pointerup', { clientX: 160, clientY: 85 }))
+    })
+
+    expect(rectS1(store)).toMatchObject({ x: 0, y: 0, width: 100, height: 50 })
+    expect(countUndoSteps(store)).toBe(undoBefore)
+  })
+
+  it('cancelGesturesAtom ends the resize: later moves write no draft', () => {
+    const flush = withFrames()
+    const { startDrag, store } = setup()
+
+    startDrag()
+    moveTo(flush, 150, 80)
+    act(() => {
+      store.set(cancelGesturesAtom)
+    })
+    moveTo(flush, 170, 90)
+
+    expect(store.get(resizeDraftAtom)).toBeNull()
+  })
+
+  it('pointercancel clears the draft and commits nothing', () => {
+    const flush = withFrames()
+    const { startDrag, store } = setup()
+    const undoBefore = countUndoSteps(store)
+
+    startDrag()
+    moveTo(flush, 150, 80)
+    act(() => {
+      window.dispatchEvent(windowPointerEvent('pointercancel', { clientX: 150, clientY: 80 }))
+    })
+
+    expect(store.get(resizeDraftAtom)).toBeNull()
+    expect(rectS1(store)).toMatchObject({ x: 0, y: 0, width: 100, height: 50 })
+    expect(countUndoSteps(store)).toBe(undoBefore)
+
+    moveTo(flush, 170, 90)
+    act(() => {
+      window.dispatchEvent(windowPointerEvent('pointerup', { clientX: 170, clientY: 90 }))
+    })
+
+    expect(store.get(resizeDraftAtom)).toBeNull()
+    expect(rectS1(store)).toMatchObject({ width: 100, height: 50 })
+    expect(countUndoSteps(store)).toBe(undoBefore)
   })
 })
