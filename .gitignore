@@ -53,6 +53,7 @@ storybook-static/
 
 # Claude Code runtime artefacts
 .claude/scheduled_tasks.lock
+.claude/worktrees/
 
 # Git
 clean-branches.sh

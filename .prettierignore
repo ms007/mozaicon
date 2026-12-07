@@ -11,6 +11,9 @@ src/components/ui
 .sandcastle
 .pnpm-store
 
+# Claude Code agent worktrees, each a full checkout of the repo
+.claude/worktrees
+
 # Vendored agent skills. skills-lock.json pins their hashes, so they stay byte-identical.
 .agents
 skills-lock.json

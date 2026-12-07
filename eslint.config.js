@@ -32,6 +32,7 @@ export default defineConfig([
     'test-results',
     'coverage',
     '.sandcastle',
+    '.claude/worktrees',
     '.pnpm-store',
     'storybook-static',
   ]),
