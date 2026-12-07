@@ -31,6 +31,7 @@ type DragState = {
   startPoint: Vec2
   startBbox: Rect
   shapes: Shape[]
+  draftWritten: boolean
 }
 
 export function computeResizeDraft(
@@ -67,6 +68,15 @@ export function useResizeGesture(svgRef: React.RefObject<SVGSVGElement | null>) 
   const samplerRef = useRef<GestureSampler | null>(null)
 
   useEffect(() => {
+    const endDrag = () => {
+      samplerRef.current?.stop()
+      samplerRef.current = null
+      dragRef.current = null
+    }
+
+    const wasCancelled = (drag: DragState) =>
+      drag.draftWritten && store.get(resizeDraftAtom) === null
+
     const handleMove = (e: PointerEvent) => {
       const drag = dragRef.current
       if (e.pointerId !== drag?.pointerId) return
@@ -74,12 +84,17 @@ export function useResizeGesture(svgRef: React.RefObject<SVGSVGElement | null>) 
       const sampler = samplerRef.current
       if (!sampler) return
 
+      if (wasCancelled(drag)) {
+        endDrag()
+        return
+      }
+
       sampler.schedule(
         { x: e.clientX, y: e.clientY },
         { shift: e.shiftKey, alt: e.altKey },
         (sample) => {
           const currentDrag = dragRef.current
-          if (!currentDrag) return
+          if (!currentDrag || wasCancelled(currentDrag)) return
           const draft = computeResizeDraft(
             currentDrag.handle,
             currentDrag.startPoint,
@@ -90,6 +105,7 @@ export function useResizeGesture(svgRef: React.RefObject<SVGSVGElement | null>) 
             sample.modifiers,
           )
           store.set(resizeDraftAtom, draft)
+          currentDrag.draftWritten = true
         },
       )
     }
@@ -101,8 +117,9 @@ export function useResizeGesture(svgRef: React.RefObject<SVGSVGElement | null>) 
       const sampler = samplerRef.current
       if (!sampler) return
 
-      sampler.stop()
-      samplerRef.current = null
+      const cancelled = wasCancelled(drag)
+      endDrag()
+      if (cancelled) return
 
       const point = sampler.toViewBox({ x: e.clientX, y: e.clientY })
       const modifiers = { shift: e.shiftKey, alt: e.altKey }
@@ -117,23 +134,23 @@ export function useResizeGesture(svgRef: React.RefObject<SVGSVGElement | null>) 
       )
       store.set(resizeDraftAtom, null)
       store.set(resizeShapeCommand, geometryById)
+    }
 
-      dragRef.current = null
+    const handleCancel = (e: PointerEvent) => {
+      if (e.pointerId !== dragRef.current?.pointerId) return
+      endDrag()
+      store.set(resizeDraftAtom, null)
     }
 
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleCancel)
     return () => {
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
-      if (samplerRef.current) {
-        samplerRef.current.stop()
-        samplerRef.current = null
-      }
-      if (dragRef.current) {
-        store.set(resizeDraftAtom, null)
-        dragRef.current = null
-      }
+      window.removeEventListener('pointercancel', handleCancel)
+      if (dragRef.current) store.set(resizeDraftAtom, null)
+      endDrag()
     }
   }, [store, svgRef])
 
@@ -161,6 +178,7 @@ export function useResizeGesture(svgRef: React.RefObject<SVGSVGElement | null>) 
         startPoint: point,
         startBbox: bbox,
         shapes,
+        draftWritten: false,
       }
     },
     [store, svgRef],

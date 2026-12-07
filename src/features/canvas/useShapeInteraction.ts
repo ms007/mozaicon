@@ -48,6 +48,10 @@ function applyShapeClick(store: Store, shapeId: string, shiftKey: boolean) {
   store.set(selectShapesCommand, [shapeId])
 }
 
+function wasCancelled(store: Store, state: DragState) {
+  return state.draftWritten && store.get(moveDraftAtom) === null
+}
+
 function releaseCapture(e: React.PointerEvent) {
   if (e.currentTarget.hasPointerCapture(e.pointerId)) {
     e.currentTarget.releasePointerCapture(e.pointerId)
@@ -96,7 +100,7 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
       const sampler = samplerRef.current
       if (!state || !sampler) return
 
-      if (state.promoted && state.draftWritten && store.get(moveDraftAtom) === null) {
+      if (wasCancelled(store, state)) {
         dragRef.current = null
         samplerRef.current = null
         sampler.stop()
@@ -137,6 +141,7 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
         { x: e.clientX, y: e.clientY },
         { shift: e.shiftKey, alt: e.altKey },
         (sample) => {
+          if (wasCancelled(store, state)) return
           const { dx, dy } = computeMoveDraft(startViewBox, sample.point, sample.modifiers.shift)
           store.set(moveDraftAtom, selection ? { ids, dx, dy, selection } : { ids, dx, dy })
           state.draftWritten = true
@@ -167,9 +172,7 @@ export function useShapeInteraction(shapeId: string, scheduler: FrameScheduler =
       const ids = state.moveIds
       if (!ids || !sampler) return
 
-      if (state.draftWritten && store.get(moveDraftAtom) === null) {
-        return
-      }
+      if (wasCancelled(store, state)) return
 
       const releasePoint = sampler.toViewBox({ x: e.clientX, y: e.clientY })
       const { dx, dy } = computeMoveDraft(state.startViewBox, releasePoint, e.shiftKey)
