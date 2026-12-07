@@ -618,6 +618,38 @@ describe('useShapeInteraction — drag-to-move', () => {
 
     expect(store.get(activeIconAtom)).toBe(docBefore)
   })
+
+  it('a frame still pending at external cancellation does not bring the draft back', () => {
+    const scheduler = makeManualScheduler()
+    const { result, store } = renderHookWithStore(
+      () => useShapeInteraction('s1', scheduler),
+      (s) => {
+        s.set(activeIconAtom, testDoc)
+        s.set(selectShapesCommand, ['s1'])
+      },
+    )
+
+    const docBefore = store.get(activeIconAtom)
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 0, clientY: 0 }).event)
+      result.current.onPointerMove(pointerEvent({ clientX: 10, clientY: 10 }).event)
+      scheduler.flush()
+      result.current.onPointerMove(pointerEvent({ clientX: 20, clientY: 20 }).event)
+    })
+    expect(scheduler.hasPending).toBe(true)
+
+    store.set(moveDraftAtom, null)
+
+    act(() => {
+      scheduler.flush()
+    })
+    expect(store.get(moveDraftAtom)).toBeNull()
+
+    act(() => {
+      result.current.onPointerUp(pointerEvent({ clientX: 20, clientY: 20 }).event)
+    })
+    expect(store.get(activeIconAtom)).toBe(docBefore)
+  })
 })
 
 describe('useShapeInteraction — axis-lock (Shift)', () => {
