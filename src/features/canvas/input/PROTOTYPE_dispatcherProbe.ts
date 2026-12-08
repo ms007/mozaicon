@@ -18,7 +18,7 @@ type Store = ReturnType<typeof useStore>
 function describe(el: EventTarget | null) {
   if (!(el instanceof Element)) return el === null ? 'null' : 'non-element'
   const hit = el.getAttribute('data-hit')
-  const id = el.getAttribute('data-id') ?? el.getAttribute('data-handle') ?? ''
+  const id = el.getAttribute('data-id') ?? el.getAttribute('data-handle-hit') ?? ''
   return `${el.tagName.toLowerCase()}${hit ? `[${hit}${id ? `:${id.slice(-4)}` : ''}]` : ''}`
 }
 
@@ -27,7 +27,7 @@ export function hitTest(store: Store, target: EventTarget | null) {
   const el = target.closest('[data-hit]')
   if (!el) return 'empty'
   const kind = el.getAttribute('data-hit')
-  if (kind === 'handle') return `handle:${el.getAttribute('data-handle') ?? '?'}`
+  if (kind === 'handle') return `handle:${el.getAttribute('data-handle-hit') ?? '?'}`
   const id = el.getAttribute('data-id') ?? ''
   const shape = store.get(shapeAtom(id))
   if (!shape) return `shape:${id.slice(-4)}(gone)`
