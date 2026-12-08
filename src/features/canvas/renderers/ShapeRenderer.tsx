@@ -1,5 +1,6 @@
 import { type PrimitiveAtom, useAtomValue } from 'jotai'
 
+import { lockedPassthrough } from '@/features/canvas/input/PROTOTYPE_dispatcherProbe'
 import { useShapeInteraction } from '@/features/canvas/useShapeInteraction'
 import { shapeToElement } from '@/lib/svg/shapeElement'
 import { moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
@@ -44,6 +45,9 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
 
   return (
     <g
+      data-hit="shape"
+      data-id={shape.id}
+      pointerEvents={lockedPassthrough && shape.locked ? 'none' : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
