@@ -142,22 +142,16 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
 
 `src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft and `resizeShapeCommand` use.
 
-### 5. Properties Editor
+### 5. Properties UI
 
-`src/features/properties/PolygonEditor.tsx`:
+There are no per-shape editor components. `src/features/properties/PropertiesPanel.tsx` renders flat sections (`CornersSection`, `FillSection`, `StrokeSection`), each reading a derived selection atom and returning `null` when the selection holds no shape it applies to (`CornersSection` checks `hasRects` from `selectionCornerRadiiAtom`). Follow the same pattern for type-specific properties of the new shape:
 
-```tsx
-export function PolygonEditor({ shape }: { shape: Polygon }) {
-  return (
-    <>
-      <PointsEditor points={shape.points} shapeId={shape.id} />
-      <StyleEditor shape={shape} />
-    </>
-  )
-}
-```
+- **Section** — `src/features/properties/<Name>Section.tsx`, wrapped in `PanelSection`, rendered from `PropertiesPanel.tsx`. It reads a derived atom over `selectedShapesAtom` (e.g. `src/store/atoms/selection-corner-radii.ts`) that filters by `shape.type` and reports `MIXED` across a multi-selection.
+- **Control** — a field component per value (`RadiusField.tsx`, `StrokeWidthField.tsx`) built from `NumberInput` (`src/components/NumberInput.tsx`) or `ColorControl.tsx`.
+- **`commit*`** — a write-only atom (`commitCornerRadiusField.ts`, `commitFillColor.ts`) that dispatches the undoable command. Commands go through `createCommand`, see [`commands.md`](./commands.md).
+- **`preview*`** — only for live previews, a write-only atom that writes the Paint Preview draft (`previewFillColor.ts`); number scrubbing uses `beginLiveEditAtom` instead.
 
-Register the editor in `PropertiesPanel.tsx`.
+`CornersSection.tsx` is the reference.
 
 ### 6. (Optional) Drawing Tool
 
