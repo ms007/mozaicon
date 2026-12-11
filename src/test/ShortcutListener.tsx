@@ -8,8 +8,7 @@ import { createToolbarBindings } from '@/features/toolbar/bindings'
 
 const NO_EXTRA: ShortcutBinding[] = []
 
-// With children, the listener wraps them like App wraps the Artboard: React runs
-// the children's effects first, so their window listeners register before this one.
+// With children, the listener wraps them like App wraps the Artboard.
 export function ShortcutListener({
   extra = NO_EXTRA,
   children,

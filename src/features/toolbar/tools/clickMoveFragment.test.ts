@@ -4,18 +4,19 @@ import { describe, expect, it } from 'vitest'
 import type { Hit } from '@/features/canvas/input/events'
 import type { CancelReason } from '@/features/canvas/input/events'
 import { moveDraftAtom, moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { toggleShapeVisibilityCommand } from '@/store/commands/toggleShapeVisibility'
+import { seedNudge } from '@/test/fixtures/nudge'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { cancel, down, drag, dragStart, drive, hover, pointer, up } from '@/test/toolEvents'
 
+import { rectTool } from './rect'
 import { selectTool } from './select'
 
 const a = makeRect({ id: 'a', x: 0, y: 0, width: 4, height: 4 })
@@ -248,7 +249,7 @@ describe('click and move: pressing-shape ──drag-start──► moving', () =
   it('S-16: another gesture draft (a nudge) keeps the press a press', () => {
     const s = setup(['a'])
     s.tool.send(down([11, 11], on('b')))
-    s.store.set(nudgeDraftAtom, { ids: ['a'], dx: 1, dy: 0 })
+    seedNudge(s.store, rectTool, { ids: ['a'], dx: 1, dy: 0 })
     const pressing = s.tool.state()
 
     s.tool.send(dragStart([11, 11], [12, 11], on('b')))

@@ -7,6 +7,8 @@ import type { Read, ToolId } from '@/features/toolbar/tools/types'
 import { resetToolState, sendToolEvent, toolStateAtom } from './applyTransition'
 import type { CancelReason, CanvasEvent } from './events'
 
+export type KeyEvent = Extract<CanvasEvent, { type: 'key-down' | 'key-up' }>
+
 // Private to the dispatcher module (I10): everything else calls switchTool.
 const writableActiveToolAtom = atom<ToolId>('select')
 writableActiveToolAtom.debugLabel = 'activeTool'
@@ -44,6 +46,20 @@ export function cancelActiveTool(store: JotaiStore, reason: CancelReason): boole
   if (!descriptor || !isDescriptorBusy(store.get, descriptor)) return false
   sendToTool(store, descriptor, { type: 'cancel', reason })
   return true
+}
+
+// Router step 2 (docs/tools.md § Keyboard Router). A key-down goes to a tool that
+// captures it, a key-up only to a busy one. True when the tool took the key: it
+// changed state or stays busy, so the key goes no further.
+export function sendKeyToActiveTool(store: JotaiStore, ev: KeyEvent): boolean {
+  const descriptor = activeToolDescriptor(store.get)
+  if (!descriptor) return false
+  const stateAtom = toolStateAtom(descriptor.tool)
+  const before = store.get(stateAtom)
+  if (!descriptor.tool.capturesKey(before, ev)) return false
+  if (ev.type === 'key-up' && !descriptor.tool.isBusy(before)) return false
+  sendToTool(store, descriptor, ev)
+  return store.get(stateAtom) !== before || isDescriptorBusy(store.get, descriptor)
 }
 
 export function switchTool(store: JotaiStore, id: ToolId): void {

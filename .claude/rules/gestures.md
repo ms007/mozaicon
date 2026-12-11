@@ -11,7 +11,7 @@ samplers, and per-gesture mechanics in full.
 
 ## Non-negotiables
 
-- **Draft-then-commit.** Pointer/key moves write the transient draft atom;
+- **Draft-then-commit.** Pointer/key moves update the tool's derived draft;
   exactly one command commits on `pointerup` / key-up. Never dispatch
   commands per frame. Exception: numeric property fields (geometry, stroke
   width, corner radius, Smoothing) step through a Live Edit (Step Run), not
@@ -21,8 +21,9 @@ samplers, and per-gesture mechanics in full.
 - **Drafts are derived from tool state.** A tool's draft is a derived atom
   over its state atom, registered read-only in the registry, and `null`
   outside its fragment's states. Never add a written draft or a `setDraft`
-  effect for a tool gesture; the old hooks' written drafts go as each
-  gesture migrates. See @docs/tools.md.
+  effect for a tool gesture, and no cancel atom: a draft clears when its
+  tool gets `cancel` and returns to `idle`. Paint Preview is the only
+  written draft. See @docs/tools.md.
 - **Active Gesture iff draft atom is non-null.** The draft lifecycle is
   `null → populated → null`; at most one adapter is active at any time.
 - **Commands freeze during a gesture.** Every dispatch no-ops while

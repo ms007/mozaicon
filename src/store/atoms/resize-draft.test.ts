@@ -1,12 +1,13 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { rectTool } from '@/features/toolbar/tools/rect'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { draftShapeAtom } from '@/store/atoms/draft'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMove } from '@/test/fixtures/move'
+import { seedNudge } from '@/test/fixtures/nudge'
 import { seedResize } from '@/test/fixtures/resize'
 import { makeRect } from '@/test/fixtures/shapes'
 import type { Icon } from '@/types/shapes'
@@ -221,7 +222,7 @@ describe('displayedSelectionBboxAtom', () => {
     store.set(selectShapesCommand, ['r1'])
 
     seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    store.set(nudgeDraftAtom, { ids: ['r1'], dx: 100, dy: 100 })
+    seedNudge(store, rectTool, { ids: ['r1'], dx: 100, dy: 100 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 0,

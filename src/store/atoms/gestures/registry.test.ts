@@ -2,20 +2,20 @@ import type { Getter, PrimitiveAtom } from 'jotai'
 import { atom, createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { rectTool } from '@/features/toolbar/tools/rect'
 import type { Rect } from '@/lib/geometry/rect'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
+import { seedNudge } from '@/test/fixtures/nudge'
 import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
 import { draftShapeAtom } from './draw'
 import { type MarqueeDraft, marqueeDraftAtom } from './marquee'
-import { nudgeDraftAtom } from './nudge'
 import {
   anyGestureDraftActiveAtom,
-  cancelGesturesAtom,
   type DisplayContribution,
   displayedSelectionBboxFromRegistryAtom,
   type GestureAdapter,
@@ -46,14 +46,13 @@ function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void)
 }
 
 describe('gestureRegistry', () => {
-  it('registers eight adapters in Marquee > Resize > Move > Nudge > NudgeTool > Draw > DrawTool > PaintPreview order', () => {
-    expect(gestureRegistry()).toHaveLength(8)
+  it('registers seven adapters in Marquee > Resize > Move > Nudge > Draw > DrawTool > PaintPreview order', () => {
+    expect(gestureRegistry()).toHaveLength(7)
     expect(gestureRegistry().map((a) => a.name)).toEqual([
       'marquee',
       'resize',
       'move',
       'nudge',
-      'nudgeTool',
       'draw',
       'drawTool',
       'paintPreview',
@@ -265,66 +264,6 @@ describe('displayedSelectionBboxFromRegistryAtom precedence', () => {
   })
 })
 
-describe('cancelGesturesAtom', () => {
-  it('leaves a read-only derived draft alone and nulls the written ones', () => {
-    const source = atom<string | null>('live')
-    const derived: GestureAdapter<string> = {
-      name: 'derived',
-      draftAtom: atom((get) => get(source)),
-    }
-    const { adapter: written, draftAtom: writtenDraft } = makeAdapter('written')
-    withAdapters([derived, written], () => {
-      const store = createStore()
-      store.set(writtenDraft, 'active')
-
-      store.set(cancelGesturesAtom)
-
-      expect(store.get(writtenDraft)).toBeNull()
-      expect(store.get(derived.draftAtom)).toBe('live')
-    })
-  })
-
-  it('sets every adapter draft to null', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a')
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b')
-    const { adapter: c, draftAtom: draftC } = makeAdapter('c')
-    withAdapters([a, b, c], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      store.set(draftB, 'active')
-      store.set(draftC, 'active')
-      expect(store.get(isAnyGestureActiveAtom)).toBe(true)
-
-      store.set(cancelGesturesAtom)
-      expect(store.get(draftA)).toBeNull()
-      expect(store.get(draftB)).toBeNull()
-      expect(store.get(draftC)).toBeNull()
-      expect(store.get(isAnyGestureActiveAtom)).toBe(false)
-    })
-  })
-
-  it('is a no-op when no adapters are active', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a')
-    withAdapters([a], () => {
-      const store = createStore()
-      store.set(cancelGesturesAtom)
-      expect(store.get(draftA)).toBeNull()
-    })
-  })
-
-  it('zeroes only the active adapter, leaves already-null ones unchanged', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a')
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b')
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      store.set(cancelGesturesAtom)
-      expect(store.get(draftA)).toBeNull()
-      expect(store.get(draftB)).toBeNull()
-    })
-  })
-})
-
 describe('at-most-one-active invariant across state space', () => {
   it('verifies each adapter can be the sole active gesture', () => {
     const adapters = Array.from({ length: 3 }, (_, i) => makeAdapter(`adapter-${String(i)}`))
@@ -339,24 +278,6 @@ describe('at-most-one-active invariant across state space', () => {
 
         const activeCount = adapters.filter((a) => store.get(a.draftAtom) !== null).length
         expect(activeCount).toBe(1)
-      }
-    })
-  })
-
-  it('cancelGesturesAtom zeroes all drafts regardless of which is active', () => {
-    const adapters = Array.from({ length: 3 }, (_, i) => makeAdapter(`adapter-${String(i)}`))
-    const adapterList = adapters.map((a) => a.adapter)
-
-    withAdapters(adapterList, () => {
-      for (const target of adapters) {
-        const store = createStore()
-        store.set(target.draftAtom, 'active')
-        store.set(cancelGesturesAtom)
-
-        for (const a of adapters) {
-          expect(store.get(a.draftAtom)).toBeNull()
-        }
-        expect(store.get(isAnyGestureActiveAtom)).toBe(false)
       }
     })
   })
@@ -400,7 +321,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
     seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    store.set(nudgeDraftAtom, { ids: ['r1'], dx: 100, dy: 100 })
+    seedNudge(store, rectTool, { ids: ['r1'], dx: 100, dy: 100 })
 
     expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
       x: 0,
@@ -453,20 +374,6 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
       width: 7,
       height: 9,
     })
-  })
-
-  it('cancelGesturesAtom clears all written adapter drafts, not the derived ones', () => {
-    const store = makeStore()
-    seedMarquee(store, sampleMarquee)
-    store.set(nudgeDraftAtom, { ids: ['r1'], dx: 2, dy: 2 })
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 0, y: 0, width: 1, height: 1 }))
-
-    store.set(cancelGesturesAtom)
-
-    expect(store.get(marqueeDraftAtom)).toEqual(sampleMarquee)
-    expect(store.get(nudgeDraftAtom)).toBeNull()
-    expect(store.get(draftShapeAtom)).toBeNull()
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
   })
 
   it('additive-empty marquee suppresses the static bbox (hide path)', () => {

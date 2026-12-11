@@ -3,7 +3,6 @@ import { type PrimitiveAtom, useAtomValue } from 'jotai'
 import { shapeToElement } from '@/lib/svg/shapeElement'
 import { moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftForShapeAtom } from '@/store/atoms/gestures/nudge'
-import { nudgeToolDraftForShapeAtom } from '@/store/atoms/gestures/nudgeTool'
 import { paintPreviewDraftForShapeAtom } from '@/store/atoms/gestures/paintPreview'
 import { resizeDraftForShapeAtom } from '@/store/atoms/resize-draft'
 import type { Shape } from '@/types/shapes'
@@ -27,7 +26,6 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
   const paintDraft = useAtomValue(paintPreviewDraftForShapeAtom(shape.id))
   const moveOffset = useAtomValue(moveDraftForShapeAtom(shape.id))
   const nudgeOffset = useAtomValue(nudgeDraftForShapeAtom(shape.id))
-  const toolNudgeOffset = useAtomValue(nudgeToolDraftForShapeAtom(shape.id))
 
   if (!shape.visible) return null
 
@@ -35,8 +33,8 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
   if (paintDraft) {
     rendered = { ...rendered, ...paintDraft }
   }
-  const totalDx = (moveOffset?.dx ?? 0) + (nudgeOffset?.dx ?? 0) + (toolNudgeOffset?.dx ?? 0)
-  const totalDy = (moveOffset?.dy ?? 0) + (nudgeOffset?.dy ?? 0) + (toolNudgeOffset?.dy ?? 0)
+  const totalDx = (moveOffset?.dx ?? 0) + (nudgeOffset?.dx ?? 0)
+  const totalDy = (moveOffset?.dy ?? 0) + (nudgeOffset?.dy ?? 0)
   const transform =
     totalDx !== 0 || totalDy !== 0 ? `translate(${String(totalDx)} ${String(totalDy)})` : undefined
 

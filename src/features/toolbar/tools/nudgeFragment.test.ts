@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { activeToolAtom, sendToTool, switchTool } from '@/features/canvas/input/activeTool'
 import { toolStateAtom } from '@/features/canvas/input/applyTransition'
 import { getToolById } from '@/features/toolbar/registry'
-import { nudgeToolDraftAtom } from '@/store/atoms/gestures/nudgeTool'
+import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
@@ -127,7 +127,7 @@ describe.each([
 
     expect(t.state().s).toBe('idle')
     expect(t.newEntries()).toBe(0)
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
   })
 
   it.each(['input', 'textarea', 'contentEditable'])(
@@ -146,14 +146,14 @@ describe.each([
     const t = setup()
 
     t.send(keyDown('ArrowRight'))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
     expect(t.store.get(isAnyGestureActiveAtom)).toBe(true)
 
     t.send(keyDown('ArrowRight', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
 
     t.send(keyUp('ArrowRight'))
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.state()).toEqual(tool.initial)
   })
 
@@ -170,11 +170,11 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
     t.send(keyDown('ArrowRight', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
 
     t.send(cancel('blur'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')?.x).toBe(0)
     expect(t.newEntries()).toBe(0)
   })
@@ -186,7 +186,7 @@ describe.each([
 
     expect(t.state()).toEqual(tool.initial)
     expect(t.newEntries()).toBe(0)
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
   })
 
   it('K-07: skips the command when opposite arrows cancel to a zero delta', () => {
@@ -198,7 +198,7 @@ describe.each([
     t.send(keyUp('ArrowLeft'))
 
     expect(t.state()).toEqual(tool.initial)
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')).toMatchObject({ x: 0, y: 0 })
     expect(t.newEntries()).toBe(0)
   })
@@ -208,11 +208,11 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
     t.send(keyDown('ArrowRight', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
 
     t.send(cancel('escape'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')?.x).toBe(0)
     expect(t.newEntries()).toBe(0)
   })
@@ -225,7 +225,7 @@ describe.each([
     t.send(cancel('escape'))
     t.send(keyUp('ArrowRight'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')?.x).toBe(0)
     expect(t.newEntries()).toBe(0)
   })
@@ -242,7 +242,7 @@ describe.each([
     tap(t.send, 'ArrowRight')
 
     expect(t.state()).toBe(pointerState)
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')?.x).toBe(0)
   })
 
@@ -252,7 +252,7 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     seedMove(t.store, null)
     t.send(keyUp('ArrowRight'))
     expect(t.newEntries()).toBe(0)
@@ -263,13 +263,13 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
     t.send(keyDown('ArrowDown'))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 1 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 1 })
 
     t.send(keyUp('ArrowRight'))
-    expect(t.store.get(nudgeToolDraftAtom)).not.toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).not.toBeNull()
 
     t.send(keyUp('ArrowDown'))
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')).toMatchObject({ x: 1, y: 1 })
     expect(t.newEntries()).toBe(1)
   })
@@ -316,10 +316,10 @@ describe.each([
       const t = setup()
 
       t.send(keyDown('ArrowUp', SHIFT))
-      expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 0, dy: -10 })
+      expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 0, dy: -10 })
 
       t.send(keyUp('ArrowUp', SHIFT))
-      expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+      expect(t.store.get(nudgeDraftAtom)).toBeNull()
     })
   })
 
@@ -329,11 +329,11 @@ describe.each([
     t.send(keyDown('ArrowRight'))
     t.send(keyDown('ArrowRight', { repeat: true }))
     t.send(keyDown('ArrowRight', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 3, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 3, dy: 0 })
 
     t.send(cancel('escape'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')).toMatchObject({ x: 0, y: 0 })
     expect(t.newEntries()).toBe(0)
   })
@@ -343,11 +343,11 @@ describe.each([
 
     t.send(keyDown('ArrowDown'))
     t.send(keyDown('ArrowDown', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 0, dy: 2 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 0, dy: 2 })
 
     t.send(cancel('blur'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')).toMatchObject({ x: 0, y: 0 })
     expect(t.newEntries()).toBe(0)
   })
@@ -357,7 +357,7 @@ describe.each([
 
     t.send(keyDown('ArrowLeft'))
     t.send(keyDown('ArrowLeft', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: -2, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: -2, dy: 0 })
 
     t.send(cancel('blur'))
 
@@ -403,7 +403,7 @@ describe.each([
 
     expect(t.state()).toBe(before)
     expect(t.newEntries()).toBe(0)
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
   })
 
   it('K-08: ignores stale key-ups after a cancel during a multi-key hold', () => {
@@ -411,13 +411,13 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
     t.send(keyDown('ArrowDown'))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 1 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 1 })
 
     t.send(cancel('escape'))
     t.send(keyUp('ArrowRight'))
     t.send(keyUp('ArrowDown'))
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.newEntries()).toBe(0)
     expect(t.shape('a')).toMatchObject({ x: 0, y: 0 })
   })
@@ -447,7 +447,7 @@ describe.each([
 
     tap(t.send, 'ArrowRight')
 
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.newEntries()).toBe(0)
     expect(t.shape('a')?.x).toBe(0)
     expect(t.shape('b')?.x).toBe(10)
@@ -466,13 +466,13 @@ describe.each([
     const t = setup(['a', 'b'], lockedDoc)
 
     t.send(keyDown('ArrowRight'))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
 
     t.send(keyDown('ArrowRight', { repeat: true }))
-    expect(t.store.get(nudgeToolDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
+    expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
 
     t.send(keyUp('ArrowRight'))
-    expect(t.store.get(nudgeToolDraftAtom)).toBeNull()
+    expect(t.store.get(nudgeDraftAtom)).toBeNull()
     expect(t.shape('a')?.x).toBe(2)
   })
 

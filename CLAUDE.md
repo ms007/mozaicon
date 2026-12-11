@@ -161,7 +161,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 - ❌ Don't use `dangerouslySetInnerHTML`. For user SVG content, parse it via DOMParser and validate. ESLint rejects the attribute.
 - ❌ Don't bypass the command pattern for "small" changes. Undo/redo depends on it.
 - ❌ Don't import from `@/components/ui/*` outside `src/components/primitives/**`. App code goes through the primitives seam; see `docs/ui-primitives.md`. ESLint will flag it.
-- ❌ Don't add a global `keydown`/`keyup` listener for a one-shot shortcut. It goes in `src/features/shortcuts/registry.ts`. A held-key Gesture (like Nudge) needs its own listener, allowlisted in `eslint.config.js`. ESLint enforces both.
+- ❌ Don't add a global `keydown`/`keyup` listener. The one Keyboard Router in `src/features/shortcuts/useGlobalShortcuts.ts` is the only one (ESLint allowlist). A one-shot shortcut goes in a binding table (`src/features/shortcuts/registry.ts`); a held-key Gesture (like Nudge) is a tool fragment that takes its keys through `capturesKey`. See `docs/tools.md` § Keyboard Router.
 - ❌ Don't add comments that restate the code. Default is no comment; only the three buckets in `Conventions > Comments` are allowed.
 - ❌ Don't commit without running `pnpm check`.
 

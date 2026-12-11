@@ -2,7 +2,7 @@
 
 How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
 
-**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2). Select and every drag tool carry the nudge fragment and capture arrow keys, but no keyboard router sends them key events yet: nudge in the app still runs on `useNudgeKeyboard` until the router takes over (spec §8.4, ticket 9c).
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2). Select and every drag tool carry the nudge fragment, which the Keyboard Router feeds with arrow keys. Every canvas draft is derived from tool state.
 
 The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
 
@@ -73,9 +73,22 @@ type CanvasEvent =
 The ladder belongs to the dispatcher: `runEscapeLadder(store)` (`input/escapeLadder.ts`). `canvas.escape` stays in the binding table (`canvas/bindings.ts`) for its hint and only calls the ladder; it keeps no rung of its own. The first matching rung runs and the press ends there:
 
 1. **Rung 1.** The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A press below the threshold included: a Rect press ends and the tool stays active (R-09), a Select press on empty canvas ends and the selection stays (S-07, K-01).
-2. **Interim rung** (spec §5.11). A draft written by an old hook (Nudge) is live → `cancelGesturesAtom`. It goes, with `cancelGesturesAtom`, once the keyboard router drives nudge. It reads no pending selection: a cancelled move commits its own in rung 1 (§ Click and move).
-3. **Rung 2.** A tool other than Select is active → `switchTool(store, 'select')`, the selection stays (K-02).
-4. **Rung 3.** The selection is not empty → `clearSelectionCommand`, one entry (K-03).
+2. **Rung 2.** A tool other than Select is active → `switchTool(store, 'select')`, the selection stays (K-02).
+3. **Rung 3.** The selection is not empty → `clearSelectionCommand`, one entry (K-03).
+
+Rung 1 covers a nudge as well: one Escape during a nudge cancels it and nothing else (K-01, K-08).
+
+### Keyboard Router
+
+The only `keydown`/`keyup` listener (I9). It lives in `useGlobalShortcuts` (`src/features/shortcuts/useGlobalShortcuts.ts`, the file on the listener allowlist in `eslint.config.js`), mounted once by `App`. The shortcut registry (`src/features/shortcuts/registry.ts`) is a table of key, action and hint, without a listener of its own. A `keydown` is routed in a fixed order:
+
+1. **Editable focus** (`isEditableTarget`): only bindings with `bypassEditable` (K-09). The tool never sees the key.
+2. **The active tool.** Escape is never offered. Otherwise `sendKeyToActiveTool` (`input/activeTool.ts`) asks `capturesKey(state, { key, mods })`; a captured key goes to the tool as `key-down`, auto-repeat included (`repeat: true`). If the tool took it — its state changed or it is still busy — the key is `preventDefault`ed and goes no further. A captured key the tool leaves in `idle` as the same object (an arrow key with nothing to nudge) falls through.
+3. **The registry bindings**, first match wins, with the repeat filter: an auto-repeated `keydown` runs no binding. `canvas.escape` calls the Escape Ladder.
+
+A `keyup` goes only to a busy tool that captures the key, wherever the focus is, so a held-key gesture always ends. A key-up of a key the tool no longer holds — after a cancel — finds it in `idle` and goes nowhere.
+
+Overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
 
@@ -204,7 +217,7 @@ anything else ───────────────────► stay
 - The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
 - The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
 - The draft is `moveDraftAtom` (`src/store/atoms/gestures/move.ts`), `moveDraftOf(state)` over Select's state atom: `{ ids, dx, dy, selection? }`, non-null only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the draft is live. The draft freezes commands (G-01).
-- `drag-start` stays a press while another freezing draft (a nudge of the old hook) is live, so two drafts never fork (S-16).
+- `drag-start` stays a press while another freezing draft is live, so two drafts never fork (S-16). In the app a press during a nudge never gets that far: the dispatcher ignores a `down` while the tool is busy (K-12).
 
 ### Resize (`resizeFragment.ts`, embedded in Select)
 
@@ -260,10 +273,11 @@ nudging ──down, drag, hover, …─► stay                                 
 
 - **Keys.** `capturesKey` (`nudgeCapturesKey`) is true for `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight` in `idle` and in `nudging`, and false in every pointer state, below the threshold included: one gesture at a time (K-11). Escape is never captured; it arrives as `cancel`. In `idle` an arrow key with nothing to move returns the same state object, so the router can tell the key was not used.
 - **Step.** 1 per key-down, Shift 10, Alt 0.1, Shift wins over Alt; modifiers are read from each key-down. Auto-repeat accumulates into the same run.
-- **Store reads.** The first arrow key-down reads the selection filtered to _Selectable Shapes_ (the _Nudge Set_) and refuses to start while any gesture draft is live (`anyGestureDraftActiveAtom`, for the old hooks' written drafts). Later key events read nothing; the Nudge Set stays frozen for the run (I11).
-- **Draft.** `nudgeToolDraftAtom` (`src/store/atoms/gestures/nudgeTool.ts`), `nudgeDraftOf(state)` over the tool state atoms: `{ ids, dx, dy }`, non-null only in `nudging`. It is a _Translation Draft_ registered as the `nudgeTool` adapter right after the old hook's written `nudge` adapter; it freezes commands (G-01) and `ShapeRenderer` adds its offset. Only the active tool can be nudging, because `switchTool` cancels a busy tool first.
+- **Store reads.** The first arrow key-down reads the selection filtered to _Selectable Shapes_ (the _Nudge Set_) and refuses to start while any gesture draft is live (`anyGestureDraftActiveAtom`, such as an open Paint Preview). Later key events read nothing; the Nudge Set stays frozen for the run (I11).
+- **Draft.** `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`), `nudgeDraftOf(state)` over the tool state atoms: `{ ids, dx, dy }`, non-null only in `nudging`. It is a _Translation Draft_ registered as the `nudge` adapter after `move`; it freezes commands (G-01) and `ShapeRenderer` adds its offset. Only the active tool can be nudging, because `switchTool` cancels a busy tool first.
 - **Commit.** One `moveSelectionCommand` once the last held arrow key is up, none for a zero delta (K-07). The tool stays active, a one-shot draw tool included.
-- **Cancel.** Commits nothing: the press decided no selection (K-08, I6). Key-ups after a cancel find the tool in `idle` and do nothing.
+- **Cancel.** Escape, a window blur, a hidden tab and a tool switch (K-13) cancel; the nudge commits nothing: no press decided a selection (K-08, I6). Key-ups after a cancel find the tool in `idle` and do nothing.
+- **Input.** The Keyboard Router sends the key events (§ Keyboard Router), the dispatcher the cancels. While nudging the tool is busy, so the dispatcher ignores a `down` until its `up` (K-12).
 
 ### Select (`select.ts`)
 

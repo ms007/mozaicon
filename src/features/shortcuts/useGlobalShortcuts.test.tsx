@@ -4,11 +4,15 @@ import { type PropsWithChildren } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
+import { sendToolEvent } from '@/features/canvas/input/applyTransition'
+import { rectTool } from '@/features/toolbar/tools/rect'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { draftShapeAtom } from '@/store/atoms/draft'
+import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
+import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
 import { countUndoSteps } from '@/test/history'
+import { down, dragStart } from '@/test/toolEvents'
 import type { Icon, RectShape } from '@/types/shapes'
 
 import { createCanvasBindings } from '../canvas/bindings'
@@ -59,6 +63,10 @@ function fireKey(key: string, opts: Partial<KeyboardEventInit> & { target?: Even
   }
   window.dispatchEvent(event)
   return event
+}
+
+function fireKeyUp(key: string, init: Partial<KeyboardEventInit> = {}) {
+  window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, ...init }))
 }
 
 function setup(opts?: { bindings?: ShortcutBinding[]; doc?: Icon }) {
@@ -315,27 +323,16 @@ describe('useGlobalShortcuts', () => {
     expect(store.get(activeToolAtom)).toBe('select')
   })
 
-  it('pressing Escape mid-drag cancels the draft without clearing the tool', () => {
-    const draft: RectShape = {
-      type: 'rect',
-      id: '__draft__',
-      name: 'Rect',
-      visible: true,
-      locked: false,
-      x: 0,
-      y: 0,
-      width: 5,
-      height: 5,
-      fill: '#000',
-      corners: DEFAULT_CORNERS,
-    }
+  it('pressing Escape mid-drag cancels the draw without clearing the tool', () => {
     const { store } = setup()
     switchTool(store, 'rect')
-    store.set(draftShapeAtom, draft)
+    sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
+    sendToolEvent(store, rectTool, dragStart([1, 1], [8, 8]), { oneShot: true })
+    expect(store.get(drawToolDraftAtom)).not.toBeNull()
 
     fireKey('Escape')
 
-    expect(store.get(draftShapeAtom)).toBeNull()
+    expect(store.get(drawToolDraftAtom)).toBeNull()
     expect(store.get(activeToolAtom)).toBe('rect')
   })
 
@@ -433,5 +430,128 @@ describe('useGlobalShortcuts', () => {
 
       expect(countUndoSteps(store)).toBe(1)
     })
+  })
+})
+
+describe('the keyboard router', () => {
+  const doc = { ...emptyDoc, shapes: [makeRect('a')] }
+
+  function setupWithSelection() {
+    const result = setup({ doc })
+    result.store.set(restoreSelectionAtom, ['a'])
+    return result
+  }
+
+  it('K-06: an arrow key goes to the active tool, which starts a nudge', () => {
+    const { store } = setupWithSelection()
+
+    const event = fireKey('ArrowRight')
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
+  })
+
+  it('K-07: the key up reaches the busy tool, which commits the nudge', () => {
+    const { store } = setupWithSelection()
+
+    fireKey('ArrowRight')
+    fireKeyUp('ArrowRight')
+
+    expect(store.get(nudgeDraftAtom)).toBeNull()
+    expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ x: 1, y: 0 })
+    expect(countUndoSteps(store)).toBe(1)
+  })
+
+  it('G-08: auto-repeat skips the repeat filter when the tool captures the key', () => {
+    const { store } = setupWithSelection()
+
+    fireKey('ArrowRight')
+    fireKey('ArrowRight', { repeat: true })
+
+    expect(store.get(nudgeDraftAtom)).toMatchObject({ dx: 2 })
+  })
+
+  it('K-09: an arrow key from an editable target never reaches the tool', () => {
+    const { store } = setupWithSelection()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    try {
+      const event = fireKey('ArrowRight', { target: input })
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(store.get(nudgeDraftAtom)).toBeNull()
+    } finally {
+      input.remove()
+    }
+  })
+
+  it('a key the tool captures never reaches a binding', () => {
+    const run = vi.fn()
+    const { store } = setup({
+      doc,
+      bindings: [{ id: 'test.arrow', key: 'ArrowRight', label: 'Arrow', hint: '→', run }],
+    })
+    store.set(restoreSelectionAtom, ['a'])
+
+    fireKey('ArrowRight')
+
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('a key the tool captures but leaves idle falls through to the bindings', () => {
+    const run = vi.fn()
+    setup({
+      doc,
+      bindings: [{ id: 'test.arrow', key: 'ArrowRight', label: 'Arrow', hint: '→', run }],
+    })
+
+    fireKey('ArrowRight')
+
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('K-01: one Escape while nudging cancels the nudge and nothing else', () => {
+    const { store } = setupWithSelection()
+
+    fireKey('ArrowRight')
+    fireKey('Escape')
+    fireKeyUp('ArrowRight')
+
+    expect(store.get(nudgeDraftAtom)).toBeNull()
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('K-11: an arrow key during a press below the threshold does nothing', () => {
+    const { store } = setupWithSelection()
+    switchTool(store, 'rect')
+    sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
+
+    const event = fireKey('ArrowRight')
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(store.get(nudgeDraftAtom)).toBeNull()
+  })
+
+  it('K-13: a tool hotkey while nudging cancels the nudge, then switches', () => {
+    const { store } = setupWithSelection()
+
+    fireKey('ArrowRight')
+    fireKey('r')
+    fireKeyUp('ArrowRight')
+
+    expect(store.get(activeToolAtom)).toBe('rect')
+    expect(store.get(nudgeDraftAtom)).toBeNull()
+    expect(store.get(activeIconAtom).shapes[0]).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('removes the keyup listener on unmount', () => {
+    const { store, unmount } = setupWithSelection()
+    fireKey('ArrowRight')
+    unmount()
+
+    fireKeyUp('ArrowRight')
+
+    expect(store.get(nudgeDraftAtom)).not.toBeNull()
   })
 })

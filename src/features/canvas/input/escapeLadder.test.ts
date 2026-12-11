@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { draftShapeAtom } from '@/store/atoms/draft'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
+import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { resizeDraftAtom } from '@/store/atoms/resize-draft'
@@ -17,7 +19,7 @@ import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
-import { down, dragStart } from '@/test/toolEvents'
+import { down, dragStart, keyDown } from '@/test/toolEvents'
 
 import { sendToolEvent, toolStateAtom } from './applyTransition'
 import { runEscapeLadder } from './escapeLadder'
@@ -130,10 +132,8 @@ describe("the dispatcher's Escape ladder", () => {
       expect(countUndoSteps(store)).toBe(1)
       expect(peekUndo(store).selection).toEqual(['s1'])
     })
-  })
 
-  describe('interim rung: a draft of an old hook → cancelGesturesAtom', () => {
-    it('clears marquee draft without clearing selection', () => {
+    it('S-07: cancels a marquee and keeps the selection', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1'])
       seedMarquee(store, {
@@ -151,17 +151,31 @@ describe("the dispatcher's Escape ladder", () => {
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
 
-    it('clears active draw draft without clearing selection or tool', () => {
+    it('K-08: cancels a nudge of Select and nothing else, the selection stays', () => {
       const { store, escape } = setup()
-      switchTool(store, 'rect')
-      store.set(selectShapesCommand, ['s1'])
-      store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 2, y: 2, width: 8, height: 6 }))
+      seedSelection(store, ['s1'])
+      sendToolEvent(store, selectTool, keyDown('ArrowRight'), { oneShot: false })
+      expect(store.get(nudgeDraftAtom)).not.toBeNull()
 
       escape.run()
 
-      expect(store.get(draftShapeAtom)).toBeNull()
-      expect(store.get(activeToolAtom)).toBe('rect')
+      expect(store.get(nudgeDraftAtom)).toBeNull()
+      expect(store.get(activeIconAtom)).toBe(testDoc)
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+      expect(countUndoSteps(store)).toBe(0)
+    })
+
+    it('K-08: cancels a nudge of Rect and keeps the tool active', () => {
+      const { store, escape } = setup()
+      seedSelection(store, ['s1'])
+      switchTool(store, 'rect')
+      sendToolEvent(store, rectTool, keyDown('ArrowRight'), { oneShot: true })
+
+      escape.run()
+
+      expect(store.get(nudgeDraftAtom)).toBeNull()
+      expect(store.get(activeToolAtom)).toBe('rect')
+      expect(store.get(activeIconAtom)).toBe(testDoc)
     })
   })
 

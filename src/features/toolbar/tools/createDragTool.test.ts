@@ -3,17 +3,18 @@ import { describe, expect, it } from 'vitest'
 
 import type { CanvasEvent } from '@/features/canvas/input/events'
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedNudge } from '@/test/fixtures/nudge'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { cancel, down, drag, dragStart, drive, hover, NO_MODS, up } from '@/test/toolEvents'
 
 import { rectTool } from './rect'
+import { selectTool } from './select'
 
 const STYLES = { fill: '#123456', stroke: '#abcdef', strokeWidth: 2 }
 
@@ -258,7 +259,7 @@ describe('createDragTool (rect): drawing', () => {
   it('R-08: a commit swallowed by another freezing draft keeps a one-shot tool active', () => {
     const t = setup()
     startDrawing(t)
-    t.store.set(nudgeDraftAtom, { ids: ['existing'], dx: 1, dy: 0 })
+    seedNudge(t.store, selectTool, { ids: ['existing'], dx: 1, dy: 0 })
 
     const result = t.send(up([10, 9], { wasDrag: true }))
 

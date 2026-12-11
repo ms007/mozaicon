@@ -4,14 +4,12 @@ import { useRef } from 'react'
 import { CanvasStage } from '@/features/canvas/CanvasStage'
 import { canvasCursorAtom } from '@/features/canvas/input/activeTool'
 import { useCanvasDispatcher } from '@/features/canvas/input/useCanvasDispatcher'
-import { useNudgeKeyboard } from '@/features/canvas/useNudgeKeyboard'
 
 export function Artboard() {
   const artboardRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const cursor = useAtomValue(canvasCursorAtom)
   useCanvasDispatcher(artboardRef, svgRef)
-  useNudgeKeyboard()
 
   return (
     <div

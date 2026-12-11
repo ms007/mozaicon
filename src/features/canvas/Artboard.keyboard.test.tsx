@@ -114,10 +114,8 @@ describe('Artboard keyboard: the Escape ladder', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  // Change (§5.10): one Escape during a nudge cancels the nudge and nothing else.
-  // Today, with the listeners in App order, the nudge listener cancels first and
-  // the ladder then runs its next rung.
-  it('K-01: Escape while nudging cancels the nudge and also clears the selection today', () => {
+  // Changed (§5.10): one Escape during a nudge cancels the nudge and nothing else.
+  it('K-01: Escape while nudging cancels the nudge and nothing else', () => {
     const h = setup(['a'], 'select', { shortcutsAround: true })
     keyDown('ArrowRight')
     expect(h.store.get(nudgeDraftAtom)).not.toBeNull()
@@ -130,12 +128,11 @@ describe('Artboard keyboard: the Escape ladder', () => {
       [0, 0],
       [10, 10],
     ])
-    expect(h.store.get(selectedIdsAtom)).toEqual([])
-    expect(countUndoSteps(h.store)).toBe(1)
-    expect(peekUndo(h.store).selection).toEqual(['a'])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('K-01: Escape while nudging with Rect active cancels the nudge and also switches to Select today', () => {
+  it('K-01: Escape while nudging with Rect active cancels the nudge and keeps Rect', () => {
     const h = setup(['a'], 'rect', { shortcutsAround: true })
     keyDown('ArrowRight')
 
@@ -143,22 +140,22 @@ describe('Artboard keyboard: the Escape ladder', () => {
     keyUp('ArrowRight')
 
     expect(h.store.get(nudgeDraftAtom)).toBeNull()
-    expect(h.store.get(activeToolAtom)).toBe('select')
+    expect(h.store.get(activeToolAtom)).toBe('rect')
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(positions(h)[0]).toEqual([0, 0])
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('K-01: with the shortcut listener registered first, the interim rung absorbs the Escape', () => {
-    const h = setup(['a'])
+  it('K-01: the next Escape after a cancelled nudge runs the next rung', () => {
+    const h = setup(['a'], 'rect')
     keyDown('ArrowRight')
 
     pressKey('Escape')
     keyUp('ArrowRight')
+    pressKey('Escape')
 
-    expect(h.store.get(nudgeDraftAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(positions(h)[0]).toEqual([0, 0])
-    expect(countUndoSteps(h.store)).toBe(0)
   })
 
   it('K-02: Escape with no tool busy and Rect active switches to Select and keeps the selection', () => {
@@ -605,61 +602,61 @@ describe('Artboard keyboard: one gesture at a time', () => {
     keyUp('ArrowRight')
   })
 
-  // Change (§5.10): arrow keys during a press below the threshold do nothing.
-  it('K-11: an arrow key during a Rect press below the threshold starts a nudge today, and the freeze swallows the draw', () => {
+  // Changed (§5.10): arrow keys during a press below the threshold do nothing.
+  it('K-11: an arrow key during a Rect press below the threshold does nothing, and the draw commits', () => {
     const h = setup(['a'], 'rect')
 
     h.down(EMPTY)
-    keyDown('ArrowRight')
+    const event = keyDown('ArrowRight')
 
-    expect(h.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
+    expect(event?.defaultPrevented).toBe(false)
+    expect(h.store.get(nudgeDraftAtom)).toBeNull()
 
     h.up(EMPTY)
     keyUp('ArrowRight')
 
-    expect(h.store.get(activeIconAtom).shapes.map((s) => s.id)).toEqual(['a', 'b'])
-    expect(positions(h)[0]).toEqual([1, 0])
-    expect(h.store.get(activeToolAtom)).toBe('rect')
+    expect(h.store.get(activeIconAtom).shapes).toHaveLength(3)
+    expect(positions(h)[0]).toEqual([0, 0])
     expect(countUndoSteps(h.store)).toBe(1)
   })
 
-  it('K-11: an arrow key during a press on a shape below the threshold starts a nudge today', () => {
+  it('K-11: an arrow key during a press on a shape below the threshold does nothing, and the click commits', () => {
     const h = setup(['a'])
     const target = shapeB(h)
 
     h.fire(target, 'pointerdown', ON_B)
     keyDown('ArrowRight')
 
-    expect(h.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
+    expect(h.store.get(nudgeDraftAtom)).toBeNull()
 
     h.fire(target, 'pointerup', ON_B, { buttons: 0 })
     keyUp('ArrowRight')
 
-    expect(positions(h)[0]).toEqual([1, 0])
-    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(positions(h)[0]).toEqual([0, 0])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
     expect(countUndoSteps(h.store)).toBe(1)
   })
 
-  // Change (§5.10, K-12): a down while nudging does nothing until its up.
-  it('K-12: a Rect press while nudging shows its draft today, and the freeze swallows its commit', () => {
+  // Changed (§5.10, K-12): a down while nudging does nothing until its up.
+  it('K-12: a Rect press while nudging does nothing, and the nudge commits', () => {
     const h = setup(['a'], 'rect')
 
     keyDown('ArrowRight')
     drawPastThreshold(h)
 
-    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.capture.setCapture).not.toHaveBeenCalled()
 
     h.up(PAST_THRESHOLD)
     keyUp('ArrowRight')
 
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(h.store.get(activeIconAtom).shapes.map((s) => s.id)).toEqual(['a', 'b'])
     expect(positions(h)[0]).toEqual([1, 0])
     expect(h.store.get(activeToolAtom)).toBe('rect')
     expect(countUndoSteps(h.store)).toBe(1)
   })
 
-  it('K-12: a press on a shape while nudging moves nothing, and the freeze swallows its click today', () => {
+  it('K-12: a press on a shape while nudging does nothing, and the nudge commits', () => {
     const h = setup(['a'])
     const target = shapeB(h)
 
@@ -681,7 +678,7 @@ describe('Artboard keyboard: one gesture at a time', () => {
     expect(countUndoSteps(h.store)).toBe(1)
   })
 
-  it('K-12: a marquee while nudging shows its rectangle today, and the freeze swallows its commit', () => {
+  it('K-12: a marquee while nudging does nothing, and the nudge commits', () => {
     const h = setup(['a'])
 
     keyDown('ArrowRight')
@@ -689,15 +686,24 @@ describe('Artboard keyboard: one gesture at a time', () => {
     h.move([2, 2])
     h.frames.flush()
 
-    expect(h.store.get(marqueeDraftAtom)).not.toBeNull()
+    expect(h.store.get(marqueeDraftAtom)).toBeNull()
 
     h.up([2, 2])
     keyUp('ArrowRight')
 
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
     expect(positions(h)[0]).toEqual([1, 0])
     expect(countUndoSteps(h.store)).toBe(1)
+  })
+
+  it('K-12: a press after the nudge has ended starts a gesture again', () => {
+    const h = setup(['a'], 'rect')
+
+    keyDown('ArrowRight')
+    keyUp('ArrowRight')
+    drawPastThreshold(h)
+
+    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
   })
 })
 
@@ -734,19 +740,31 @@ describe('Artboard keyboard: a hotkey while a tool is busy', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  // Change (§5.10, K-13): a tool switch during a nudge cancels it first.
-  it('K-13: R while nudging switches to Rect today, and the nudge commits on its key up', () => {
+  // Changed (§5.10, K-13): a tool switch during a nudge cancels it first.
+  it('K-13: R while nudging cancels the nudge, then switches to Rect', () => {
     const h = setup(['a'])
 
     keyDown('ArrowRight')
     pressKey('r')
 
     expect(h.store.get(activeToolAtom)).toBe('rect')
-    expect(h.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
+    expect(h.store.get(nudgeDraftAtom)).toBeNull()
 
     keyUp('ArrowRight')
 
-    expect(positions(h)[0]).toEqual([1, 0])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(positions(h)[0]).toEqual([0, 0])
+    expect(countUndoSteps(h.store)).toBe(0)
+  })
+
+  it('K-13: V while nudging with Rect cancels the nudge, then switches to Select', () => {
+    const h = setup(['a'], 'rect')
+
+    keyDown('ArrowRight')
+    pressKey('v')
+    keyUp('ArrowRight')
+
+    expect(h.store.get(activeToolAtom)).toBe('select')
+    expect(positions(h)[0]).toEqual([0, 0])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 })

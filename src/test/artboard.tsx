@@ -126,7 +126,7 @@ export type ArtboardOptions = {
   // Extra shortcut bindings next to the canvas and toolbar ones.
   bindings?: ShortcutBinding[]
   // Mount the shortcut listener around the Artboard, as App does, instead of
-  // before it. That flips which window keydown listener registers first.
+  // before it.
   shortcutsAround?: boolean
 }
 

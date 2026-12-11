@@ -42,13 +42,13 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Click-Fallback** — What a sub-threshold (< 3 screen px) pointer down/up does instead of the gesture: draw inserts a default-size shape, select clears (Shift: no-op), move runs click-to-select semantics. See [`gestures.md`](./gestures.md).
 
-**Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` on key-up. A fragment of Select and of every drag tool; the tool stays active. See [`tools.md`](./tools.md). Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
+**Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` on key-up. A fragment of Select and of every drag tool; the tool stays active. The _Keyboard Router_ feeds it. See [`tools.md`](./tools.md). Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
 
 **Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` / `translationGestureOver` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
 **Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
-**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written. The tools' Nudge Draft (`nudgeToolDraftAtom`) is derived from their `nudging` state; `nudgeDraftAtom` is still written by `useNudgeKeyboard` until the keyboard router drives nudge.
+**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written. The Nudge Draft is derived from the tools' `nudging` state, never written.
 
 **Gesture Sampler** — The per-gesture helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and frame-throttles draft writes to ≤1 per animation frame. See [`gestures.md`](./gestures.md).
 
@@ -56,7 +56,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and every pointer gesture of the Select tool: marquee, click and move, resize. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
 
-**Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, cancel an old hook's gesture draft (interim), switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
+**Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
 **CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
 
@@ -69,6 +69,8 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 **Tool Transition** — A new tool state plus the commits to apply after writing it (`to`, `stay`, `commit`). The transition applier writes the state first, then the commits in order, then runs the one-shot compare. Replaces _ToolCtx_.
 
 **Gesture Fragment** — The states, transitions, derived draft and cancel rule of one gesture, embedded in one or more tools; e.g. the draw fragment (`pressing`, `drawing`) of every drag tool. See [`tools.md`](./tools.md) § Gesture Fragments.
+
+**Keyboard Router** — The only `keydown`/`keyup` listener (`useGlobalShortcuts`). It routes a key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
 
 **Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input. Distinct from _Frozen_: a press is busy but not frozen.
 

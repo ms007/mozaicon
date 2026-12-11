@@ -6,22 +6,29 @@ paths:
 
 # Keyboard Shortcuts
 
+Read @docs/tools.md § Keyboard Router before touching key handling.
+
 ## Non-negotiables
 
-- **One-shot shortcuts go through the registry**
-  (`src/features/shortcuts/registry.ts`). Don't add a `keydown` listener
-  for them.
-- **A held-key Gesture (like Nudge) owns its `keydown`/`keyup` listener**,
-  and its file must be on the allowlist in `eslint.config.js`. ESLint
-  rejects the listener anywhere else. Component-local `onKeyDown`/`onKeyUp`
-  props are fine. See @docs/gestures.md § Nudge.
-- **Escape is the dispatcher's priority ladder** (`runEscapeLadder` in
+- **One keyboard router.** `useGlobalShortcuts`
+  (`src/features/shortcuts/useGlobalShortcuts.ts`, on the allowlist in
+  `eslint.config.js`) is the only `keydown`/`keyup` listener. It routes
+  editable focus → `bypassEditable` bindings, then the active tool through
+  `capturesKey`, then the registry bindings with the repeat filter. Never add
+  another listener. Component-local `onKeyDown`/`onKeyUp` props are fine.
+- **One-shot shortcuts are bindings** in a binding table (key, action, hint;
+  `src/features/shortcuts/registry.ts`), with no listener of their own.
+- **No held-key exception.** A held-key gesture (like Nudge) is a tool
+  fragment that captures its keys through `capturesKey`; the router sends
+  it `key-down` (repeats included) and, while busy, `key-up`. See
+  @docs/tools.md § Nudge.
+- **Escape is the dispatcher's ladder** (`runEscapeLadder` in
   `src/features/canvas/input/escapeLadder.ts`) with early return after the
-  first matching rung (busy tool → interim old-hook gesture draft → active
-  tool → selection). `canvas.escape` only calls it and keeps no rung of its
-  own. Never combine rungs in one press. See @docs/gestures.md § Cancellation
-  & Escape Priority.
+  first matching rung (busy tool → active tool → selection). It is never
+  offered to a tool as a key. `canvas.escape` only calls it and keeps no rung
+  of its own. Never combine rungs in one press. See @docs/gestures.md
+  § Cancellation & Escape Priority.
 - **Overlay primitives intercept Escape locally** (e.g. the Color Picker
-  popover) and must `stopPropagation()` so the `window`-level ladder is never
+  popover) and must `stopPropagation()` so the `window`-level router is never
   reached — closing an overlay must not deactivate the tool or clear the
   selection. See @docs/gestures.md § Overlay Escape interception.
