@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { CanvasStage } from '@/features/canvas/CanvasStage'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedDraw } from '@/test/fixtures/draw'
 import { renderWithStore } from '@/test/renderWithStore'
 import type { Icon } from '@/types/shapes'
 
@@ -81,26 +81,14 @@ describe('CanvasStage', () => {
     expect(svg?.getAttribute('overflow')).toBe('visible')
   })
 
-  it('renders draft shape and selection overlay bbox when draftShapeAtom is set', () => {
+  it('renders the draw draft and its selection overlay bbox', () => {
     const { container } = renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
       store.set(activeIconAtom, { ...seededDoc, shapes: [] })
-      store.set(draftShapeAtom, {
-        type: 'rect',
-        id: '__draft__',
-        name: 'Rect',
-        visible: true,
-        locked: false,
-        x: 2,
-        y: 2,
-        width: 8,
-        height: 6,
-        fill: '#000',
-        corners: DEFAULT_CORNERS,
-      })
+      seedDraw(store, { x: 2, y: 2, width: 8, height: 6 })
     })
 
     expect(container.querySelectorAll('rect:not([data-testid="pixel-grid"])')).toHaveLength(2)
-    expect(container.querySelector('rect[fill="#000"]')).not.toBeNull()
+    expect(container.querySelector('rect[x="2"][y="2"][width="8"][height="6"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="selection-overlay"]')).not.toBeNull()
   })
 

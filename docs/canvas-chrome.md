@@ -32,18 +32,18 @@ Artboard and Canvas share `bg-card` and read as one raised surface; the surround
 
 `src/features/canvas/Artboard.tsx`
 
-The gesture-origin surface. A `<div>` that frames the canvas with padding and owns the tool lifecycle, pointer bridge, pointer capture, and the active tool's cursor class. A pointer press anywhere inside the Artboard — including the padding ring — begins a background gesture: Drag-to-Draw when a draw tool is active, Drag-to-Select (marquee) when no tool is active. Coordinates map through the canvas CTM (`screenToViewBox`) and are used unclamped; out-of-viewBox values in the padding produce off-canvas geometry, consistent with resize and move.
+The gesture-origin surface. A `<div>` that frames the canvas with padding. The **Canvas Input Dispatcher** (`src/features/canvas/input/`, see [`tools.md`](./tools.md) § Canvas Input Dispatcher) listens on it, captures the pointer on it and sets its cursor; the Artboard only mounts the dispatcher (`useCanvasDispatcher`). A press on the Artboard itself — the padding ring included — or inside the `<svg>` is a canvas press: Drag-to-Draw when a draw tool is active, Drag-to-Select (marquee) when Select is active. A press on chrome inside the Artboard never is. Coordinates map through the canvas CTM and are used unclamped; out-of-viewBox values in the padding produce off-canvas geometry, consistent with resize and move.
 
 ```
-bg-card  rounded-xl  p-[calc(512px/24)]  cursor class from active tool
+bg-card  rounded-xl  p-[calc(512px/24)]  style.cursor from the active tool's cursor(state)
 ```
 
 - **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the `bg-muted` page.
 - **`rounded-xl`** (10px) — the only DS-sanctioned use of this radius token. See [`design-tokens.md`](./design-tokens.md) → Radii.
 - No border, no shadow.
-- **Cursor class** — applied to the Artboard div so it covers the padding; the canvas SVG inherits it. `cursor-move` during a move gesture wins over the tool cursor.
+- **Cursor** — `cursor(state)` of the active tool (`canvasCursorAtom`), set inline on the Artboard div so it covers the padding; the canvas SVG inherits it. Rect returns `crosshair`. Select returns `default`, and the handle's resize cursor while a handle is pressed or resizing, because the pointer capture on the Artboard hides the handle's own CSS cursor; in `idle` the handles' CSS cursors apply.
 
-The Artboard creates the canvas ref and renders `CanvasStage` as its child, threading the ref as a prop. `CanvasStage` is a pure renderer of the `<svg>` and its layers — it owns no bridge, no tool lookup, and no cursor class.
+The Artboard creates the canvas ref and renders `CanvasStage` as its child, threading the ref as a prop. `CanvasStage` is a pure renderer of the `<svg>` and its layers — it owns no listener, no tool lookup, and no cursor.
 
 The app shell mounts it in `App.tsx`:
 
@@ -102,14 +102,17 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 
 **Outside the SVG** (app-space chrome):
 
-- Artboard (gesture-origin `<div>`, owns pointer bridge + cursor)
+- Artboard (gesture-origin `<div>`; the dispatcher listens on it and sets the cursor)
 - Future chrome: rulers, zoom HUD, pixel inspector
 
 Chrome that frames or annotates the canvas mounts as a sibling or ancestor of the `<svg>` under the Artboard — never inside it. This keeps the SVG a pure projection of the icon coordinate system.
 
-### Stop-propagation invariant for interactive chrome
+### The dispatcher decides what is canvas
 
-Because the Artboard is the gesture-origin surface, any interactive chrome mounted as a sibling of the `<svg>` inside the Artboard **must** call `e.stopPropagation()` on `pointerdown`. Without this, a click on chrome (a ruler grab handle, a zoom control) would bubble up to the Artboard and be misinterpreted as a canvas background gesture. Shapes and resize handles already follow this pattern — future chrome must do the same.
+The dispatcher's `pointerdown` listener runs in the capture phase on the Artboard, before any handler of the chrome, so a `stopPropagation()` in the chrome protects nothing. Instead the dispatcher treats a press as canvas only when `isCanvasTarget(target)` holds: the target is the Artboard `div` itself or lies inside the `<svg>` (`input/hitTest.ts`). Any other press inside the Artboard is chrome and is ignored entirely — no capture, no event, no stop (G-07). Canvas-is-SVG keeps chrome out of the `<svg>`, so new chrome is not canvas by default and needs no opt-out.
+
+- **Interactive chrome** inside the Artboard needs nothing: its presses never reach a tool.
+- **Non-interactive chrome** laid over the Artboard sets `pointer-events: none`, as the Pixel Grid does, so presses fall through to the canvas below.
 
 ### `overflow="visible"` soft invariant
 
@@ -123,4 +126,4 @@ Placeholder for surfaces that annotate or frame the canvas without being part of
 - **Zoom HUD** — current zoom level / viewport indicator.
 - **Pixel inspector** — color and coordinate readout under the pointer.
 
-All mount outside the `<svg>`, as siblings under the Artboard, respecting the Canvas-is-SVG invariant and the stop-propagation invariant (each must call `e.stopPropagation()` on `pointerdown`). Add documentation for each here as it lands.
+All mount outside the `<svg>`, as siblings under the Artboard, respecting the Canvas-is-SVG invariant. Interactive chrome needs no opt-out (the dispatcher ignores presses outside the `<svg>`); non-interactive chrome over the canvas sets `pointer-events: none`. Add documentation for each here as it lands.

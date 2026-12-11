@@ -20,7 +20,7 @@ This document describes how we test Mozaicon: what to test where, patterns for S
        │  Component (RTL)│   property editors, toolbar, dialogs
        └─────────────────┘
     ┌───────────────────────┐
-    │   Atom / Command      │   store logic, undo/redo, selection
+    │   Atom / Command      │   store logic, undo/redo, selection, tools
     └───────────────────────┘
   ┌─────────────────────────────┐
   │   Pure lib/ (Vitest)        │   geometry, path math, serialize
@@ -124,6 +124,14 @@ Translating old stack assertions without weakening them:
 
 The walking helpers throw while a Gesture is active (undo is frozen) or a Live Edit is open (undo would commit it). End the Gesture first, or assert through `canUndoAtom` there. They also throw if the undo/redo round trip does not land on the state they started from.
 
+### Tool Reducers
+
+A tool is a reducer over its state ([`tools.md`](./tools.md)), so its logic is tested without React or DOM: send `CanvasEvent`s against a real Jotai store and assert the tool state, the derived drafts and the store. `src/test/toolEvents.ts` builds the events (`down`, `dragStart`, `drag`, `up`, `hover`, `keyDown`, `keyUp`, `cancel`) and `drive(tool, store)` sends them through the transition applier (`sendToolEvent`). One test per edge of the state diagram, with the inventory row ID in its name (`it('S-34: …')`). References: `src/features/toolbar/tools/select.test.ts`, `createDragTool.test.ts`.
+
+- **Contract.** `src/features/toolbar/tools/toolContract.test.ts` runs I4 to I6 over every tool in `TOOL_REGISTRY`, with hand-written and `fast-check` event sequences. A new tool is picked up without a new test.
+- **Drafts in store and component tests.** A test that needs a live draft puts a tool into the drafting state with a fixture in `src/test/fixtures/`: `seedDraw`, `seedMove`, `seedResize`, `seedMarquee`, `seedNudge`. Drafts are derived, so there is no draft atom to write.
+- **Dispatcher.** `src/features/canvas/input/dispatcher.test.ts` drives `attachCanvasDispatcher` with DOM events and an injected `FrameScheduler`.
+
 ## Layer 3: Components
 
 **Rule: test the logic, not the markup.** A component test earns its place by covering what the component _decides_: what a user action changes in the store, what state it shows, what it enables or disables. Assert **observable behavior** (store state changed, text appeared, control disabled), never implementation details (which atom was called) or markup (element nesting, class names, DOM structure). A test that breaks when the markup is restyled but the behaviour is unchanged is a wrong test. Don't chase coverage on markup-only components.
@@ -131,6 +139,21 @@ The walking helpers throw while a Gesture is active (undo is frozen) or a Live E
 Use `@testing-library/react` with a Jotai `Provider` wrapping tests.
 
 `renderWithStore(ui, seed?)` in `src/test/renderWithStore.tsx` renders inside a fresh store, runs the optional `seed` on it first, and returns the store with the RTL result. `renderHookWithStore` is the same for hooks. Drive the UI with `userEvent`; `src/features/properties/PropertiesPanel.test.tsx` is the reference.
+
+### Artboard Harness
+
+Canvas input is characterized through the rendered Artboard with real pointer and key events, not through the hooks behind it. `src/test/artboard.tsx` holds the shared harness:
+
+| Helper                                     | Use                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderArtboard(seed?, beside?, options?)` | Renders the Artboard plus the canvas and toolbar shortcuts in a fresh store, and `beside` (e.g. the Properties panel) next to it. Mocks the CTM, pointer capture and animation frames, and returns `down`/`move`/`up`/`cancel`/`fire` helpers. `options.bindings` adds shortcut bindings; `options.shortcutsAround` mounts the shortcut listener (the Keyboard Router) around the Artboard as `App` does. |
+| `firePointer(el, type, init?)`             | Dispatches a `PointerEvent` (primary button, `pointerId` 1 by default).                                                                                                                                                                                                                                                                                                                                   |
+| `mockCapture(el)`                          | Replaces `setPointerCapture` / `releasePointerCapture` / `hasPointerCapture` with spies.                                                                                                                                                                                                                                                                                                                  |
+| `mockScreenCTM(svg, scale?)`               | `getScreenCTM` as a pure scale (`CTM_SCALE` 2), so client `(20, 20)` is viewBox `(10, 10)` exactly.                                                                                                                                                                                                                                                                                                       |
+| `mockAnimationFrames()`                    | Queues `requestAnimationFrame` callbacks. `flush()` runs one frame, `pending()` counts queued ones (the Gesture Sampler throttle).                                                                                                                                                                                                                                                                        |
+| `pressKey(key)`, `setVisibility`           | `keydown`+`keyup` on `window`; a `visibilitychange` to the given state.                                                                                                                                                                                                                                                                                                                                   |
+
+Characterization tests carry the row ID of the input spec in their name, e.g. `it('R-05: click below the threshold draws a 4x4 rect at the click point')`. The reference is `src/features/canvas/Artboard.draw.test.tsx`.
 
 A dispatch across a feature seam counts as observable behavior: `ExportSection` calling `performExport(doc, target)` _is_ the component's contract. Mock the seam module and assert the call — what happens behind the seam (filenames, pipeline, downloads) is verified in that module's own tests (`performExport.test.ts`), not re-tested through the component.
 
@@ -189,7 +212,7 @@ One spec per flow, e.g. `e2e/drag-to-draw.spec.ts`, `e2e/drag-to-move.spec.ts`, 
 A few setup-specific gotchas that bite every new spec:
 
 - **Mod shortcuts use `Control`, never `ControlOrMeta` or `Meta`.** The app resolves `mod` from the browser's reported platform (`src/features/shortcuts/match.ts`), not from the host OS. `devices['Desktop Chrome']` sets a Windows user agent, so the page sees `Windows` on every host and `mod` is Ctrl. `ControlOrMeta` follows the host OS instead and becomes Meta on macOS, which the app rejects. Press `Control+z`.
-- **Always activate the tool first.** `activeToolAtom` is `string | null` and starts `null`. Tools like `rect` are one-shot — they unset themselves after one drag. A direct pointerdown on the canvas without an active tool falls through to marquee-select, not draw. Use the `activateRectTool(page)` helper in `e2e/helpers.ts` (presses `r`) before any canvas pointer interaction that's meant to draw, and re-activate it between successive draws.
+- **Always activate the tool first.** `activeToolAtom` is a `ToolId` and starts as `'select'`. Tools like `rect` are one-shot — they switch back to Select after one drag. A direct pointerdown on empty canvas with Select active starts a marquee, not a draw. Use the `activateRectTool(page)` helper in `e2e/helpers.ts` (presses `r`) before any canvas pointer interaction that's meant to draw, and re-activate it between successive draws.
 - **Use the keyboard, not the toolbar button.** Tool palette buttons may move; keyboard shortcuts are stable.
 
 ## SVG-Specific Testing Tips

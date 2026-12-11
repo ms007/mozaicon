@@ -1,6 +1,8 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import type { Hit } from '@/features/canvas/input/events'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import type { Rect } from '@/lib/geometry/rect'
 import { scaleShape } from '@/lib/geometry/scale'
@@ -12,6 +14,7 @@ import { selectionBboxAtom } from '@/store/atoms/selection'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { countUndoSteps, peekUndo } from '@/test/history'
+import { down, dragStart, drive, up } from '@/test/toolEvents'
 import type { Icon, RectShape } from '@/types/shapes'
 
 const r1: RectShape = {
@@ -57,6 +60,8 @@ function makeStore(doc: Icon = twoRectDoc) {
   return store
 }
 
+const SE: { hit: Hit } = { hit: { kind: 'handle', position: 'se' } }
+
 function computeMultiDraft(shapes: RectShape[], anchor: Vec2, sx: number, sy: number) {
   const draft: Record<string, Rect> = {}
   for (const shape of shapes) {
@@ -76,10 +81,9 @@ describe('Multi-shape resize', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1', 'r2'])
 
-    const anchor = { x: 16, y: 16 }
-    const draft = computeMultiDraft([r1, r2], anchor, 1.5, 1.5)
-
-    store.set(resizeDraftAtom, draft)
+    const tool = drive(selectTool, store)
+    tool.send(down([16, 16], SE))
+    tool.send(dragStart([16, 16], [20, 20], SE))
 
     const value = store.get(resizeDraftAtom)
     expect(value).not.toBeNull()
@@ -156,13 +160,15 @@ describe('Multi-shape resize', () => {
 
   it('draft is cleared to null after commit', () => {
     const store = makeStore()
-    const anchor = { x: 2, y: 2 }
-    const draft = computeMultiDraft([r1, r2], anchor, 1.5, 1.5)
+    store.set(selectShapesCommand, ['r1', 'r2'])
+    const tool = drive(selectTool, store)
 
-    store.set(resizeDraftAtom, draft)
+    tool.send(down([16, 16], SE))
+    tool.send(dragStart([16, 16], [20, 20], SE))
     expect(store.get(resizeDraftAtom)).not.toBeNull()
 
-    store.set(resizeDraftAtom, null)
+    tool.send(up([20, 20], { wasDrag: true }))
     expect(store.get(resizeDraftAtom)).toBeNull()
+    expect(store.get(selectionBboxAtom)).toEqual({ x: 2, y: 2, width: 18, height: 18 })
   })
 })

@@ -1,11 +1,10 @@
-import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { SelectionOverlay } from '@/features/canvas/SelectionOverlay'
 import { CANVAS_SIZE } from '@/store/atoms/canvas'
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedDraw } from '@/test/fixtures/draw'
 import { makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore, type TestStore } from '@/test/renderWithStore'
 import type { Icon } from '@/types/shapes'
@@ -20,12 +19,10 @@ const testDoc: Icon = {
   ],
 }
 
-const svgRef = createRef<SVGSVGElement>()
-
 function renderOverlay(seed?: (store: TestStore) => void) {
   return renderWithStore(
     <svg>
-      <SelectionOverlay svgRef={svgRef} />
+      <SelectionOverlay />
     </svg>,
     seed,
   )
@@ -78,7 +75,7 @@ describe('SelectionOverlay', () => {
   it('tracks the draft shape bbox during drag-to-draw, with resize handles visible', () => {
     const { container } = renderOverlay((store) => {
       store.set(activeIconAtom, testDoc)
-      store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 3, y: 5, width: 9, height: 7 }))
+      seedDraw(store, { x: 3, y: 5, width: 9, height: 7 })
     })
 
     const overlay = container.querySelector('[data-testid="selection-overlay"]')

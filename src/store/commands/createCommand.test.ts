@@ -1,10 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { seedDraw, SOME_DRAW } from '@/test/fixtures/draw'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo, seedRedoStep } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
@@ -67,7 +67,7 @@ describe('createCommand', () => {
       icon: { ...doc, name },
     }))
     const store = makeStore()
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', name: 'Draft' }))
+    seedDraw(store, SOME_DRAW)
 
     store.set(renameCommand, 'Next')
 

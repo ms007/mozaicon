@@ -1,28 +1,60 @@
+import { useStore } from 'jotai'
 import { useEffect } from 'react'
+
+import { type KeyEvent, sendKeyToActiveTool } from '@/features/canvas/input/activeTool'
+import type { Modifiers } from '@/features/canvas/input/events'
 
 import { isEditableTarget, matches } from './match'
 import type { ShortcutBinding } from './registry'
 
-// Must be called exactly once, at the top of the React tree.
+function modsOf(event: KeyboardEvent): Modifiers {
+  return { shift: event.shiftKey, alt: event.altKey, meta: event.metaKey, ctrl: event.ctrlKey }
+}
+
+function runBinding(bindings: ShortcutBinding[], event: KeyboardEvent, inEditable: boolean): void {
+  if (event.repeat) return
+  for (const binding of bindings) {
+    if (!matches(event, binding)) continue
+    if (inEditable && !binding.bypassEditable) continue
+    event.preventDefault()
+    binding.run()
+    return
+  }
+}
+
+// The Keyboard Router (docs/tools.md § Keyboard Router), the only keydown/keyup
+// listener. Must be called exactly once, at the top of the React tree.
 export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
+  const store = useStore()
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.repeat) return
       const inEditable = isEditableTarget(event.target)
-
-      for (const binding of bindings) {
-        if (matches(event, binding)) {
-          if (inEditable && !binding.bypassEditable) continue
+      if (!inEditable && event.key !== 'Escape') {
+        const ev: KeyEvent = {
+          type: 'key-down',
+          key: event.key,
+          mods: modsOf(event),
+          repeat: event.repeat,
+        }
+        if (sendKeyToActiveTool(store, ev)) {
           event.preventDefault()
-          binding.run()
           return
         }
       }
+      runBinding(bindings, event, inEditable)
+    }
+
+    // A busy tool gets its key-up wherever the focus is, so a held-key gesture always ends.
+    function handleKeyUp(event: KeyboardEvent) {
+      sendKeyToActiveTool(store, { type: 'key-up', key: event.key, mods: modsOf(event) })
     }
 
     window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
     }
-  }, [bindings])
+  }, [store, bindings])
 }

@@ -1,4 +1,4 @@
-import type { Getter, PrimitiveAtom } from 'jotai'
+import type { Atom, Getter } from 'jotai'
 import { atom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 import { match } from 'ts-pattern'
@@ -6,7 +6,7 @@ import { match } from 'ts-pattern'
 import { type Rect, rectEqual } from '@/lib/geometry/rect'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
 
-import { drawAdapter } from './draw'
+import { drawToolAdapter } from './drawTool'
 import { marqueeAdapter } from './marquee'
 import { moveAdapter } from './move'
 import { nudgeAdapter } from './nudge'
@@ -20,39 +20,48 @@ export type DisplayContribution =
 
 export type GestureAdapter<D = unknown> = {
   name: string
-  draftAtom: PrimitiveAtom<D | null>
+  draftAtom: Atom<D | null>
   displayBbox?: (draft: D, get: Getter) => DisplayContribution
   blocksCommands?: boolean
 }
 
 // Order encodes display-bbox precedence: the first active adapter wins.
 // Marquee shows the live preview rect; Resize shows draft handles; Move
-// translates the static bbox; Nudge translates via arrow keys; Draw shows
+// translates the static bbox; Nudge translates via arrow keys; DrawTool shows
 // the growing shape; PaintPreview previews colour picks from the panel.
-export const gestureRegistry = [
-  marqueeAdapter,
-  resizeAdapter,
-  moveAdapter,
-  nudgeAdapter,
-  drawAdapter,
-  paintPreviewAdapter,
-] as readonly GestureAdapter[]
+//
+// Built on first read: tool drafts (marquee, drawTool) import their tool, whose
+// commands import createCommand and this module, so an adapter binding may
+// still be uninitialised while this module body runs.
+let adapters: GestureAdapter[] | null = null
+
+export function gestureRegistry(): readonly GestureAdapter[] {
+  adapters ??= [
+    marqueeAdapter,
+    resizeAdapter,
+    moveAdapter,
+    nudgeAdapter,
+    drawToolAdapter,
+    paintPreviewAdapter,
+  ] as GestureAdapter[]
+  return adapters
+}
 
 export const isAnyGestureActiveAtom = atom((get) =>
-  gestureRegistry.some(
+  gestureRegistry().some(
     (adapter) => adapter.blocksCommands !== false && get(adapter.draftAtom) !== null,
   ),
 )
 
-// "Is any gesture in progress at all", ignoring blocksCommands. The Escape
-// ladder uses this to cancel even non-blocking gestures (e.g. an armed
-// marquee), which isAnyGestureActiveAtom deliberately excludes.
+// "Is any gesture in progress at all", ignoring blocksCommands. A nudge refuses
+// to start while even a non-blocking draft (an open Paint Preview) is live,
+// which isAnyGestureActiveAtom deliberately excludes.
 export const anyGestureDraftActiveAtom = atom((get) =>
-  gestureRegistry.some((adapter) => get(adapter.draftAtom) !== null),
+  gestureRegistry().some((adapter) => get(adapter.draftAtom) !== null),
 )
 
 const rawDisplayedSelectionBboxFromRegistryAtom = atom((get) => {
-  for (const adapter of gestureRegistry) {
+  for (const adapter of gestureRegistry()) {
     const draft = get(adapter.draftAtom)
     if (draft == null) continue
 
@@ -74,19 +83,15 @@ export const displayedSelectionBboxFromRegistryAtom = selectAtom(
   rectEqual,
 )
 
-export const cancelGesturesAtom = atom(null, (_get, set) => {
-  for (const adapter of gestureRegistry) {
-    set(adapter.draftAtom, null)
-  }
-})
-
 // Test-only: swap the registry contents and return a restore callback.
 // Keeps the cast that defeats `readonly` localised to one place.
-export function setGestureRegistryForTest<D>(adapters: readonly GestureAdapter<D>[]): () => void {
-  const mutable = gestureRegistry as GestureAdapter[]
+export function setGestureRegistryForTest<D>(
+  replacement: readonly GestureAdapter<D>[],
+): () => void {
+  const mutable = gestureRegistry() as GestureAdapter[]
   const original = mutable.slice()
   mutable.length = 0
-  for (const a of adapters) mutable.push(a as GestureAdapter)
+  for (const a of replacement) mutable.push(a as GestureAdapter)
   return () => {
     mutable.length = 0
     for (const a of original) mutable.push(a)

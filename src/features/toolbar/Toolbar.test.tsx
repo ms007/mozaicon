@@ -1,8 +1,8 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { activeIconAtom } from '@/store/atoms/project'
-import { activeToolAtom } from '@/store/atoms/tool'
 import type { Icon } from '@/types/shapes'
 
 import { createToolbarActions } from './actions'
@@ -23,7 +23,6 @@ function makeStore(doc: Icon = emptyDoc) {
 describe('Toolbar', () => {
   it('clicking rect activates the rect tool', () => {
     const store = makeStore()
-    store.set(activeToolAtom, 'ellipse')
     const actions = createToolbarActions(store)
 
     actions.handleChange('rect')
@@ -42,7 +41,7 @@ describe('Toolbar', () => {
 
   it('re-clicking the already-active tool is a no-op', () => {
     const store = makeStore()
-    store.set(activeToolAtom, 'rect')
+    switchTool(store, 'rect')
     const actions = createToolbarActions(store)
 
     actions.handleChange('rect')
@@ -51,14 +50,22 @@ describe('Toolbar', () => {
     expect(store.get(activeIconAtom).shapes).toHaveLength(0)
   })
 
-  it('handleChange updates the active tool to any value', () => {
+  it('handleChange switches between registered tools', () => {
+    const store = makeStore()
+    const actions = createToolbarActions(store)
+
+    actions.handleChange('rect')
+    expect(store.get(activeToolAtom)).toBe('rect')
+
+    actions.handleChange('select')
+    expect(store.get(activeToolAtom)).toBe('select')
+  })
+
+  it('handleChange ignores an unregistered tool id', () => {
     const store = makeStore()
     const actions = createToolbarActions(store)
 
     actions.handleChange('ellipse')
-    expect(store.get(activeToolAtom)).toBe('ellipse')
-
-    actions.handleChange('rect')
-    expect(store.get(activeToolAtom)).toBe('rect')
+    expect(store.get(activeToolAtom)).toBe('select')
   })
 })

@@ -16,6 +16,7 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 - **`docs/ui-primitives.md`** — shadcn vendoring and the `primitives/` wrapper seam
 - **`docs/design-tokens.md`** — token storage in `src/index.css`, the DS ↔ shadcn ↔ Tailwind mapping, theme mechanics
 - **`docs/export.md`** — export pipeline, Export Parity invariant, naming rules, Sticky Export Target
+- **`docs/tools.md`** — canvas input event model, tool contract (reducers, transitions, commits), tool state and derived drafts, gesture fragments
 
 ## Tech Stack
 
@@ -52,14 +53,15 @@ pnpm build-storybook  # Build static Storybook
 - **Shape:** A single element. Today `rect` is the only type; the union in `src/types/shapes.ts` grows per `docs/shapes.md`. Each has a stable `id`.
 - **Selection:** Array of shape IDs. Multi-select is first-class.
 - **Command:** Every mutation goes through a command (for undo/redo). See `src/store/commands/`.
+- **Tool:** A reducer over its own state union (`src/features/toolbar/tools/`), fed by the Canvas Input Dispatcher (`src/features/canvas/input/`). Select is the default tool. See `docs/tools.md`.
 
 ## Folder Structure
 
 ```
 src/
-  features/         # Feature slices (canvas, toolbar, properties, layers, shortcuts, export, storage)
+  features/         # Feature slices (canvas, toolbar, properties, layers, icons, history, shortcuts, export, storage)
   store/            # Jotai state
-    atoms/          # Primitive + derived atoms (project, selection, tool, history, draft, …)
+    atoms/          # Primitive + derived atoms (project, selection, history, hover, gestures/, …)
     commands/       # Undoable mutations via createCommand
     hooks/          # Composed hooks (reserved)
   lib/              # Pure utilities, no React (svg/, geometry/, util/, ids, utils)
@@ -139,6 +141,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 | Add a shape type        | `docs/shapes.md`        | `src/types/shapes.ts`                                                          |
 | Add a command           | `docs/commands.md`      | `src/store/commands/` via `createCommand`                                      |
 | Add a gesture           | `docs/gestures.md`      | `src/store/atoms/gestures/registry.ts`                                         |
+| Add a tool              | `docs/tools.md`         | `src/features/toolbar/registry.tsx` (`TOOL_REGISTRY`)                          |
 | Add a shadcn primitive  | `docs/ui-primitives.md` | `pnpm dlx shadcn@latest add <name>`, then wrap in `src/components/primitives/` |
 | Add an export format    | `docs/export.md`        | `src/features/export/`                                                         |
 | Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (one-shot only, see below)                |
@@ -159,7 +162,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 - ❌ Don't use `dangerouslySetInnerHTML`. For user SVG content, parse it via DOMParser and validate. ESLint rejects the attribute.
 - ❌ Don't bypass the command pattern for "small" changes. Undo/redo depends on it.
 - ❌ Don't import from `@/components/ui/*` outside `src/components/primitives/**`. App code goes through the primitives seam; see `docs/ui-primitives.md`. ESLint will flag it.
-- ❌ Don't add a global `keydown`/`keyup` listener for a one-shot shortcut. It goes in `src/features/shortcuts/registry.ts`. A held-key Gesture (like Nudge) needs its own listener, allowlisted in `eslint.config.js`. ESLint enforces both.
+- ❌ Don't add a global `keydown`/`keyup` listener. The one Keyboard Router in `src/features/shortcuts/useGlobalShortcuts.ts` is the only one (I9, enforced by review; its file is on the key-listener allowlist in `eslint.config.js`). A one-shot shortcut goes in a binding table (`src/features/shortcuts/registry.ts`); a held-key Gesture (like Nudge) is a tool fragment that takes its keys through `capturesKey`. See `docs/tools.md` § Keyboard Router.
 - ❌ Don't add comments that restate the code. Default is no comment; only the three buckets in `Conventions > Comments` are allowed.
 - ❌ Don't commit without running `pnpm check`.
 

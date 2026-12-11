@@ -2,27 +2,28 @@ import type { Getter } from 'jotai'
 import { atom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 
+import { toolStateAtom } from '@/features/canvas/input/applyTransition'
+import {
+  type MarqueeDraft,
+  marqueeDraftOf,
+  marqueeSelection,
+} from '@/features/toolbar/tools/marqueeFragment'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { rectEqual, rectFromPoints } from '@/lib/geometry/rect'
-import { rectsIntersect } from '@/lib/geometry/rectsIntersect'
-import type { Vec2 } from '@/lib/geometry/vec2'
-import { isSelectable, symmetricDifference } from '@/lib/selection'
-import { bboxOf, bboxOfMany } from '@/lib/svg/bbox'
+import { bboxOfMany } from '@/lib/svg/bbox'
 import type { Shape } from '@/types/shapes'
 
 import { activeIconAtom, shapeAtom } from '../project'
 import { selectionEqual } from '../selection'
 import type { DisplayContribution, GestureAdapter } from './registry'
 
-export type MarqueeDraft = {
-  pointerId: number
-  startScreen: Vec2
-  startViewBox: Vec2
-  current: Vec2
-  additive: boolean
-  baseSelection: string[]
-}
+export type { MarqueeDraft }
 
-export const marqueeDraftAtom = atom<MarqueeDraft | null>(null)
+// select → marqueeFragment → selectionCommands → createCommand → this registry
+// is an import cycle, so `selectTool` must only be touched inside the read function.
+export const marqueeDraftAtom = atom<MarqueeDraft | null>((get) =>
+  marqueeDraftOf(get(toolStateAtom(selectTool))),
+)
 
 export const marqueeRectAtom = atom((get) => {
   const draft = get(marqueeDraftAtom)
@@ -33,20 +34,13 @@ export const marqueeRectAtom = atom((get) => {
 export const previewSelectedIdsAtom = atom((get) => {
   const draft = get(marqueeDraftAtom)
   if (!draft) return []
-  const doc = get(activeIconAtom)
-  const rect = rectFromPoints(draft.startViewBox, draft.current)
-
-  const hits: string[] = []
-  for (const shape of doc.shapes) {
-    if (!isSelectable(shape)) continue
-    if (rectsIntersect(rect, bboxOf(shape))) {
-      hits.push(shape.id)
-    }
-  }
-
-  if (!draft.additive) return hits
-
-  return symmetricDifference(draft.baseSelection, hits)
+  return marqueeSelection(
+    get(activeIconAtom).shapes,
+    draft.startViewBox,
+    draft.current,
+    draft.additive,
+    draft.baseSelection,
+  )
 })
 
 export const isMarqueeActiveAtom = atom((get) => get(marqueeDraftAtom) !== null)
@@ -86,9 +80,7 @@ export const marqueeAdapter: GestureAdapter<MarqueeDraft> = {
   name: 'marquee',
   draftAtom: marqueeDraftAtom,
   displayBbox: marqueeDisplayBbox,
-  // A marquee never mutates the document (it only commits selection on
-  // pointerup, after clearing its own draft), so it must not block commands.
-  // Otherwise the blur-commit triggered by the same pointerdown that arms the
-  // marquee — e.g. clicking the canvas to leave a properties field — is dropped.
+  // A marquee never mutates the document, it only commits a selection on the
+  // up, so it must not block commands (a field's blur commit during it).
   blocksCommands: false,
 }

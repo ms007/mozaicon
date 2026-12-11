@@ -1,10 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, iconListAtom, projectAtom, shapeAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { seedDraw, SOME_DRAW } from '@/test/fixtures/draw'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
 import { countRedoSteps, countUndoSteps, seedRedoStep } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
@@ -146,12 +146,12 @@ describe('addIconCommand', () => {
 
   it('is a no-op during an active gesture', () => {
     const store = makeStore()
-    store.set(draftShapeAtom, makeRect({ id: '__draft__' }))
+    seedDraw(store, SOME_DRAW)
 
     store.set(addIconCommand)
 
     expect(store.get(iconListAtom)).toHaveLength(1)
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(countUndoSteps(store)).toBe(0)
   })
 })
@@ -237,12 +237,12 @@ describe('switchIconCommand', () => {
     const iconA = makeIcon([], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
-    store.set(draftShapeAtom, makeRect({ id: '__draft__' }))
+    seedDraw(store, SOME_DRAW)
 
     store.set(switchIconCommand, 'b')
 
     expect(store.get(projectAtom).activeIconId).toBe('a')
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(countUndoSteps(store)).toBe(0)
   })
 })
@@ -307,12 +307,12 @@ describe('renameIconCommand', () => {
   it('is a no-op during an active gesture', () => {
     const iconA = makeIcon([], { id: 'a', name: 'Old' })
     const store = makeStore([iconA])
-    store.set(draftShapeAtom, makeRect({ id: '__draft__' }))
+    seedDraw(store, SOME_DRAW)
 
     store.set(renameIconCommand, { iconId: 'a', name: 'New' })
 
     expect(store.get(iconListAtom)[0].name).toBe('Old')
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(countUndoSteps(store)).toBe(0)
   })
 
@@ -466,12 +466,12 @@ describe('deleteIconCommand', () => {
     const iconA = makeIcon([], { id: 'a' })
     const iconB = makeIcon([], { id: 'b' })
     const store = makeStore([iconA, iconB])
-    store.set(draftShapeAtom, makeRect({ id: '__draft__' }))
+    seedDraw(store, SOME_DRAW)
 
     store.set(deleteIconCommand, 'b')
 
     expect(store.get(iconListAtom)).toHaveLength(2)
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(countUndoSteps(store)).toBe(0)
   })
 

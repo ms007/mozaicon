@@ -71,7 +71,7 @@ Both `apply` and the history snapshot are **icon-scoped**: shape commands never 
 
 Four things this primitive owns and no caller has to think about (plus the _Live Edit_ branch, see § Live Edit below):
 
-- **Gesture freeze.** A dispatch during an _Active Gesture_ no-ops, regardless of flavour.
+- **Gesture freeze.** A dispatch while the canvas is _Frozen_ (a freezing draft is live: move, resize, draw, nudge) no-ops, regardless of flavour.
 - **Selection normalisation.** Dedup + z-order sort + stale-id drop happens at the write boundary. Commands return any list; what lands in `selectedIdsAtom` is canonical.
 - **No-op guard on both axes.** An idempotent selection write (same set, same order after normalisation) doesn't push history any more than a no-op document mutation does.
 - **Redo protection** (Figma, [ADR 0002](./adr/0002-undo-history-per-icon.md)). A selection-only result pushes an entry and clears the active icon's redo stack **only when that redo stack is empty**. While it is non-empty, the selection is written (normalised) and nothing is pushed or cleared, so a click after an undo never destroys redo, and the next redo/undo pair behaves as if the click had not happened (redo restores the redone entry's `selectionAfter`, undo its `selectionBefore`). Commands that change the icon — including _Combined Commands_ — always push one entry and clear redo.
@@ -82,41 +82,58 @@ Four things this primitive owns and no caller has to think about (plus the _Live
 2. **No-op invariant** — pick the variant that fits the command:
    - Icon-only commands: if `apply()` can return `{ icon: before }` for some payload (e.g. moving a missing id), dispatch that and assert the undo stack stays empty. If `apply()` structurally always changes the icon (e.g. `addShape` appending with a fresh ULID), prove the invariant that makes that the case — e.g. two dispatches yield shapes with distinct ids.
    - Selection-only commands: dispatch with the same selection that's already active (after normalisation) and assert the undo stack stays empty. Redo protection is covered once for all selection commands in `selectionRedoProtection.test.ts`; when testing it, don't use `countRedoSteps`/`peekRedo` after the unrecorded write — their round-trip check fails by design, because the write is not in history. Walk `redoCommand`/`undoCommand` directly instead.
-   - Combined commands: cover both — e.g. `addShape` always pushes (new id ⇒ document and selection both change); `deleteShape` of a missing id is a full no-op.
+   - Combined commands: cover both — e.g. `addShape` always pushes (new id ⇒ document and selection both change); `deleteShapesCommand` of a missing id is a full no-op.
 
 Redo-stack clearing (and its exception for selection-only changes) is guaranteed by `createCommand` itself; individual command tests may repeat it as belt-and-suspenders but it isn't required.
 
 ### Example Command: Move Selection (`src/store/commands/moveSelection.ts`)
 
 ```ts
+import { quantizeShape } from '@/lib/geometry/quantize'
 import { translateShape } from '@/lib/geometry/translate'
+import type { Icon } from '@/types/shapes'
 
 import { createCommand } from './createCommand'
 
-export const moveSelectionCommand = createCommand<{
+export type MoveSelectionPayload = {
   ids: string[]
   dx: number
   dy: number
-}>('Move selection', (doc, { ids, dx, dy }) => {
-  if (ids.length === 0) return {}
-  if (dx === 0 && dy === 0) return {}
+}
+
+export type SelectAndMovePayload = MoveSelectionPayload & {
+  selection: string[]
+}
+
+function translateIcon(doc: Icon, { ids, dx, dy }: MoveSelectionPayload): Icon | undefined {
+  if (ids.length === 0) return undefined
+  if (dx === 0 && dy === 0) return undefined
 
   const idSet = new Set(ids)
   const nextShapes = doc.shapes.map((shape) =>
-    idSet.has(shape.id) ? translateShape(shape, dx, dy) : shape,
+    idSet.has(shape.id) ? quantizeShape(translateShape(shape, dx, dy)) : shape,
   )
 
   const changed = nextShapes.some((s, i) => s !== doc.shapes[i])
-  if (!changed) return {}
-  return { icon: { ...doc, shapes: nextShapes } }
-})
+  return changed ? { ...doc, shapes: nextShapes } : undefined
+}
+
+export const moveSelectionCommand = createCommand<MoveSelectionPayload>(
+  'Move selection',
+  (doc, payload) => ({ icon: translateIcon(doc, payload) }),
+)
+
+export const selectAndMoveCommand = createCommand<SelectAndMovePayload>(
+  'Select and move',
+  (doc, payload) => ({ icon: translateIcon(doc, payload), selection: payload.selection }),
+)
 ```
 
-Multi-shape on purpose: a single dispatch translates every shape in the _Move Set_ by the same `{ dx, dy }` and pushes one _History Entry_. The per-shape dispatch lives in `translateShape` (pure function in `lib/`), so the command stays generic. The Move Set is captured at gesture promotion and arrives here as `ids`; this command does not consult `selectedIdsAtom` itself. Its combined sibling `selectAndMoveCommand` takes `{ ids, dx, dy, selection }` and returns `{ icon, selection }`: the one entry a drag on an unselected shape commits (see [`gestures.md`](./gestures.md) § Drag-to-Move).
+Multi-shape on purpose: a single dispatch translates every shape in the _Move Set_ by the same `{ dx, dy }` and pushes one _History Entry_. The per-shape dispatch lives in `translateShape` (pure function in `lib/`), and `quantizeShape` rounds the result to 0.01, so the command stays generic. The Move Set is captured at gesture promotion and arrives here as `ids`; this command does not consult `selectedIdsAtom` itself. Its combined sibling `selectAndMoveCommand` takes `{ ids, dx, dy, selection }` and returns `{ icon, selection }`: the one entry a drag on an unselected shape commits (see [`gestures.md`](./gestures.md) § Drag-to-Move).
 
 ### Usage in a Component
 
-Pointer-driven gestures follow the _Draft-then-commit_ pattern: every `pointermove` writes the transient draft atom, a single command dispatches on `pointerup`. See [`gestures.md`](./gestures.md).
+Pointer-driven gestures follow the _Draft-then-commit_ pattern: every pointer frame updates the tool's state, the draft derives from it, and a single command commits on the `up` as a commit the tool returns. See [`gestures.md`](./gestures.md) and [`tools.md`](./tools.md).
 
 ```tsx
 import { useSetAtom } from 'jotai'
@@ -163,7 +180,7 @@ The stacks live in a private map keyed by icon id in `history.ts`; `activeHistor
 
 Both meta-commands also close an open Live Edit with commit first, and restore selection via `restoreSelectionAtom` (`entry.selectionBefore` on undo, `entry.selectionAfter` on redo) — omitted above for brevity.
 
-**History is frozen during an Active Gesture.** _All_ commands no-op while a drag-to-draw, drag-to-move, resize, or drag-to-select is in flight (`get(isGestureActiveAtom)` is true) — document, selection, and combined alike — and `undoCommand`/`redoCommand` are frozen along with them. `isGestureActiveAtom` (re-exported from the _Gesture Registry_'s `isAnyGestureActiveAtom`, see [`gestures.md`](./gestures.md)) is true whenever any registered adapter's draft atom is non-null. The freeze lives in `createCommand` itself, not only in the meta-commands, so a stray background event (layers-panel click, `Cmd+A`, programmatic selection) can't yank state out from under the gesture. The pending change isn't in history yet — it only commits on `pointerup` via a single command — so rewinding mid-gesture would mix half-drafted UI state with a rewound document. To cancel a gesture, use Escape (separate mechanism). `canUndoAtom` and `canRedoAtom` fold in the same check, so the toolbar buttons grey out automatically.
+**History is frozen during an Active Gesture.** _All_ commands no-op while a freezing draft is live — a drag-to-draw, drag-to-move, resize or nudge (`get(isGestureActiveAtom)` is true) — document, selection, and combined alike — and `undoCommand`/`redoCommand` are frozen along with them. The marquee and the _Paint Preview Draft_ do not freeze (`blocksCommands: false`), and neither does a press below the drag threshold: the freeze starts with the draft, so a field's blur commit triggered by the same press still lands. `isGestureActiveAtom` (re-exported from the _Gesture Registry_'s `isAnyGestureActiveAtom`, see [`gestures.md`](./gestures.md)) is true whenever a registered adapter with `blocksCommands` has a non-null draft, written or derived from tool state ([`tools.md`](./tools.md)). The freeze lives in `createCommand` itself, not only in the meta-commands, so a stray background event (layers-panel click, `Cmd+A`, programmatic selection) can't yank state out from under the gesture. The pending change isn't in history yet — it only commits on `pointerup` via a single command — so rewinding mid-gesture would mix half-drafted UI state with a rewound document. To cancel a gesture, use Escape (separate mechanism). `canUndoAtom` and `canRedoAtom` fold in the same check, so the toolbar buttons grey out automatically.
 
 History stacks are unbounded. Memory cost is bounded in practice by Immer's structural sharing — `before` and `after` reuse every unmodified shape sub-tree — and by the small size of typical icon documents. If long sessions become an observed problem, revisit with data rather than a preemptive cap.
 
@@ -195,7 +212,7 @@ end('commit') // one History Entry, or none if the icon is back at the base
 
 **Stale end functions.** The end function is bound to the Live Edit it opened (by `token`). A second call, or a call after another close, does nothing — a late key-up cannot close a newer Live Edit.
 
-**Not a gesture.** An open Live Edit does not block commands and is not part of `isGestureActiveAtom`, which stays the pointer and Nudge gate. Like every command, `beginLiveEditAtom` is frozen during an _Active Gesture_: it opens nothing and returns an end function that does nothing. `canUndoAtom` is true while it has changed the active icon (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
+**Not a gesture.** An open Live Edit does not block commands and is not part of `isGestureActiveAtom`, which stays the pointer and Nudge gate. Like every command, `beginLiveEditAtom` is frozen while the canvas is _Frozen_: it opens nothing and returns an end function that does nothing. `canUndoAtom` is true while it has changed the active icon (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
 
 **Invariant: payloads are cumulative.** Each command inside a Live Edit is computed from the base, so its payload must describe the whole change since the start. Absolute values (width 27, radius 4) satisfy this by nature. An increment payload (`+1`) cannot take part: three `+1` steps give base + 1, not base + 3. This is what makes a clamp reversible — stepping back past it recomputes from the unclamped original. Pinned in `liveEdit.test.ts`.
 

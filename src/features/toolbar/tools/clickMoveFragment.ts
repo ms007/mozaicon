@@ -1,0 +1,127 @@
+import { match } from 'ts-pattern'
+
+import { computeMoveDraft } from '@/features/canvas/computeMoveDraft'
+import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
+import { pointerInfo } from '@/features/canvas/input/events'
+import { isSelectable, symmetricDifference } from '@/lib/selection'
+import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
+import { activeIconAtom } from '@/store/atoms/project'
+import { normalizeSelection, selectedIdsAtom } from '@/store/atoms/selection'
+import { moveSelectionCommand, selectAndMoveCommand } from '@/store/commands/moveSelection'
+import { selectShapesCommand, toggleSelectionCommand } from '@/store/commands/selectionCommands'
+
+import { type Commit, commit, type Read, stay, to, type Transition } from './types'
+
+export type ClickMoveState =
+  | { s: 'pressing-shape'; origin: PointerInfo; id: string }
+  | {
+      s: 'moving'
+      origin: PointerInfo
+      current: PointerInfo
+      ids: string[]
+      pending: string[] | null
+    }
+
+const IDLE = { s: 'idle' } as const
+
+type Idle = typeof IDLE
+type Out = Transition<ClickMoveState | Idle>
+
+export type MoveDraft = {
+  ids: string[]
+  dx: number
+  dy: number
+  selection?: string[]
+}
+
+export function moveDraftOf(state: { s: string }): MoveDraft | null {
+  if (!isMovingState(state)) return null
+  const { dx, dy } = computeMoveDraft(
+    state.origin.point,
+    state.current.point,
+    state.current.mods.shift,
+  )
+  const { ids, pending } = state
+  return pending ? { ids, dx, dy, selection: pending } : { ids, dx, dy }
+}
+
+function isMovingState(state: { s: string }): state is Extract<ClickMoveState, { s: 'moving' }> {
+  return state.s === 'moving'
+}
+
+export function startShapePress(ev: CanvasEvent & { type: 'down' }, id: string): ClickMoveState {
+  return { s: 'pressing-shape', origin: pointerInfo(ev), id }
+}
+
+function isShapeSelectable(read: Read, id: string): boolean {
+  const shape = read(activeIconAtom).shapes.find((s) => s.id === id)
+  return shape !== undefined && isSelectable(shape)
+}
+
+// The selection a press on `id` decides; null when the shape is already selected.
+function pendingSelectionFor(read: Read, id: string, shift: boolean): string[] | null {
+  const current = read(selectedIdsAtom)
+  if (current.includes(id)) return null
+  const ids = shift ? symmetricDifference(current, [id]) : [id]
+  return normalizeSelection(ids, read(activeIconAtom))
+}
+
+function clickCommits(read: Read, id: string, shift: boolean): Commit[] {
+  if (shift) return [commit(toggleSelectionCommand, id)]
+  const current = read(selectedIdsAtom)
+  if (current.length === 1 && current[0] === id) return []
+  return [commit(selectShapesCommand, [id])]
+}
+
+function pendingStep(pending: string[] | null): Commit[] {
+  return pending ? [commit(selectShapesCommand, pending)] : []
+}
+
+function reducePressing(
+  st: Extract<ClickMoveState, { s: 'pressing-shape' }>,
+  ev: CanvasEvent,
+  read: Read,
+): Out {
+  const shift = st.origin.mods.shift
+  return match(ev)
+    .with({ type: 'drag-start' }, (e): Out => {
+      // Another gesture's draft (a nudge) owns the store: a second draft would
+      // fork, and whichever commits second is swallowed by the freeze.
+      if (!isShapeSelectable(read, st.id) || read(isAnyGestureActiveAtom)) return stay(st)
+      const pending = pendingSelectionFor(read, st.id, shift)
+      const ids = (pending ?? read(selectedIdsAtom)).filter((id) => isShapeSelectable(read, id))
+      if (ids.length === 0) return stay(st)
+      return to({ s: 'moving', origin: st.origin, current: pointerInfo(e), ids, pending })
+    })
+    .with({ type: 'up' }, (e): Out => {
+      if (e.wasDrag || !isShapeSelectable(read, st.id)) return to(IDLE)
+      return to(IDLE, ...clickCommits(read, st.id, shift))
+    })
+    .with({ type: 'cancel' }, (): Out => {
+      if (!isShapeSelectable(read, st.id)) return to(IDLE)
+      return to(IDLE, ...pendingStep(pendingSelectionFor(read, st.id, shift)))
+    })
+    .otherwise(() => stay(st))
+}
+
+function reduceMoving(st: Extract<ClickMoveState, { s: 'moving' }>, ev: CanvasEvent): Out {
+  return match(ev)
+    .with({ type: 'drag' }, (e): Out => to({ ...st, current: pointerInfo(e) }))
+    .with({ type: 'up' }, (e): Out => {
+      const { dx, dy } = computeMoveDraft(st.origin.point, e.point, e.mods.shift)
+      const { ids, pending } = st
+      if (pending)
+        return to(IDLE, commit(selectAndMoveCommand, { ids, dx, dy, selection: pending }))
+      if (dx === 0 && dy === 0) return to(IDLE)
+      return to(IDLE, commit(moveSelectionCommand, { ids, dx, dy }))
+    })
+    .with({ type: 'cancel' }, (): Out => to(IDLE, ...pendingStep(st.pending)))
+    .otherwise(() => stay(st))
+}
+
+export function reduceClickMove(state: ClickMoveState, ev: CanvasEvent, read: Read): Out {
+  return match<ClickMoveState, Out>(state)
+    .with({ s: 'pressing-shape' }, (st) => reducePressing(st, ev, read))
+    .with({ s: 'moving' }, (st) => reduceMoving(st, ev))
+    .exhaustive()
+}

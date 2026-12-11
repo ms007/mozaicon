@@ -1,15 +1,17 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { rectTool } from '@/features/toolbar/tools/rect'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { draftShapeAtom } from '@/store/atoms/draft'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
-import { makeRect } from '@/test/fixtures/shapes'
+import { seedDraw } from '@/test/fixtures/draw'
+import { seedMove } from '@/test/fixtures/move'
+import { seedNudge } from '@/test/fixtures/nudge'
+import { seedResize } from '@/test/fixtures/resize'
 import type { Icon } from '@/types/shapes'
 
-import { displayedSelectionBboxAtom, resizeDraftAtom } from './resize-draft'
+import { displayedSelectionBboxAtom } from './resize-draft'
 
 const testDoc: Icon = {
   id: 'doc-test',
@@ -68,7 +70,7 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1', 'r2'])
 
-    store.set(resizeDraftAtom, {
+    seedResize(store, {
       r1: { x: 2, y: 2, width: 8, height: 8 },
       r2: { x: 18, y: 18, width: 12, height: 12 },
     })
@@ -85,7 +87,7 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
 
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 20, height: 20 } })
+    seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 0,
       y: 0,
@@ -93,7 +95,7 @@ describe('displayedSelectionBboxAtom', () => {
       height: 20,
     })
 
-    store.set(resizeDraftAtom, null)
+    seedResize(store, null)
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 2,
       y: 2,
@@ -109,7 +111,7 @@ describe('displayedSelectionBboxAtom', () => {
 
   it('tracks the draw-draft shape bbox while a drag-to-draw is in flight', () => {
     const store = makeStore()
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 5, y: 6, width: 7, height: 8 }))
+    seedDraw(store, { x: 5, y: 6, width: 7, height: 8 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 5,
@@ -122,8 +124,8 @@ describe('displayedSelectionBboxAtom', () => {
   it('prefers the resize draft over the draw draft when both are set', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 100, y: 100, width: 1, height: 1 }))
+    seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
+    seedDraw(store, { x: 100, y: 100, width: 1, height: 1 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 0,
@@ -136,7 +138,7 @@ describe('displayedSelectionBboxAtom', () => {
   it('falls back to the committed bbox after the draw draft is cleared', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 50, y: 50, width: 4, height: 4 }))
+    seedDraw(store, { x: 50, y: 50, width: 4, height: 4 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 50,
@@ -145,7 +147,7 @@ describe('displayedSelectionBboxAtom', () => {
       height: 4,
     })
 
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 2,
       y: 2,
@@ -158,10 +160,10 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
 
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 10, height: 10 } })
+    seedResize(store, { r1: { x: 0, y: 0, width: 10, height: 10 } })
     const first = store.get(displayedSelectionBboxAtom)
 
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 10, height: 10 } })
+    seedResize(store, { r1: { x: 0, y: 0, width: 10, height: 10 } })
     const second = store.get(displayedSelectionBboxAtom)
 
     expect(second).toBe(first)
@@ -171,7 +173,7 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
 
-    store.set(moveDraftAtom, { ids: ['r1'], dx: 5, dy: 3 })
+    seedMove(store, { ids: ['r1'], dx: 5, dy: 3 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 7,
@@ -185,7 +187,7 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
 
-    store.set(moveDraftAtom, { ids: ['r1'], dx: 5, dy: 3 })
+    seedMove(store, { ids: ['r1'], dx: 5, dy: 3 })
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 7,
       y: 5,
@@ -193,7 +195,7 @@ describe('displayedSelectionBboxAtom', () => {
       height: 4,
     })
 
-    store.set(moveDraftAtom, null)
+    seedMove(store, null)
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 2,
       y: 2,
@@ -214,12 +216,12 @@ describe('displayedSelectionBboxAtom', () => {
     })
   })
 
-  it('prefers resize-draft over move-draft when both are set', () => {
+  it('prefers resize-draft over nudge-draft when both are set', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
 
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    store.set(moveDraftAtom, { ids: ['r1'], dx: 100, dy: 100 })
+    seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
+    seedNudge(store, rectTool, { ids: ['r1'], dx: 100, dy: 100 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 0,
@@ -233,7 +235,7 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1', 'r2'])
 
-    store.set(moveDraftAtom, { ids: ['r1', 'r2'], dx: -1, dy: 2 })
+    seedMove(store, { ids: ['r1', 'r2'], dx: -1, dy: 2 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 1,
@@ -245,7 +247,7 @@ describe('displayedSelectionBboxAtom', () => {
 
   it('returns null when move-draft is active but nothing is selected', () => {
     const store = makeStore()
-    store.set(moveDraftAtom, { ids: ['nonexistent'], dx: 10, dy: 10 })
+    seedMove(store, { ids: ['nonexistent'], dx: 10, dy: 10 })
 
     expect(store.get(displayedSelectionBboxAtom)).toBeNull()
   })
@@ -255,10 +257,10 @@ describe('displayedSelectionBboxAtom', () => {
     store.set(selectShapesCommand, ['r1'])
 
     const ids = ['r1']
-    store.set(moveDraftAtom, { ids, dx: 3, dy: 4 })
+    seedMove(store, { ids, dx: 3, dy: 4 })
     const first = store.get(displayedSelectionBboxAtom)
 
-    store.set(moveDraftAtom, { ids, dx: 3, dy: 4 })
+    seedMove(store, { ids, dx: 3, dy: 4 })
     const second = store.get(displayedSelectionBboxAtom)
 
     expect(second).toBe(first)

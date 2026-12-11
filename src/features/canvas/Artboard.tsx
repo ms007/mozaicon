@@ -1,19 +1,22 @@
+import { useAtomValue } from 'jotai'
 import { useRef } from 'react'
 
 import { CanvasStage } from '@/features/canvas/CanvasStage'
-import { useNudgeKeyboard } from '@/features/canvas/useNudgeKeyboard'
-import { useToolPointerBridge } from '@/features/canvas/useToolPointerBridge'
-import { useToolLifecycle } from '@/features/toolbar/useToolLifecycle'
-import { cn } from '@/lib/utils'
+import { canvasCursorAtom } from '@/features/canvas/input/activeTool'
+import { useCanvasDispatcher } from '@/features/canvas/input/useCanvasDispatcher'
 
 export function Artboard() {
+  const artboardRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const tool = useToolLifecycle()
-  const handlers = useToolPointerBridge(tool, svgRef)
-  useNudgeKeyboard()
+  const cursor = useAtomValue(canvasCursorAtom)
+  useCanvasDispatcher(artboardRef, svgRef)
 
   return (
-    <div className={cn('bg-card rounded-xl p-[calc(512px/24)]', tool?.cursorClass)} {...handlers}>
+    <div
+      ref={artboardRef}
+      className="bg-card rounded-xl p-[calc(512px/24)]"
+      style={cursor ? { cursor } : undefined}
+    >
       <CanvasStage svgRef={svgRef} />
     </div>
   )

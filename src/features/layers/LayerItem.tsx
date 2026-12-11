@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { type KeyboardEvent, type MouseEvent, useCallback } from 'react'
 
-import { hoveredShapeIdAtom } from '@/store/atoms/hover'
+import { hoveredShapeIdAtom, isShapeHoveredAtom } from '@/store/atoms/hover'
 import { layerAtom } from '@/store/atoms/layers'
 import { shapeAtom } from '@/store/atoms/project'
 import { isShapeSelectedAtom } from '@/store/atoms/selection'
@@ -23,6 +23,7 @@ export function LayerItem({ id, dropEdge }: LayerItemProps) {
   const layer = useAtomValue(layerAtom(id))
   const shape = useAtomValue(shapeAtom(id))
   const selected = useAtomValue(isShapeSelectedAtom(id))
+  const hovered = useAtomValue(isShapeHoveredAtom(id))
   const selectFromPanel = useSetAtom(selectFromPanelAtom)
   const toggleVisibility = useSetAtom(toggleShapeVisibilityCommand)
   const rename = useSetAtom(renameShapeCommand)
@@ -87,6 +88,7 @@ export function LayerItem({ id, dropEdge }: LayerItemProps) {
         name={layer.name}
         visible={layer.visible}
         selected={selected}
+        hovered={hovered}
         isDragging={isDragging}
         onSelect={handleSelect}
         onToggleVisible={handleToggleVisible}

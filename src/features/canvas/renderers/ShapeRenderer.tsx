@@ -1,6 +1,5 @@
 import { type PrimitiveAtom, useAtomValue } from 'jotai'
 
-import { useShapeInteraction } from '@/features/canvas/useShapeInteraction'
 import { shapeToElement } from '@/lib/svg/shapeElement'
 import { moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftForShapeAtom } from '@/store/atoms/gestures/nudge'
@@ -27,9 +26,6 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
   const paintDraft = useAtomValue(paintPreviewDraftForShapeAtom(shape.id))
   const moveOffset = useAtomValue(moveDraftForShapeAtom(shape.id))
   const nudgeOffset = useAtomValue(nudgeDraftForShapeAtom(shape.id))
-  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = useShapeInteraction(
-    shape.id,
-  )
 
   if (!shape.visible) return null
 
@@ -44,10 +40,9 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
 
   return (
     <g
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
+      data-hit="shape"
+      data-id={shape.id}
+      pointerEvents={shape.locked ? 'none' : undefined}
       transform={transform}
     >
       <ValueShapeRenderer shape={rendered} />

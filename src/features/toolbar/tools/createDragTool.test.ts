@@ -1,536 +1,298 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { createStore } from 'jotai'
+import { describe, expect, it } from 'vitest'
 
-import { cancelDraftAtom, draftShapeAtom } from '@/store/atoms/draft'
-import { canUndoAtom } from '@/store/atoms/history'
+import type { CanvasEvent } from '@/features/canvas/input/events'
+import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
-import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import { selectedIdsAtom } from '@/store/atoms/selection'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
-import { undoCommand } from '@/store/commands/historyCommands'
-import { countUndoSteps, peekRedo } from '@/test/history'
+import { deleteShapesCommand } from '@/store/commands/deleteShapes'
+import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedNudge } from '@/test/fixtures/nudge'
+import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { cancel, down, drag, dragStart, drive, hover, NO_MODS, up } from '@/test/toolEvents'
 
-import type { DragToolConfig } from './createDragTool'
-import { createDragTool } from './createDragTool'
-import { baseBoxConfig, type BoxGeometry, ev, makeCtx } from './dragToolHarness'
-import type { Modifiers } from './registry'
+import { rectTool } from './rect'
+import { selectTool } from './select'
 
-const stubConfig: DragToolConfig<BoxGeometry> = {
-  ...baseBoxConfig,
-  toolId: 'stub-box',
+const STYLES = { fill: '#123456', stroke: '#abcdef', strokeWidth: 2 }
+
+function setup() {
+  const tool = rectTool
+  const store = createStore()
+  store.set(activeIconAtom, makeIcon([makeRect({ id: 'existing', x: 30, y: 30 })]))
+  store.set(styleDefaultsAtom, STYLES)
+  const driver = drive(tool, store, { oneShot: true })
+  const shapes = () => store.get(activeIconAtom).shapes
+  const entries = () => store.get(activeHistoryAtom).undo.length
+  return { tool, store, ...driver, shapes, entries, draft: () => store.get(tool.draftAtom) }
 }
 
-describe('createDragTool', () => {
-  let tool: ReturnType<typeof createDragTool<BoxGeometry>>
+function startDrawing(t: ReturnType<typeof setup>) {
+  t.send(down([2, 3]))
+  t.send(dragStart([2, 3], [4, 4]))
+}
 
-  beforeEach(() => {
-    tool = createDragTool(stubConfig)
+describe('createDragTool (rect): contract', () => {
+  it('starts in idle, idle is the only state that is not busy', () => {
+    const { tool, state, send } = setup()
+    expect(state()).toEqual({ s: 'idle' })
+    expect(tool.isBusy(state())).toBe(false)
+    send(down([1, 1]))
+    expect(tool.isBusy(state())).toBe(true)
   })
 
-  it('exposes toolId and cursorClass from config', () => {
-    expect(tool.id).toBe('stub-box')
-    expect(tool.cursorClass).toBe('cursor-test')
+  it('keeps the tool id from its config and shows a crosshair in every state', () => {
+    const { tool, state, send } = setup()
+    expect(tool.id).toBe('rect')
+    expect(tool.cursor(state())).toBe('crosshair')
+    send(down([1, 1]))
+    expect(tool.cursor(state())).toBe('crosshair')
   })
 
-  // --- Primary-button gate ---
-
-  it('ignores non-primary button on pointerdown', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }, { buttons: 2 }))
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
+  it('asks for the 3 px drag threshold and captures arrow keys for the nudge fragment', () => {
+    const { tool, state } = setup()
+    expect(tool.dragThreshold(state())).toBe(3)
+    expect(tool.capturesKey(state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(true)
+    expect(tool.capturesKey(state(), { key: 'Enter', mods: NO_MODS })).toBe(false)
   })
-
-  // --- Single-active-drag guard ---
-
-  it('does not start a second drag while one is active', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    tool.onPointerDown(ctx, ev({ x: 20, y: 20 }, { x: 300, y: 300 }, { pointerId: 2 }))
-    tool.onPointerMove(ctx, ev({ x: 12, y: 12 }, { x: 200, y: 200 }))
-    const draft = ctx.store.get(draftShapeAtom)
-    expect(draft).toMatchObject({ x: 5, y: 5 })
-  })
-
-  // --- Down/move/up flow ---
-
-  it('starts drag on primary pointerdown', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(true)
-  })
-
-  it('creates draft on move beyond threshold', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    const draft = ctx.store.get(draftShapeAtom)
-    expect(draft).not.toBeNull()
-    expect(draft?.type).toBe('rect')
-  })
-
-  it('commits shape on pointerup after drag', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    expect(shapes[0]).toMatchObject({ type: 'rect', x: 2, y: 2, width: 8, height: 6 })
-  })
-
-  // --- Click-vs-drag threshold ---
-
-  it('does not create draft below threshold', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 2.01, y: 2.01 }, { x: 101, y: 101 }))
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-  })
-
-  it('treats screen distance exactly at threshold as drag', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    // Exactly 3px horizontally — not strictly less than DRAG_THRESHOLD_PX
-    tool.onPointerMove(ctx, ev({ x: 5, y: 5 }, { x: 103, y: 100 }))
-    expect(ctx.store.get(draftShapeAtom)).not.toBeNull()
-  })
-
-  // --- Click-fallback at down-point ---
-
-  it('click-fallback inserts shape at down-point on sub-threshold release', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 5, y: 5 }, { x: 101, y: 100 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    // stub clickFallbackGeometry produces w:2, h:2
-    expect(shapes[0]).toMatchObject({ type: 'rect', x: 5, y: 5, width: 2, height: 2 })
-  })
-
-  // --- Pointer-id guard on move ---
-
-  it('ignores move events from a different pointer id', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 10 }, { x: 200, y: 200 }, { pointerId: 99 }))
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-  })
-
-  // --- Pointer-id guard on up ---
-
-  it('ignores pointerup from a different pointer id', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 10 }, { x: 200, y: 200 }, { pointerId: 99 }))
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(true)
-    expect(ctx.store.get(activeIconAtom).shapes).toHaveLength(0)
-  })
-
-  // --- No-op write skip on identical geometry ---
-
-  it('skips draft write when geometry is identical to previous', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-
-    // First move — creates draft
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    const draft1 = ctx.store.get(draftShapeAtom)
-    expect(draft1).not.toBeNull()
-
-    // Second move to same screen point — geometry identical, should skip
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    const draft2 = ctx.store.get(draftShapeAtom)
-    // Referential equality: same object because write was skipped
-    expect(draft2).toBe(draft1)
-  })
-
-  it('updates draft when geometry changes', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    const draft1 = ctx.store.get(draftShapeAtom)
-
-    tool.onPointerMove(ctx, ev({ x: 12, y: 10 }, { x: 220, y: 220 }))
-    const draft2 = ctx.store.get(draftShapeAtom)
-
-    expect(draft2).not.toBe(draft1)
-    expect(draft2).toMatchObject({ width: 10, height: 8 })
-  })
-
-  // --- Deactivation cleanup ---
-
-  it('clears draft and drag on deactivation', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    expect(ctx.store.get(draftShapeAtom)).not.toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(true)
-
-    tool.onDeactivate?.(ctx)
-
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-  })
-
-  it('deactivation is a no-op when no drag is active', () => {
-    const ctx = makeCtx()
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-
-    tool.onDeactivate?.(ctx)
-
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-  })
-
-  // --- Single-undo-entry guarantee ---
-
-  it('produces exactly one undo entry per gesture', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    expect(ctx.store.get(canUndoAtom)).toBe(true)
-  })
-
-  it('produces one undo entry for click-fallback gesture', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 5, y: 5 }, { x: 101, y: 100 }))
-
-    expect(ctx.store.get(canUndoAtom)).toBe(true)
-  })
-
-  // --- Selection write after commit ---
-
-  it('selects the new shape after commit', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 2, y: 2 }, { x: 101, y: 100 }))
-
-    const selection = ctx.store.get(selectedIdsAtom)
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(selection).toEqual([shapes[0].id])
-  })
-
-  // --- Draft/drag cleanup after commit ---
-
-  it('clears draft and drag after commit', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-  })
-
-  // --- shouldHandlePointerMove predicate ---
-
-  it('shouldHandlePointerMove returns true when drag is active', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(true)
-  })
-
-  it('shouldHandlePointerMove returns false when no drag is active', () => {
-    const ctx = makeCtx()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-  })
-
-  // --- Style defaults integration ---
-
-  it('applies style defaults to committed shape', () => {
-    const ctx = makeCtx()
-    ctx.store.set(styleDefaultsAtom, { fill: '#ff0000', stroke: '#00ff00', strokeWidth: 3 })
-
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 2, y: 2 }, { x: 101, y: 100 }))
-
-    const shape = ctx.store.get(activeIconAtom).shapes[0]
-    expect(shape.fill).toBe('#ff0000')
-    expect(shape.stroke).toBe('#00ff00')
-    expect(shape.strokeWidth).toBe(3)
-  })
-
-  it('applies style defaults to draft shape during drag', () => {
-    const ctx = makeCtx()
-    ctx.store.set(styleDefaultsAtom, { fill: '#abc', stroke: '#def', strokeWidth: 2 })
-
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    const draft = ctx.store.get(draftShapeAtom)
-    expect(draft?.fill).toBe('#abc')
-    expect(draft?.stroke).toBe('#def')
-    expect(draft?.strokeWidth).toBe(2)
-  })
-
-  // --- Move without active drag is a no-op ---
-
-  it('move without active drag is a no-op', () => {
-    const ctx = makeCtx()
-    tool.onPointerMove(ctx, ev({ x: 10, y: 10 }, { x: 200, y: 200 }))
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-  })
-
-  // --- Up without active drag is a no-op ---
-
-  it('up without active drag is a no-op', () => {
-    const ctx = makeCtx()
-    tool.onPointerUp(ctx, ev({ x: 10, y: 10 }, { x: 200, y: 200 }))
-    expect(ctx.store.get(activeIconAtom).shapes).toHaveLength(0)
-  })
-
-  // --- Click-fallback fires regardless of selection state ---
-
-  it('fires click-fallback on sub-threshold release even when selection is non-empty', () => {
-    const ctx = makeCtx()
-    ctx.store.set(restoreSelectionAtom, ['existing-shape'])
-
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 5, y: 5 }, { x: 101, y: 100 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    expect(shapes[0]).toMatchObject({ type: 'rect', x: 5, y: 5, width: 2, height: 2 })
-    expect(ctx.store.get(selectedIdsAtom)).toEqual([shapes[0].id])
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-  })
-
-  it('fires click-fallback on sub-threshold release when selection is empty', () => {
-    const ctx = makeCtx()
-    expect(ctx.store.get(selectedIdsAtom)).toEqual([])
-
-    tool.onPointerDown(ctx, ev({ x: 5, y: 5 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 5, y: 5 }, { x: 101, y: 100 }))
-
-    expect(ctx.store.get(activeIconAtom).shapes).toHaveLength(1)
-    expect(ctx.store.get(activeIconAtom).shapes[0]).toMatchObject({ type: 'rect', x: 5, y: 5 })
-  })
-
-  it('still triggers drag-to-draw when selection exists and drag exceeds threshold', () => {
-    const ctx = makeCtx()
-    ctx.store.set(restoreSelectionAtom, ['existing-shape'])
-
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    expect(shapes[0]).toMatchObject({ type: 'rect', x: 2, y: 2, width: 8, height: 6 })
-  })
-
-  it('drag-back-to-start with selection uses click-fallback', () => {
-    const ctx = makeCtx()
-    ctx.store.set(restoreSelectionAtom, ['existing-shape'])
-
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    expect(ctx.store.get(draftShapeAtom)).not.toBeNull()
-
-    tool.onPointerUp(ctx, ev({ x: 2.1, y: 2.1 }, { x: 101, y: 100 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    expect(shapes[0]).toMatchObject({ width: 2, height: 2 })
-    expect(ctx.store.get(selectedIdsAtom)).toEqual([shapes[0].id])
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-  })
-
-  // --- Drag-back-to-start uses click-fallback ---
-
-  it('uses click-fallback when drag returns near start before release', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    expect(ctx.store.get(draftShapeAtom)).not.toBeNull()
-
-    // Release near start — screen distance below threshold
-    tool.onPointerUp(ctx, ev({ x: 2.1, y: 2.1 }, { x: 101, y: 100 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    // Gets click-fallback geometry (w:2, h:2), not the dragged geometry
-    expect(shapes[0]).toMatchObject({ width: 2, height: 2 })
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
-  })
-
-  // --- Modifiers pass-through ---
-
-  it('forwards modifiers to geometryFromDrag during move', () => {
-    let receivedModifiers: Modifiers | null = null
-    const modifierTool = createDragTool({
-      ...stubConfig,
-      geometryFromDrag: (start, end, modifiers) => {
-        receivedModifiers = modifiers
-        return baseBoxConfig.geometryFromDrag(start, end, modifiers)
+})
+
+describe('createDragTool (rect): idle', () => {
+  it('idle → pressing on down, holding the pointer input only', () => {
+    const t = setup()
+    t.send(down([2, 3], { mods: { shift: true } }))
+    expect(t.state()).toEqual({
+      s: 'pressing',
+      origin: {
+        point: { x: 2, y: 3 },
+        screen: { x: 20, y: 30 },
+        mods: { shift: true, alt: false, meta: false, ctrl: false },
+        pointerId: 1,
       },
     })
-    const ctx = makeCtx()
-    const shiftMod: Modifiers = { shift: true, alt: false, meta: false, ctrl: false }
-
-    modifierTool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    modifierTool.onPointerMove(
-      ctx,
-      ev({ x: 10, y: 8 }, { x: 200, y: 200 }, { modifiers: shiftMod }),
-    )
-
-    expect(receivedModifiers).toEqual(shiftMod)
   })
 
-  it('forwards modifiers to geometryFromDrag during commit', () => {
-    let receivedModifiers: Modifiers | null = null
-    const modifierTool = createDragTool({
-      ...stubConfig,
-      geometryFromDrag: (start, end, modifiers) => {
-        receivedModifiers = modifiers
-        return baseBoxConfig.geometryFromDrag(start, end, modifiers)
+  it('R-14: a down on an existing shape starts a press like empty canvas', () => {
+    const t = setup()
+    t.send(down([31, 31], { hit: { kind: 'shape', id: 'existing' } }))
+    expect(t.state().s).toBe('pressing')
+  })
+
+  it.each<[string, CanvasEvent]>([
+    ['hover', hover([1, 1], { kind: 'shape', id: 'existing' })],
+    ['leave', { type: 'leave' }],
+    ['drag', drag([5, 5])],
+    ['up', up([5, 5])],
+    ['cancel', cancel()],
+    [
+      'key-down',
+      {
+        type: 'key-down',
+        key: 'ArrowLeft',
+        repeat: false,
+        mods: { shift: false, alt: false, meta: false, ctrl: false },
       },
+    ],
+  ])('H-03: idle stays idle on %s, without a draft or an entry', (_name, ev) => {
+    const t = setup()
+    const before = t.state()
+    t.send(ev)
+    expect(t.state()).toBe(before)
+    expect(t.draft()).toBeNull()
+    expect(t.entries()).toBe(0)
+  })
+})
+
+describe('createDragTool (rect): pressing', () => {
+  it('pressing shows no draft and does not freeze commands', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    expect(t.draft()).toBeNull()
+    expect(t.store.get(isGestureActiveAtom)).toBe(false)
+  })
+
+  it('R-05: up below the threshold commits a 4×4 rect at the press point, selected', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    const result = t.send(up([2, 3]))
+
+    expect(t.state()).toEqual({ s: 'idle' })
+    expect(t.entries()).toBe(1)
+    const added = t.shapes().at(-1)
+    expect(added).toMatchObject({ type: 'rect', x: 2, y: 3, width: 4, height: 4, ...STYLES })
+    expect(t.store.get(selectedIdsAtom)).toEqual([added?.id])
+    expect(result.completed).toBe(true)
+  })
+
+  it('pressing → drawing on drag-start, origin from the down', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    t.send(dragStart([2, 3], [6, 8]))
+    expect(t.state()).toMatchObject({
+      s: 'drawing',
+      origin: { point: { x: 2, y: 3 } },
+      current: { point: { x: 6, y: 8 } },
     })
-    const ctx = makeCtx()
-    const altMod: Modifiers = { shift: false, alt: true, meta: false, ctrl: false }
-
-    modifierTool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    modifierTool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }, { modifiers: altMod }))
-
-    expect(receivedModifiers).toEqual(altMod)
   })
 
-  // --- Sequential gestures produce independent shapes ---
+  it.each(['escape', 'pointercancel', 'deactivate', 'blur'] as const)(
+    'R-09, R-10, R-11: cancel (%s) while pressing returns to idle and commits nothing',
+    (reason) => {
+      const t = setup()
+      t.send(down([2, 3]))
+      const result = t.send(cancel(reason))
+      expect(t.state()).toEqual({ s: 'idle' })
+      expect(t.shapes()).toHaveLength(1)
+      expect(t.entries()).toBe(0)
+      expect(result.completed).toBe(false)
+    },
+  )
 
-  it('handles two consecutive gestures independently', () => {
-    const ctx = makeCtx()
+  it('R-12: a second down while pressing changes nothing', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    const before = t.state()
+    t.send(down([9, 9], { pointerId: 2 }))
+    expect(t.state()).toBe(before)
+  })
+})
 
-    tool.onPointerDown(ctx, ev({ x: 1, y: 1 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 5, y: 5 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 5, y: 5 }, { x: 200, y: 200 }))
+describe('createDragTool (rect): drawing', () => {
+  it('R-02: drawing shows a live draft with the commit styles, at least 1 unit, and freezes commands', () => {
+    const t = setup()
+    startDrawing(t)
+    expect(t.draft()).toMatchObject({ type: 'rect', x: 2, y: 3, width: 2, height: 1, ...STYLES })
+    expect(t.store.get(isGestureActiveAtom)).toBe(true)
 
-    tool.onPointerDown(ctx, ev({ x: 10, y: 10 }, { x: 300, y: 300 }))
-    tool.onPointerMove(ctx, ev({ x: 15, y: 15 }, { x: 400, y: 400 }))
-    tool.onPointerUp(ctx, ev({ x: 15, y: 15 }, { x: 400, y: 400 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(2)
-    expect(shapes[0]).toMatchObject({ x: 1, y: 1, width: 4, height: 4 })
-    expect(shapes[1]).toMatchObject({ x: 10, y: 10, width: 5, height: 5 })
-    expect(shapes[0].id).not.toBe(shapes[1].id)
+    t.store.set(selectShapesCommand, ['existing'])
+    expect(t.entries()).toBe(0)
   })
 
-  it('second gesture does not inherit lastGeometry from first', () => {
-    const ctx = makeCtx()
-
-    // First gesture ends at specific geometry
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    // Second gesture uses same movement — should still produce a draft
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    const draft = ctx.store.get(draftShapeAtom)
-    expect(draft).not.toBeNull()
-    expect(draft).toMatchObject({ width: 8, height: 6 })
+  it('drawing → drawing on drag, the draft follows the pointer', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([10, 9]))
+    expect(t.state().s).toBe('drawing')
+    expect(t.draft()).toMatchObject({ x: 2, y: 3, width: 8, height: 6 })
   })
 
-  // --- Selection is set atomically via command, not post-hoc ---
-
-  it('history entry selectionAfter contains the committed shape id', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerUp(ctx, ev({ x: 2, y: 2 }, { x: 101, y: 100 }))
-
-    expect(countUndoSteps(ctx.store)).toBe(1)
-    const committedId = ctx.store.get(activeIconAtom).shapes[0].id
-    ctx.store.set(undoCommand)
-    expect(peekRedo(ctx.store).selection).toEqual([committedId])
+  it('keeps the same draft object while the geometry does not change', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([10, 9]))
+    const first = t.draft()
+    t.send(drag([10, 9], { screen: [101, 90] }))
+    expect(t.draft()).toBe(first)
   })
 
-  it('undo after drag-tool gesture restores both document and selection', () => {
-    const ctx = makeCtx()
-    ctx.store.set(restoreSelectionAtom, ['pre-existing'])
-
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    expect(ctx.store.get(activeIconAtom).shapes).toHaveLength(1)
-    expect(ctx.store.get(selectedIdsAtom)).toEqual([ctx.store.get(activeIconAtom).shapes[0].id])
-
-    ctx.store.set(undoCommand)
-
-    expect(ctx.store.get(activeIconAtom).shapes).toHaveLength(0)
-    expect(ctx.store.get(selectedIdsAtom)).toEqual(['pre-existing'])
+  it('R-03: Shift on a drag frame squares the draft', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([10, 5], { mods: { shift: true } }))
+    expect(t.draft()).toMatchObject({ x: 2, y: 3, width: 8, height: 8 })
   })
 
-  // --- External cancel (e.g. Escape clearing draftShapeAtom) ---
-
-  it('resets closure on next move after external cancel mid-drag', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    expect(ctx.store.get(draftShapeAtom)).not.toBeNull()
-
-    ctx.store.set(cancelDraftAtom)
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-
-    tool.onPointerMove(ctx, ev({ x: 12, y: 10 }, { x: 220, y: 220 }))
-
-    expect(ctx.store.get(draftShapeAtom)).toBeNull()
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
+  it('R-04: Alt on a drag frame centres the draft on the origin', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([5, 5], { mods: { alt: true } }))
+    expect(t.draft()).toMatchObject({ x: -1, y: 1, width: 6, height: 4 })
   })
 
-  it('does not commit shape on pointerUp after external cancel', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
+  it('R-06: up commits one addShape at the release point, the new shape selected', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([6, 6]))
+    const result = t.send(up([10, 9], { wasDrag: true }))
 
-    ctx.store.set(cancelDraftAtom)
-
-    tool.onPointerUp(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-
-    expect(ctx.store.get(activeIconAtom).shapes).toHaveLength(0)
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(false)
+    expect(t.state()).toEqual({ s: 'idle' })
+    expect(t.draft()).toBeNull()
+    expect(t.entries()).toBe(1)
+    const added = t.shapes().at(-1)
+    expect(added).toMatchObject({ type: 'rect', x: 2, y: 3, width: 8, height: 6, ...STYLES })
+    expect(t.store.get(selectedIdsAtom)).toEqual([added?.id])
+    expect(result.completed).toBe(true)
   })
 
-  it('starts a fresh gesture after external cancel', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
-    tool.onPointerMove(ctx, ev({ x: 10, y: 8 }, { x: 200, y: 200 }))
-    ctx.store.set(cancelDraftAtom)
-    tool.onPointerMove(ctx, ev({ x: 12, y: 10 }, { x: 220, y: 220 }))
-
-    tool.onPointerDown(ctx, ev({ x: 20, y: 20 }, { x: 300, y: 300 }))
-    tool.onPointerMove(ctx, ev({ x: 28, y: 26 }, { x: 400, y: 400 }))
-    tool.onPointerUp(ctx, ev({ x: 28, y: 26 }, { x: 400, y: 400 }))
-
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    expect(shapes[0]).toMatchObject({ x: 20, y: 20, width: 8, height: 6 })
+  it('R-03 at the release: the modifiers of the up decide the committed geometry', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(up([10, 5], { wasDrag: true, mods: { shift: true } }))
+    expect(t.shapes().at(-1)).toMatchObject({ width: 8, height: 8 })
   })
 
-  it('recovers from stale closure after pointercancel clears only atom state', () => {
-    const ctx = makeCtx()
-    tool.onPointerDown(ctx, ev({ x: 2, y: 2 }, { x: 100, y: 100 }))
+  it.each(['escape', 'pointercancel', 'deactivate', 'blur'] as const)(
+    'R-09, R-10, R-11: cancel (%s) while drawing clears the draft and commits nothing',
+    (reason) => {
+      const t = setup()
+      startDrawing(t)
+      t.send(drag([10, 9]))
+      const result = t.send(cancel(reason))
 
-    // Simulate pointercancel: clears draftShapeAtom via cancelDraftAtom
-    // but cannot reach the closure's activeDrag
-    ctx.store.set(cancelDraftAtom)
+      expect(t.state()).toEqual({ s: 'idle' })
+      expect(t.draft()).toBeNull()
+      expect(t.store.get(isGestureActiveAtom)).toBe(false)
+      expect(t.shapes()).toHaveLength(1)
+      expect(t.entries()).toBe(0)
+      expect(result.completed).toBe(false)
+    },
+  )
 
-    tool.onPointerDown(ctx, ev({ x: 10, y: 10 }, { x: 300, y: 300 }))
-    expect(tool.shouldHandlePointerMove?.(ctx)).toBe(true)
+  it('R-12: a second down while drawing changes nothing', () => {
+    const t = setup()
+    startDrawing(t)
+    const before = t.state()
+    t.send(down([9, 9], { pointerId: 2 }))
+    expect(t.state()).toBe(before)
+  })
 
-    tool.onPointerMove(ctx, ev({ x: 18, y: 16 }, { x: 400, y: 400 }))
-    tool.onPointerUp(ctx, ev({ x: 18, y: 16 }, { x: 400, y: 400 }))
+  it('R-08: an up after a cancel commits nothing and keeps a one-shot tool active', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(cancel())
+    expect(t.send(up([10, 9], { wasDrag: true })).completed).toBe(false)
+    expect(t.shapes()).toHaveLength(1)
+  })
 
-    const shapes = ctx.store.get(activeIconAtom).shapes
-    expect(shapes).toHaveLength(1)
-    expect(shapes[0]).toMatchObject({ x: 10, y: 10, width: 8, height: 6 })
+  it('R-08: a commit swallowed by another freezing draft keeps a one-shot tool active', () => {
+    const t = setup()
+    startDrawing(t)
+    seedNudge(t.store, selectTool, { ids: ['existing'], dx: 1, dy: 0 })
+
+    const result = t.send(up([10, 9], { wasDrag: true }))
+
+    expect(t.state()).toEqual({ s: 'idle' })
+    expect(t.shapes()).toHaveLength(1)
+    expect(result.completed).toBe(false)
+  })
+})
+
+describe('createDragTool (rect): I11', () => {
+  it('a command between down and drag-start runs, and the gesture builds on the changed document', () => {
+    const t = setup()
+    t.store.set(selectShapesCommand, ['existing'])
+    t.send(down([2, 3]))
+
+    t.store.set(deleteShapesCommand, { ids: ['existing'] })
+    expect(t.shapes()).toHaveLength(0)
+
+    t.send(dragStart([2, 3], [6, 6]))
+    t.send(up([6, 6], { wasDrag: true }))
+
+    expect(t.shapes()).toHaveLength(1)
+    expect(t.shapes()[0]).toMatchObject({ x: 2, y: 3, width: 4, height: 3 })
+    expect(t.entries()).toBe(3)
+  })
+
+  it('style defaults changed during the press reach the draft and the commit', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    t.store.set(styleDefaultsAtom, { ...STYLES, fill: '#ff0000' })
+    t.send(dragStart([2, 3], [6, 6]))
+    expect(t.draft()).toMatchObject({ fill: '#ff0000' })
+    t.send(up([6, 6], { wasDrag: true }))
+    expect(t.shapes().at(-1)).toMatchObject({ fill: '#ff0000' })
   })
 })

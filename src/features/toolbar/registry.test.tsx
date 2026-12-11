@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DRAW_TOOL_MAP, getToolById, getToolDescriptors } from './registry'
+import { getToolById, getToolDescriptors } from './registry'
 
 describe('tool registry', () => {
   it('contains at least one tool', () => {
@@ -30,15 +30,9 @@ describe('tool registry', () => {
     expect(getToolById('nonexistent')).toBeUndefined()
   })
 
-  it('draw tool map contains an entry for every descriptor', () => {
-    const descriptors = getToolDescriptors()
-    for (const t of descriptors) {
-      expect(DRAW_TOOL_MAP[t.id]).toBe(t.drawTool)
+  it('every descriptor carries the reducer tool of the same id', () => {
+    for (const t of getToolDescriptors()) {
+      expect(t.tool.id).toBe(t.id)
     }
-  })
-
-  it('draw tool map has no extra entries', () => {
-    const descriptors = getToolDescriptors()
-    expect(Object.keys(DRAW_TOOL_MAP)).toHaveLength(descriptors.length)
   })
 })

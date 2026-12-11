@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MarqueeOverlay } from '@/features/canvas/MarqueeOverlay'
-import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
-import { makeMarqueeDraft } from '@/test/fixtures/marquee'
+import { makeMarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
 import { renderWithStore, type TestStore } from '@/test/renderWithStore'
 
 const draftAt23to87 = makeMarqueeDraft({
@@ -27,7 +26,7 @@ describe('MarqueeOverlay', () => {
 
   it('renders a rect with correct position and dimensions when draft is active', () => {
     const { container } = renderMarquee((store) => {
-      store.set(marqueeDraftAtom, draftAt23to87)
+      seedMarquee(store, draftAt23to87)
     })
 
     const rect = container.querySelector('[data-testid="marquee-overlay"]')
@@ -40,7 +39,7 @@ describe('MarqueeOverlay', () => {
 
   it('has non-scaling-stroke and pointerEvents none', () => {
     const { container } = renderMarquee((store) => {
-      store.set(marqueeDraftAtom, draftAt23to87)
+      seedMarquee(store, draftAt23to87)
     })
 
     const rect = container.querySelector('[data-testid="marquee-overlay"]')
@@ -50,7 +49,7 @@ describe('MarqueeOverlay', () => {
 
   it('uses stroke-primary class', () => {
     const { container } = renderMarquee((store) => {
-      store.set(marqueeDraftAtom, draftAt23to87)
+      seedMarquee(store, draftAt23to87)
     })
 
     const rect = container.querySelector('[data-testid="marquee-overlay"]')

@@ -1,8 +1,8 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { activeIconAtom } from '@/store/atoms/project'
-import { activeToolAtom } from '@/store/atoms/tool'
 import type { Icon } from '@/types/shapes'
 
 import { createToolbarBindings } from './bindings'
@@ -20,25 +20,40 @@ function makeStore(doc: Icon = emptyDoc) {
   return store
 }
 
+function binding(bindings: ReturnType<typeof createToolbarBindings>, id: string) {
+  const found = bindings.find((b) => b.id === id)
+  if (!found) throw new Error(`binding ${id} missing`)
+  return found
+}
+
 describe('toolbar bindings', () => {
-  it('produces exactly one binding for the rect action', () => {
+  it('produces one binding per tool: V for Select, R for Rect', () => {
     const store = makeStore()
     const bindings = createToolbarBindings(store)
 
-    expect(bindings).toHaveLength(1)
-    expect(bindings[0].id).toBe('tool.rect.activate')
-    expect(bindings[0].key).toBe('R')
-    expect(bindings[0].hint).toBe('R')
+    expect(bindings.map((b) => [b.id, b.key, b.hint])).toEqual([
+      ['tool.select.activate', 'V', 'V'],
+      ['tool.rect.activate', 'R', 'R'],
+    ])
   })
 
   it('invoking the rect binding activates the rect tool but does not add a shape', () => {
     const store = makeStore()
-    store.set(activeToolAtom, 'select')
     const bindings = createToolbarBindings(store)
 
-    bindings[0].run()
+    binding(bindings, 'tool.rect.activate').run()
 
     expect(store.get(activeToolAtom)).toBe('rect')
     expect(store.get(activeIconAtom).shapes).toHaveLength(0)
+  })
+
+  it('K-04: invoking the select binding switches back to Select', () => {
+    const store = makeStore()
+    switchTool(store, 'rect')
+    const bindings = createToolbarBindings(store)
+
+    binding(bindings, 'tool.select.activate').run()
+
+    expect(store.get(activeToolAtom)).toBe('select')
   })
 })

@@ -1,65 +1,34 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import type { RectShape } from '@/types/shapes'
+import { seedDraw } from '@/test/fixtures/draw'
 
-import { cancelDraftAtom, draftShapeAtom } from './draft'
-import { moveDraftAtom } from './gestures/move'
-import { marqueeDraftAtom } from './marquee-draft'
-import { resizeDraftAtom } from './resize-draft'
+import { DRAFT_SHAPE_ID } from './draft'
+import { drawToolDraftAtom } from './gestures/drawTool'
 
-function makeStore() {
-  return createStore()
-}
-
-const draftRect: RectShape = {
-  type: 'rect',
-  id: '__draft__',
-  name: 'Rect',
-  visible: true,
-  locked: false,
-  x: 2,
-  y: 2,
-  width: 8,
-  height: 6,
-  fill: '#000',
-  corners: DEFAULT_CORNERS,
-}
-
-describe('draftShapeAtom', () => {
+describe('drawToolDraftAtom', () => {
   it('starts null', () => {
-    const store = makeStore()
-    expect(store.get(draftShapeAtom)).toBeNull()
+    const store = createStore()
+    expect(store.get(drawToolDraftAtom)).toBeNull()
   })
 
-  it('can hold a draft shape', () => {
-    const store = makeStore()
-    store.set(draftShapeAtom, draftRect)
-    expect(store.get(draftShapeAtom)).toEqual(draftRect)
-  })
-})
-
-describe('cancelDraftAtom', () => {
-  it('clears all draft atoms in a single write', () => {
-    const store = makeStore()
-    store.set(draftShapeAtom, draftRect)
-    store.set(marqueeDraftAtom, {
-      pointerId: 1,
-      startScreen: { x: 0, y: 0 },
-      startViewBox: { x: 0, y: 0 },
-      current: { x: 10, y: 10 },
-      additive: false,
-      baseSelection: [],
+  it('derives the draft shape from the drawing state', () => {
+    const store = createStore()
+    seedDraw(store, { x: 2, y: 2, width: 8, height: 6 })
+    expect(store.get(drawToolDraftAtom)).toMatchObject({
+      id: DRAFT_SHAPE_ID,
+      type: 'rect',
+      x: 2,
+      y: 2,
+      width: 8,
+      height: 6,
     })
-    store.set(moveDraftAtom, { ids: ['s1'], dx: 5, dy: 5 })
-    store.set(resizeDraftAtom, { s1: { x: 0, y: 0, width: 20, height: 20 } })
+  })
 
-    store.set(cancelDraftAtom)
-
-    expect(store.get(draftShapeAtom)).toBeNull()
-    expect(store.get(marqueeDraftAtom)).toBeNull()
-    expect(store.get(moveDraftAtom)).toBeNull()
-    expect(store.get(resizeDraftAtom)).toBeNull()
+  it('is null again once the tool is back in idle', () => {
+    const store = createStore()
+    seedDraw(store, { x: 2, y: 2, width: 8, height: 6 })
+    seedDraw(store, null)
+    expect(store.get(drawToolDraftAtom)).toBeNull()
   })
 })

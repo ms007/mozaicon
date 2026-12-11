@@ -1,30 +1,17 @@
 import { act } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { Artboard } from '@/features/canvas/Artboard'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
-import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
+import { switchTool } from '@/features/canvas/input/activeTool'
+import { toolStateAtom } from '@/features/canvas/input/applyTransition'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { activeIconAtom } from '@/store/atoms/project'
-import { activeToolAtom } from '@/store/atoms/tool'
+import { firePointer, mockCapture, mockScreenCTM } from '@/test/artboard'
+import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore } from '@/test/renderWithStore'
 
 const seededDoc = makeIcon([makeRect({ id: 'r1', name: 'Rect 1' })])
-
-function firePointer(el: Element, type: string, overrides: Record<string, unknown> = {}) {
-  const event = new PointerEvent(type, {
-    bubbles: true,
-    cancelable: true,
-    pointerId: 1,
-    button: 0,
-    buttons: 1,
-    clientX: 100,
-    clientY: 100,
-    ...overrides,
-  })
-  el.dispatchEvent(event)
-  return event
-}
 
 function getArtboardDiv(container: HTMLElement): HTMLDivElement {
   const el = container.querySelector<HTMLDivElement>('div.bg-card')
@@ -32,14 +19,10 @@ function getArtboardDiv(container: HTMLElement): HTMLDivElement {
   return el
 }
 
-function mockCapture(el: HTMLDivElement) {
-  const setCapture = vi.fn()
-  const releaseCapture = vi.fn()
-  const hasCapture = vi.fn().mockReturnValue(true)
-  el.setPointerCapture = setCapture
-  el.releasePointerCapture = releaseCapture
-  el.hasPointerCapture = hasCapture
-  return { setCapture, releaseCapture, hasCapture }
+function getCanvasSvg(container: HTMLElement): SVGSVGElement {
+  const el = container.querySelector<SVGSVGElement>('svg[aria-label="Icon canvas"]')
+  if (!el) throw new Error('Canvas svg not found')
+  return el
 }
 
 describe('Artboard', () => {
@@ -70,70 +53,72 @@ describe('Artboard', () => {
     expect(container.querySelector('svg[aria-label="Icon canvas"]')).not.toBeNull()
   })
 
-  it('applies no tool cursor when no tool is active', () => {
+  it('applies the default cursor with the Select tool', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper.classList.contains('cursor-crosshair')).toBe(false)
+    expect(wrapper).toHaveStyle({ cursor: 'default' })
   })
 
   it('applies crosshair cursor when a draw tool is active', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper.classList.contains('cursor-crosshair')).toBe(true)
+    expect(wrapper).toHaveStyle({ cursor: 'crosshair' })
   })
 
   it('keeps the default cursor during a move', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
-      store.set(moveDraftAtom, { ids: ['r1'], dx: 1, dy: 2 })
+      seedMove(store, { ids: ['r1'], dx: 1, dy: 2 })
     })
 
     expect(getArtboardDiv(container)).not.toHaveClass('cursor-move')
   })
 
-  it('keeps the tool cursorClass during a move', () => {
+  it('keeps the tool cursor during a move', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
-      store.set(activeToolAtom, 'rect')
-      store.set(moveDraftAtom, { ids: ['r1'], dx: 0, dy: 0 })
+      switchTool(store, 'rect')
+      seedMove(store, { ids: ['r1'], dx: 0, dy: 0 })
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper).toHaveClass('cursor-crosshair')
+    expect(wrapper).toHaveStyle({ cursor: 'crosshair' })
     expect(wrapper).not.toHaveClass('cursor-move')
   })
 
-  it('pointerdown in padding arms marquee when no tool is active', () => {
+  it('pointerdown in padding presses the Select tool on empty canvas', () => {
     const { container, store } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)
     })
 
     const wrapper = getArtboardDiv(container)
     const { setCapture } = mockCapture(wrapper)
+    mockScreenCTM(getCanvasSvg(container))
 
     act(() => {
       firePointer(wrapper, 'pointerdown', { clientX: 10, clientY: 10 })
     })
 
-    expect(store.get(marqueeDraftAtom)).not.toBeNull()
+    expect(store.get(toolStateAtom(selectTool)).s).toBe('pressing-empty')
     expect(setCapture).toHaveBeenCalledWith(1)
   })
 
   it('pointerdown in padding takes capture when draw tool is active', () => {
     const { container } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)
-      s.set(activeToolAtom, 'rect')
+      switchTool(s, 'rect')
     })
 
     const wrapper = getArtboardDiv(container)
     const { setCapture } = mockCapture(wrapper)
+    mockScreenCTM(getCanvasSvg(container))
 
     act(() => {
       firePointer(wrapper, 'pointerdown', { clientX: 10, clientY: 10 })
@@ -142,13 +127,14 @@ describe('Artboard', () => {
     expect(setCapture).toHaveBeenCalledWith(1)
   })
 
-  it('pointerdown on a shape does not reach the Artboard handler', () => {
-    const { container } = renderWithStore(<Artboard />, (s) => {
+  it('pointerdown on a shape is a Select press on that shape, captured on the Artboard', () => {
+    const { container, store } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)
     })
 
     const wrapper = getArtboardDiv(container)
     const { setCapture } = mockCapture(wrapper)
+    mockScreenCTM(getCanvasSvg(container))
 
     const shapeEl = container.querySelector('rect[fill="none"]')
     if (!shapeEl) throw new Error('Shape element not found')
@@ -157,6 +143,7 @@ describe('Artboard', () => {
       firePointer(shapeEl, 'pointerdown', { clientX: 10, clientY: 10 })
     })
 
-    expect(setCapture).not.toHaveBeenCalled()
+    expect(store.get(toolStateAtom(selectTool)).s).toBe('pressing-shape')
+    expect(setCapture).toHaveBeenCalledWith(1)
   })
 })

@@ -121,7 +121,7 @@ export function bboxOf(shape: Shape): Rect {
 }
 ```
 
-### 4. Translate (for Move commands)
+### 4. Translate and Scale (for Move and Resize)
 
 `src/lib/geometry/translate.ts`:
 
@@ -140,26 +140,22 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
 }
 ```
 
-### 5. Properties Editor
+`src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft and `resizeShapeCommand` use.
 
-`src/features/properties/PolygonEditor.tsx`:
+### 5. Properties UI
 
-```tsx
-export function PolygonEditor({ shape }: { shape: Polygon }) {
-  return (
-    <>
-      <PointsEditor points={shape.points} shapeId={shape.id} />
-      <StyleEditor shape={shape} />
-    </>
-  )
-}
-```
+There are no per-shape editor components. `src/features/properties/PropertiesPanel.tsx` renders flat sections (`CornersSection`, `FillSection`, `StrokeSection`), each reading a derived selection atom and returning `null` when the selection holds no shape it applies to (`CornersSection` checks `hasRects` from `selectionCornerRadiiAtom`). Follow the same pattern for type-specific properties of the new shape:
 
-Register the editor in `PropertiesPanel.tsx`.
+- **Section** — `src/features/properties/<Name>Section.tsx`, wrapped in `PanelSection`, rendered from `PropertiesPanel.tsx`. It reads a derived atom over `selectedShapesAtom` (e.g. `src/store/atoms/selection-corner-radii.ts`) that filters by `shape.type` and reports `MIXED` across a multi-selection.
+- **Control** — a field component per value (`RadiusField.tsx`, `StrokeWidthField.tsx`) built from `NumberInput` (`src/components/NumberInput.tsx`) or `ColorControl.tsx`.
+- **`commit*`** — a write-only atom (`commitCornerRadiusField.ts`, `commitFillColor.ts`) that dispatches the undoable command. Commands go through `createCommand`, see [`commands.md`](./commands.md).
+- **`preview*`** — only for live previews, a write-only atom that writes the Paint Preview draft (`previewFillColor.ts`); number scrubbing uses `beginLiveEditAtom` instead.
+
+`CornersSection.tsx` is the reference.
 
 ### 6. (Optional) Drawing Tool
 
-If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. See [Drawing Tools](#drawing-tools) for the full `DrawTool` interface and conventions.
+If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. Add the new id to `ToolId` (`src/features/toolbar/tools/types.ts`), and read the new tool's drafts where the Rect tool's are read: its `draftAtom` in `drawToolDraftAtom` (`src/store/atoms/gestures/drawTool.ts`) and its nudge state in `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`). The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
 
 ### 7. Tests
 
@@ -168,6 +164,7 @@ At minimum, add:
 - `src/types/shapes.test.ts` — schema validation (valid + invalid inputs)
 - `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
+- `src/lib/geometry/scale.test.ts` — scale around an anchor, flips included
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
 
 ### 8. Verify
@@ -184,81 +181,27 @@ Tools live in `src/features/toolbar/tools/<name>.ts` and produce new shapes on t
 
 ### Drag-Tool Factory
 
-Any tool whose interaction model is "press → drag → release to commit a shape" should use the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. The factory owns the entire drag-to-draw state machine — pointer tracking, click-vs-drag threshold, draft shape updates, commit, selection, and cleanup — so new tools only provide a `DragToolConfig` with:
+Any tool whose interaction model is "press → drag → release to commit a shape" uses the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. It returns a tool **reducer** (`Tool<DragToolState>` plus a derived `draftAtom`) built from the draw fragment and the nudge fragment: states, thresholds, the derived draft, the commit and the cancel rule are documented in [`tools.md`](./tools.md) § Draw. New tools only provide a `DragToolConfig` with:
 
-- **`toolId`** — unique tool identifier (e.g. `'rect'`, `'ellipse'`)
-- **`cursorClass`** — CSS cursor class applied while the tool is active
+- **`toolId`** — the tool's `ToolId` (e.g. `'rect'`, `'ellipse'`)
 - **`geometryFromDrag`** — pure function mapping `(start, end, modifiers)` to shape geometry
 - **`clickFallbackGeometry`** — default geometry for a click (no drag)
-- **`geometryEquals`** — equality check used to skip no-op draft updates
+- **`geometryEquals`** — equality check that keeps the derived draft stable while the geometry does not change
 - **`buildShape`** — converts geometry + style defaults into a shape payload
 
-See `src/features/toolbar/tools/rect.ts` for a reference consumer. The factory's test suite (`createDragTool.test.ts`) documents the full lifecycle contract; the sections below describe the lifecycle concepts in detail.
+See `src/features/toolbar/tools/rect.ts` for a reference consumer (`rectConfig`, `rectTool`). The reducer's tests (`createDragTool.test.ts`) cover every edge of the draw fragment.
 
-### The `DrawTool` interface
-
-```ts
-type DrawTool = {
-  id: string // 'rect'
-  cursorClass: string // Tailwind cursor utility, e.g. 'cursor-crosshair'
-  onPointerDown(ctx: ToolCtx, event: ToolEvent): void
-  onPointerMove(ctx: ToolCtx, event: ToolEvent): void
-  onPointerUp(ctx: ToolCtx, event: ToolEvent): void
-  onDeactivate?(ctx: ToolCtx): void
-  shouldHandlePointerMove?(ctx: ToolCtx): boolean
-}
-
-type ToolEvent = {
-  point: Vec2 // viewBox units, unrounded
-  screenPoint: Vec2 // raw client coordinates, used for the drag threshold
-  modifiers: { shift: boolean; alt: boolean; meta: boolean; ctrl: boolean }
-  pointerId: number
-  buttons: number
-}
-
-type ToolCtx = {
-  store: JotaiStore // read atoms, dispatch commands
-  completeTool: () => void // signal "tool is done" — triggers one-shot deactivation
-}
-```
-
-`CanvasStage` collects pointer events, converts to viewBox coordinates via `svg.getScreenCTM().inverse()`, looks up the active tool by `activeToolAtom`, and delegates. Tools never see DOM coordinates or refs.
-
-### Drag-to-Draw lifecycle
-
-The reference flow for `rect` (and any shape with rectangular bounds):
-
-1. **`onPointerDown`** — write `activeDragAtom = { toolId, pointerId, start, modifiersAtStart }`. No draft yet, no command. `CanvasStage` calls `setPointerCapture` so the rest of the gesture lands on the SVG even when the cursor leaves the element.
-2. **`onPointerMove`** —
-   - Ignore events whose `pointerId` doesn't match `activeDrag.pointerId` (multi-pointer guard).
-   - Compute the screen-space distance between down-point and current point against a **3-pixel threshold**.
-   - Below threshold: do nothing.
-   - At/above threshold: call the tool's `geometryFromDrag(start, point, modifiers)` and set `draftShapeAtom` to the resulting shape.
-3. **`onPointerUp`** —
-   - Below threshold → **Click-Fallback**: dispatch `addShapeCommand` with default geometry, anchor at the down-point as the top-left corner.
-   - At/above threshold → dispatch `addShapeCommand` with the final draft geometry, clamped to a minimum of 1×1 viewBox unit per axis.
-   - The tool generates the shape `id` and passes it in the command payload; `addShapeCommand` is a _Combined Command_ that selects the new shape in the same history entry (see _State Categories_ in `state.md` and `commands.md`).
-   - Reset `draftShapeAtom = null` and `activeDragAtom = null`.
-
-### Cancel triggers
-
-A drag aborts (`draftShapeAtom = null`, `activeDragAtom = null`, no command, tool stays active) on:
-
-- `pointercancel` (system interruption, touch cancel) — handler on `<svg>`.
-- Escape — registered in the central shortcut system, not as a local listener.
-- Active-tool change — an effect atom subscribed to `activeToolAtom`.
-
-Right-click during an active drag preventDefaults the context menu but does **not** cancel. Drags only start on the primary button.
+The Canvas Input Dispatcher feeds the reducer from the DOM: it hit-tests, applies the drag threshold, throttles moves and sends the cancels; the tool sets its cursor through `cursor(state)` and never learns whether it is one-shot (its `ToolDescriptor.mode` decides). The event model, the tool contract, the dispatcher and the cancel sources are in [`tools.md`](./tools.md).
 
 ### Modifiers
 
-Drag-to-Draw tools observe modifiers on every `pointermove`:
+Drag-to-Draw tools read the modifiers of every pointer frame (`drag`) and of the release (`up`):
 
 - **Shift** — constrain proportions (rect → square, line → 0/45/90).
 - **Alt** — anchor at the center: down-point becomes the center, drag distance is the half-extent on each axis.
 - **Shift + Alt** — combine (square from center).
 
-Modifiers are re-evaluated each move; toggling mid-drag updates the draft live. Click-fallback ignores modifiers.
+Modifiers are re-evaluated on the next pointer frame; a modifier change without pointer motion does nothing. Click-fallback ignores modifiers.
 
 ### `geometryFromDrag`
 
@@ -301,11 +244,11 @@ export function geometryFromDrag(
 
 ### Draft rendering
 
-`<DraftLayer>` in `src/features/canvas/` reads `draftShapeAtom` and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
+`<DraftLayer>` in `src/features/canvas/` reads the draw tool's derived draft (`drawToolDraftAtom`, today over `rectTool.draftAtom` only) and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
 
 ### Tools that aren't drag-based
 
-Pen / polygon / multi-click tools share the same registry, the same `ctx`, the same atoms — they just don't update `draftShapeAtom` on move. They use only `onPointerDown` and finish on Escape/Enter. Their per-tool in-progress state goes into a tool-local atom alongside `draftShapeAtom`.
+Pen, polygon and other multi-click tools implement the same `Tool` contract directly: their own state union, their own fragments, drafts derived from their state. See [`tools.md`](./tools.md) § Add a Tool.
 
 ## Exhaustiveness
 

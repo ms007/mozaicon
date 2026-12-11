@@ -9,6 +9,7 @@ export interface LayerItemViewProps {
   name: string
   visible: boolean
   selected: boolean
+  hovered?: boolean
   isDragging?: boolean
   isOverlay?: boolean
   onSelect: (event: MouseEvent | KeyboardEvent) => void
@@ -21,6 +22,7 @@ export function LayerItemView({
   name,
   visible,
   selected,
+  hovered = false,
   isDragging,
   isOverlay,
   onSelect,
@@ -52,6 +54,7 @@ export function LayerItemView({
       tabIndex={isOverlay ? -1 : 0}
       data-slot="layer-item"
       data-selected={selected ? 'true' : 'false'}
+      data-hovered={hovered ? 'true' : 'false'}
       data-visible={visible ? 'true' : 'false'}
       data-editing={editing ? 'true' : 'false'}
       onClick={handleRowClick}
@@ -70,7 +73,7 @@ export function LayerItemView({
         // keeping a hair of padding so the focus ring isn't clipped.
         editing && 'pr-0.5',
         'focus-visible:ring-ring focus-visible:ring-1',
-        selected ? 'bg-primary-muted' : 'hover:bg-sidebar-accent',
+        selected ? 'bg-primary-muted' : hovered ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent',
         isDragging && 'opacity-40',
         isOverlay && 'bg-sidebar ring-sidebar-border shadow-md ring-1',
       )}
@@ -101,7 +104,7 @@ export function LayerItemView({
             'transition-opacity',
             !visible
               ? 'opacity-50'
-              : selected
+              : selected || hovered
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/layer:opacity-100',
           )}

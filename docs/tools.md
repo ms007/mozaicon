@@ -1,0 +1,308 @@
+# Tools
+
+How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
+
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2). Select and every drag tool carry the nudge fragment, which the Keyboard Router feeds with arrow keys. Every canvas draft is derived from tool state, and so is the canvas half of the Hover Highlight.
+
+The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
+
+## Event Model (`src/features/canvas/input/events.ts`)
+
+```ts
+type Hit =
+  | { kind: 'empty' }
+  | { kind: 'shape'; id: string }
+  | { kind: 'handle'; position: HandlePosition }
+
+type PointerInfo = { point: Vec2; screen: Vec2; mods: Modifiers; pointerId: number }
+type KeyInput = { key: string; mods: Modifiers }
+type CancelReason = 'escape' | 'pointercancel' | 'deactivate' | 'blur'
+
+type CanvasEvent =
+  | ({ type: 'down'; hit: Hit } & PointerInfo)
+  | ({ type: 'drag-start'; origin: PointerInfo; hit: Hit } & PointerInfo)
+  | ({ type: 'drag' } & PointerInfo)
+  | ({ type: 'up'; wasDrag: boolean } & PointerInfo)
+  | ({ type: 'hover'; hit: Hit } & PointerInfo)
+  | { type: 'leave' }
+  | ({ type: 'key-down'; repeat: boolean } & KeyInput)
+  | ({ type: 'key-up' } & KeyInput)
+  | { type: 'cancel'; reason: CancelReason }
+```
+
+`point` is in viewBox units, `screen` in client pixels (thresholds are measured there). The protocol a tool can rely on:
+
+- Primary button only, one pointer at a time. A second `pointerId` never reaches the tool.
+- `down` once per press. `drag-start` at most once, when the pointer is `dragThreshold(state)` screen px (Euclidean) away from the `down`; tools never see sub-threshold moves. `drag` only after `drag-start`, at most once per frame. `up` exactly once, unless a `cancel` came first; after a `cancel` nothing more of that pointer arrives.
+- `hover` only while no pointer is pressed, at most once per frame. `leave` when the pointer leaves the Artboard or moves onto chrome inside it.
+- A modifier change without pointer motion produces no event: Shift and Alt take effect on the next pointer frame.
+- Escape never arrives as a key, only as `cancel('escape')`. Every cancel reason means the same thing: leave the busy state. The reason is for logs and tests.
+
+## Canvas Input Dispatcher (`src/features/canvas/input/`)
+
+`attachCanvasDispatcher` (`dispatcher.ts`), mounted by `useCanvasDispatcher` in the Artboard, is the entry for pointer input on the canvas. It turns DOM events into `CanvasEvent`s for the active tool and applies the returned transitions through `sendToTool` (`activeTool.ts`).
+
+- **What is canvas.** A press counts only when `isCanvasTarget(target)` holds (`hitTest.ts`): the target is the Artboard `div` itself (the padding ring) or lies inside the `<svg>`. Any other press inside the Artboard is chrome: no capture, no event, no stop (G-07). See [`canvas-chrome.md`](./canvas-chrome.md).
+- **Pointer.** `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `lostpointercapture` and `pointerleave` are listened for in the capture phase on the Artboard, `contextmenu` in the bubble phase. A press takes pointer capture on the Artboard and tracks one `pointerId` and the primary button; other pointers are ignored until it ends (R-12, G-06). The dispatcher never calls `stopPropagation()`: a canvas press still reaches document listeners such as the color picker's dismiss (S-08).
+- **Hit-test.** At the `down`, `target.closest('[data-hit]')`: `data-hit="shape"` + `data-id` on each shape's `<g>` (`ShapeRenderer`), `data-hit="handle"` + `data-handle-hit` on the handle hit area (`ResizeHandles`), nothing means `empty`. Paint order gives the priority handle > shape > empty. Hidden shapes render nothing; locked shapes render `pointer-events="none"`, so a press on one hits the shape below it or the empty canvas (S-21). A locked shape is never hit. `ShapeRenderer` has no pointer props (I1).
+- **Threshold.** After the `down` transition the dispatcher reads `dragThreshold(state)` and sends `drag-start` once the pointer is that far (screen px, Euclidean) from the `down`. A release past it before any frame sends `drag-start` at the release point, then `up`. `up.wasDrag` tells click from drag.
+- **Hover.** A `pointermove` with no press and no button held goes through its own Gesture Sampler: at most one `hover` per frame, with the latest point, modifiers and the hit of its target (same `[data-hit]` lookup as the `down`, G-03). A move onto a target that fails `isCanvasTarget` and `pointerleave` from the Artboard send `leave` at once and drop a pending `hover` (H-05). A `down` drops a pending `hover` too, so moves while a pointer is pressed never produce one, before `drag-start` included. `pointerleave` during a press sends nothing.
+- **Sampler.** `pointermove` goes through a Gesture Sampler on the injected `FrameScheduler` (`requestAnimationFrame` in the app): at most one `drag-start`/`drag` per frame, with the latest point and modifiers, and the CTM cached at the `down`. The `up` uses the exact release point.
+- **Cancel sources.** The dispatcher sends `cancel` to a busy tool only:
+
+  | Source                                                                                                                                                               | Reason          |
+  | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+  | Escape Ladder, rung 1                                                                                                                                                | `escape`        |
+  | `pointercancel`                                                                                                                                                      | `pointercancel` |
+  | `lostpointercapture` while a press is live (a safety net; the dispatcher clears its press before releasing the capture, so the event after a normal `up` is ignored) | `pointercancel` |
+  | `switchTool`                                                                                                                                                         | `deactivate`    |
+  | `window` `blur`, `visibilitychange` to `hidden` (`document`)                                                                                                         | `blur`          |
+
+  After any cancel the rest of that pointer's events are dropped and the capture is released: before each event the dispatcher checks that the tool that took the press is still active and busy (R-10, G-08).
+
+- **A throwing transition.** If `reduce` or one of its commits throws, `sendToTool` writes the tool's `initial` state (`resetToolState`), the dispatcher releases the capture and drops the rest of that pointer's events as after a `cancel`, and the error is rethrown. A tool stuck in a drafting state would keep its derived draft and with it the command freeze until a reload; the rethrow keeps the bug visible.
+- **`contextmenu`** on the Artboard is prevented while the active tool is busy (R-13).
+- **Cursor.** `canvasCursorAtom` is `cursor(state)` of the active tool, set inline on the Artboard (G-04). Select returns the handle's resize cursor in `pressing-handle` and `resizing`, because the capture on the Artboard hides the handle's own CSS cursor, and `default` everywhere else, `moving` included (S-37). Both read `RESIZE_CURSOR` (`src/features/canvas/resizeCursors.ts`); the handle keeps its CSS cursor for `idle`, where no capture is active.
+- **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, 'select')` (R-07, R-08). Nudge transitions are excluded, so a draw tool stays active after a nudge (K-06).
+
+### Switching tools
+
+`switchTool(store, id)` (`activeTool.ts`) sends `cancel('deactivate')` to a busy tool, resets the outgoing tool to its `initial` state (it is idle by then, so this only drops a stale hover), then writes the active tool. `activeToolAtom` (`ToolId`, default `'select'`) is a read-only view; its writable atom is private to `activeTool.ts`, so the module's exports enforce I10. The toolbar (one button per `TOOL_REGISTRY` entry), the tool hotkeys (`V`, `R`), one-shot and the Escape ladder call only `switchTool`.
+
+### Escape Ladder
+
+The ladder belongs to the dispatcher: `runEscapeLadder(store)` (`input/escapeLadder.ts`). `canvas.escape` stays in the binding table (`canvas/bindings.ts`) for its hint and only calls the ladder; it keeps no rung of its own. The first matching rung runs and the press ends there:
+
+1. **Rung 1.** The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A press below the threshold included: a Rect press ends and the tool stays active (R-09), a Select press on empty canvas ends and the selection stays (S-07, K-01).
+2. **Rung 2.** A tool other than Select is active → `switchTool(store, 'select')`, the selection stays (K-02).
+3. **Rung 3.** The selection is not empty → `clearSelectionCommand`, one entry (K-03).
+
+Rung 1 covers a nudge as well: one Escape during a nudge cancels it and nothing else (K-01, K-08).
+
+### Keyboard Router
+
+The only `keydown`/`keyup` listener (I9). It lives in `useGlobalShortcuts` (`src/features/shortcuts/useGlobalShortcuts.ts`, the file on the listener allowlist in `eslint.config.js`), mounted once by `App`. The shortcut registry (`src/features/shortcuts/registry.ts`) is a table of key, action and hint, without a listener of its own. A `keydown` is routed in a fixed order:
+
+1. **Editable focus** (`isEditableTarget`): only bindings with `bypassEditable` (K-09). The tool never sees the key.
+2. **The active tool.** Escape is never offered. Otherwise `sendKeyToActiveTool` (`input/activeTool.ts`) asks `capturesKey(state, { key, mods })`; a captured key goes to the tool as `key-down`, auto-repeat included (`repeat: true`). If the tool took it — its state changed or it is still busy — the key is `preventDefault`ed and goes no further. A captured key the tool leaves in `idle` as the same object (an arrow key with nothing to nudge) falls through.
+3. **The registry bindings**, first match wins, with the repeat filter: an auto-repeated `keydown` runs no binding. `canvas.escape` calls the Escape Ladder.
+
+A `keyup` goes only to a busy tool that captures the key, wherever the focus is, so a held-key gesture always ends. A key-up of a key the tool no longer holds — after a cancel — finds it in `idle` and goes nowhere.
+
+Overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
+
+## Tool Contract (`src/features/toolbar/tools/types.ts`)
+
+```ts
+type Read = <V>(atom: Atom<V>) => V
+type Transition<S> = { state: S; commits: readonly Commit[] }
+
+interface Tool<S extends { s: string }> {
+  id: ToolId
+  initial: S
+  reduce(state: S, ev: CanvasEvent, read: Read): Transition<S>
+  isBusy(state: S): boolean // true in every state but idle, presses included
+  capturesKey(state: S, input: KeyInput): boolean
+  dragThreshold(state: S): number // screen px
+  cursor(state: S): string // the complete canvas cursor
+}
+
+commit(command, payload) // typed pairing of a command atom and its payload
+to(state, ...commits) // move to another state
+stay(state, ...commits) // keep the state object; nothing is stored
+```
+
+- `reduce` returns data. A commit is the only effect: no `ctx`, no `setDraft`, no store writes, no DOM, no module variables (I3).
+- `read` is `store.get`, and every read sees the store as it was before the transition.
+- A tool reads the store for a gesture only at the transition that starts its draft and at the gesture's end. Press states hold pointer input only (I11), so a command that runs during a press (a field's blur commit, Delete) is neither frozen nor overwritten by a stale snapshot.
+- Reducers match in two levels with ts-pattern (I7): the outer `match(state)` covers every `s` and ends in `.exhaustive()`; the inner `match(ev)` may end in `.otherwise(() => stay(state))`. No tuple match on `[state, ev]` with a catch-all.
+- A tool does not know whether it is one-shot. Its `ToolDescriptor` in `TOOL_REGISTRY` carries `mode`, and the applier acts on it.
+
+## Tool State and the Transition Applier (`src/features/canvas/input/applyTransition.ts`)
+
+Each tool owns one typed state atom, created lazily per tool object: `toolStateAtom(tool)` returns it read-only. Only this module writes it (I10), so keep the tool object as created (spreading it creates a different key).
+
+- `applyTransition(store, tool, transition, { oneShot })` writes the state **first**, then applies the commits **in list order**, then runs the **one-shot compare**: it returns `{ completed: true }` when `oneShot` is set and `activeIconAtom` holds a different reference than before the transition. Writing the state first means a transition into `idle` has already cleared its derived draft, and with it the command freeze, before its own commit runs. A `stay` with the same object stores nothing.
+- `sendToolEvent(store, tool, ev, options)` reduces from the stored state with `read = store.get` and applies the result.
+
+The one-shot compare is the predicate `createCommand` already computes, lifted to a transition: a no-op, frozen or redo-protected commit keeps the reference, so a one-shot tool stays active (R-08). The dispatcher acts on `completed` by switching to Select. A transition out of `nudging` never reports `completed`: the nudge is not the tool's own work, so a draw tool stays active after one.
+
+## Derived Drafts
+
+Every draft of a tool is a derived atom over its state and returns `null` outside the states of its fragment, so a tool back in `idle` leaves no draft behind (I4, by construction). The draft is registered read-only in the gesture registry, which decides display precedence and the command freeze over it ([`gestures.md`](./gestures.md)). The freeze follows the drafts, not `isBusy`: a press is busy but not frozen.
+
+## Gesture Fragments
+
+A fragment is one gesture's states, transitions, derived draft and cancel rule, in its own file. A tool composes fragments: its outer `match(state)` handles `idle` and delegates every other state to the fragment that owns it.
+
+### Draw (`drawFragment.ts`, built into every drag tool by `createDragTool`)
+
+```ts
+type DrawState =
+  | { s: 'idle' }
+  | { s: 'pressing'; origin: PointerInfo }
+  | { s: 'drawing'; origin: PointerInfo; current: PointerInfo }
+```
+
+```
+idle     ──down (any hit)──► pressing                          R-14
+pressing ──drag-start──────► drawing                           R-02
+pressing ──up──────────────► idle + addShape(click fallback)   R-05
+drawing  ──drag────────────► drawing                           R-02..R-04
+drawing  ──up──────────────► idle + addShape(geometryFromDrag) R-06
+pressing, drawing ──cancel─► idle, no commit                   R-09..R-11
+anything else ─────────────► stay                              H-03, R-12
+```
+
+- Threshold `DRAG_THRESHOLD_PX` (3), cursor `crosshair`. Arrow keys belong to the nudge fragment, which every drag tool embeds next to the draw fragment.
+- The draft (`tool.draftAtom`) is `buildShape(geometryFromDrag(origin, current, current.mods), styleDefaults)` with `DRAFT_SHAPE_ID`, only in `drawing`. `geometryEquals` keeps the same draft object while the geometry does not change. It is registered as the `drawTool` adapter and freezes commands.
+- The commit reads `styleDefaultsAtom` at the `up` and leaves the `id` to `addShapeCommand`, which also selects the new shape.
+- `createDragTool(config)` keeps the `DragToolConfig` of [`shapes.md`](./shapes.md) § Drawing Tools.
+
+### Marquee (`marqueeFragment.ts`, embedded in Select)
+
+```ts
+type MarqueeState =
+  | { s: 'pressing-empty'; origin: PointerInfo }
+  | {
+      s: 'marquee'
+      origin: PointerInfo
+      current: PointerInfo
+      additive: boolean
+      base: readonly string[]
+    }
+```
+
+```
+idle           ──down(empty)──► pressing-empty                        S-01 (secondary buttons never arrive)
+pressing-empty ──up──────────► idle + clearSelection without Shift   S-02, S-03
+pressing-empty ──drag-start──► marquee (Shift from the down, base selection read here)  S-06, I11
+marquee        ──drag────────► marquee                                S-04
+marquee        ──up──────────► idle + selectShapes(hits at the release point)  S-05, S-06
+pressing-empty, marquee ──cancel──► idle, no commit                   S-07
+anything else ─────────────────► stay
+```
+
+- Threshold `DRAG_THRESHOLD_PX` (3). A press holds pointer input only; the base selection is read at `drag-start`, the shapes at the `up` (I11).
+- The draft is `marqueeDraftAtom` (`src/store/atoms/gestures/marquee.ts`), `marqueeDraftOf(state)` over Select's state atom: non-null only in `marquee`, so no rectangle shows below the threshold. `marqueeSelection` computes the hit set for the preview and the commit alike. The adapter does not freeze commands (`blocksCommands: false`), so a field's blur commit during a marquee goes through (S-08).
+
+### Click and move (`clickMoveFragment.ts`, embedded in Select)
+
+```ts
+type ClickMoveState =
+  | { s: 'pressing-shape'; origin: PointerInfo; id: string }
+  | {
+      s: 'moving'
+      origin: PointerInfo
+      current: PointerInfo
+      ids: string[] // the Move Set, frozen at drag-start
+      pending: string[] | null // the pending selection, read at drag-start
+    }
+```
+
+```
+idle           ──down(shape)───► pressing-shape                         S-10..S-14
+pressing-shape ──up──────────────► idle + click semantics                S-10..S-12
+               (shape no longer selectable, or wasDrag) ► idle, no commit  S-15
+pressing-shape ──drag-start──────► moving (Move Set and pending selection read here)  S-13, S-14, I11
+               (shape no longer selectable, empty Move Set, another draft live) ► pressing-shape  S-15, S-16
+moving         ──drag────────────► moving                                S-17
+moving         ──up──────────────► idle + selectAndMove (pending) or moveSelection (dx ≠ 0 ∨ dy ≠ 0)  S-18
+pressing-shape ──cancel──────────► idle + the pending selection, read here, as one step  S-19, S-20
+moving         ──cancel──────────► idle + the pending selection, if any, as one step     S-19, S-20
+anything else ───────────────────► stay
+```
+
+- Threshold `DRAG_THRESHOLD_PX` (3). The press holds pointer input only (origin with Shift, shape id); the selection, the Move Set and selectability are read at `drag-start`, the `up` and the `cancel` (I11).
+- Click semantics: with Shift `toggleSelectionCommand(id)`, without it `selectShapesCommand([id])`, nothing when the shape already is the only selection.
+- The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
+- The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
+- The draft is `moveDraftAtom` (`src/store/atoms/gestures/move.ts`), `moveDraftOf(state)` over Select's state atom: `{ ids, dx, dy, selection? }`, non-null only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the draft is live. The draft freezes commands (G-01).
+- `drag-start` stays a press while another freezing draft is live, so two drafts never fork (S-16). In the app a press during a nudge never gets that far: the dispatcher ignores a `down` while the tool is busy (K-12).
+
+### Resize (`resizeFragment.ts`, embedded in Select)
+
+```ts
+type ResizeState =
+  | { s: 'pressing-handle'; origin: PointerInfo; handle: HandlePosition }
+  | {
+      s: 'resizing'
+      origin: PointerInfo
+      current: PointerInfo
+      handle: HandlePosition
+      startBox: Rect // the visible selection bbox, read at drag-start
+      shapes: readonly Shape[] // the selected shapes, read at drag-start
+    }
+```
+
+```
+idle            ──down(handle)──► pressing-handle                      S-30
+pressing-handle ──up────────────► idle, no commit                      S-31 (O6)
+pressing-handle ──drag-start────► resizing (selection and bbox read here)  S-31, I11
+                (empty selection, another draft live) ► pressing-handle
+resizing        ──drag──────────► resizing                             S-32
+resizing        ──up────────────► idle + resizeShape at the release point  S-33
+pressing-handle, resizing ──cancel──► idle, no commit, selection kept  S-34, S-36
+anything else ──────────────────► stay
+```
+
+- Threshold `RESIZE_THRESHOLD_PX` (5) in `pressing-handle`, like Figma (O6): a handle click that wobbles a little never resizes. The draft measures from the `down`, so the first frame past the threshold already shows the full distance.
+- The press holds pointer input only (origin, handle); the selected shapes and the visible selection bbox are read at `drag-start` (I11).
+- The draft is `resizeDraftAtom` (`src/store/atoms/gestures/resize.ts`), `resizeDraftOf(state)` over Select's state atom: `computeResizeDraft` (`src/features/canvas/resizeGeometry.ts`) with the anchor opposite the handle, Alt anchoring on the bbox centre, Shift locking the aspect ratio on corners, modifiers from the latest pointer frame (S-32). Non-null only in `resizing`; it freezes commands. The `up` recomputes it at the release point; `resizeShapeCommand` writes no entry when nothing changed (S-33).
+- No cancel commits anything: the selection was not touched by the press (S-34, S-36).
+
+### Nudge (`nudgeFragment.ts`, embedded in Select and in every drag tool)
+
+```ts
+type NudgeState = {
+  s: 'nudging'
+  ids: string[] // the Nudge Set, read at the first arrow key-down
+  delta: Vec2 // accumulated, viewBox units
+  held: readonly string[] // arrow keys currently down
+}
+```
+
+```
+idle    ──key-down(arrow), Nudge Set not empty, no other draft live ► nudging   K-06, I11
+        (nothing selectable selected, or another draft live) ► idle, same object
+nudging ──key-down(arrow)──────► nudging, the step accumulates (repeats included)  K-06
+nudging ──key-up(arrow, others held) ► nudging                                  K-07
+nudging ──key-up(last arrow)───► idle + moveSelection (dx ≠ 0 ∨ dy ≠ 0)         K-07
+nudging ──cancel───────────────► idle, no commit                                K-08
+nudging ──down, drag, hover, …─► stay                                           K-12
+```
+
+- **Keys.** `capturesKey` (`nudgeCapturesKey`) is true for `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight` in `idle` and in `nudging`, and false in every pointer state, below the threshold included: one gesture at a time (K-11). Escape is never captured; it arrives as `cancel`. In `idle` an arrow key with nothing to move returns the same state object, so the router can tell the key was not used.
+- **Step.** 1 per key-down, Shift 10, Alt 0.1, Shift wins over Alt; modifiers are read from each key-down. Auto-repeat accumulates into the same run.
+- **Store reads.** The first arrow key-down reads the selection filtered to _Selectable Shapes_ (the _Nudge Set_) and refuses to start while any gesture draft is live (`anyGestureDraftActiveAtom`, such as an open Paint Preview). Later key events read nothing; the Nudge Set stays frozen for the run (I11).
+- **Draft.** `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`), `nudgeDraftOf(state)` over the tool state atoms: `{ ids, dx, dy }`, non-null only in `nudging`. It is a _Translation Draft_ registered as the `nudge` adapter after `move`; it freezes commands (G-01) and `ShapeRenderer` adds its offset. Only the active tool can be nudging, because `switchTool` cancels a busy tool first.
+- **Commit.** One `moveSelectionCommand` once the last held arrow key is up, none for a zero delta (K-07). The tool stays active, a one-shot draw tool included.
+- **Cancel.** Escape, a window blur, a hidden tab and a tool switch (K-13) cancel; the nudge commits nothing: no press decided a selection (K-08, I6). Key-ups after a cancel find the tool in `idle` and do nothing.
+- **Input.** The Keyboard Router sends the key events (§ Keyboard Router), the dispatcher the cancels. While nudging the tool is busy, so the dispatcher ignores a `down` until its `up` (K-12).
+
+### Select (`select.ts`)
+
+`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle'; hover?: string } | ClickMoveState | MarqueeState | ResizeState | NudgeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, a nudge on an arrow `key-down`, sets or clears its hover on `hover` and `leave`, and stays on everything else. `capturesKey` is the nudge fragment's. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere.
+
+## Canvas Hover
+
+Hover is not a gesture: no fragment, no draft, no freeze. It lives in `idle`.
+
+```
+idle ──hover(shape)─────────► idle { hover: id }    H-01
+idle ──hover(empty, handle)─► idle                  H-02
+idle ──leave────────────────► idle                  H-05
+```
+
+- An unchanged value returns the same state object, so a move across one shape stores and renders nothing. Every transition into `idle` from a busy state clears the hover (the fragments return a plain `{ s: 'idle' }`); the next `hover` sets it again. Busy states drop `hover` and `leave` (H-04).
+- `canvasHoverAtom` (`input/activeTool.ts`) reads `hover` from the active tool's `idle` state, whatever the tool. A drag tool's `idle` holds no hover and its reducer drops `hover` through `.otherwise`, so a draw tool shows no highlight (H-03) without any code naming a tool.
+- `effectiveHoveredShapeIdAtom` (`src/store/atoms/hover.ts`) merges the canvas hover with the layers-panel hover (`hoveredShapeIdAtom`, written by `LayerItem` on pointer enter and leave) and filters frozen, selected, hidden and locked shapes (H-02, H-04, H-06). `HoverHighlightOverlay` draws it on the canvas as an outline without handles; `LayerItem` reads it through `isShapeHoveredAtom(id)` and shows its hover style, without scrolling the row into view.
+- No `ShapeRenderer` reads hover, so a hover change re-renders none of them (`ShapeRenderer.test.tsx`).
+
+## Add a Tool
+
+1. Define the state union with `s` as discriminant, one fragment per gesture, each in its own file (files stay under 300 lines).
+2. Write `reduce` as a two-level ts-pattern match: outer `.exhaustive()` on the state, delegate busy states to their fragments. Return commits via `commit(command, payload)`; never touch the store.
+3. Derive every draft from `toolStateAtom(tool)` and register it read-only in `src/store/atoms/gestures/registry.ts`. The shared drafts name their tools: a tool that embeds the nudge fragment joins `nudgeDraftAtom` (`gestures/nudge.ts`), and a drag tool joins `drawToolDraftAtom` (`gestures/drawTool.ts`), which `DraftLayer` renders.
+4. Add a `ToolDescriptor` to `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) and extend `ToolId` (I8).
+5. Test the reducer against a real Jotai store through `sendToolEvent` (helpers in `src/test/toolEvents.ts`), one test per edge, with the inventory row ID in the name. The contract tests in `toolContract.test.ts` pick the new tool up from `TOOL_REGISTRY` and check I4 to I6 with hand-written and `fast-check` sequences.
