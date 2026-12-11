@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { onTestFinished, vi } from 'vitest'
 
 import { Artboard } from '@/features/canvas/Artboard'
@@ -122,12 +123,16 @@ export type ArtboardHarness = RenderWithStoreResult & {
 
 // Renders the Artboard with the canvas and toolbar shortcuts, a mocked CTM,
 // pointer capture and a manual animation-frame queue. Points are client px.
-export function renderArtboard(seed?: (store: TestStore) => void): ArtboardHarness {
+export function renderArtboard(
+  seed?: (store: TestStore) => void,
+  beside?: ReactNode,
+): ArtboardHarness {
   const frames = mockAnimationFrames()
   const utils = renderWithStore(
     <>
       <ShortcutListener />
       <Artboard />
+      {beside}
     </>,
     seed,
   )
