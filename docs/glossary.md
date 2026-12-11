@@ -42,13 +42,13 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Click-Fallback** — What a sub-threshold (< 3 screen px) pointer down/up does instead of the gesture: draw inserts a default-size shape, select clears (Shift: no-op), move runs click-to-select semantics. See [`gestures.md`](./gestures.md).
 
-**Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` on key-up. Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
+**Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` on key-up. A fragment of Select and of every drag tool; the tool stays active. See [`tools.md`](./tools.md). Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
 
 **Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` / `translationGestureOver` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
 **Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
-**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written.
+**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written. The tools' Nudge Draft (`nudgeToolDraftAtom`) is derived from their `nudging` state; `nudgeDraftAtom` is still written by `useNudgeKeyboard` until the keyboard router drives nudge.
 
 **Gesture Sampler** — The per-gesture helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and frame-throttles draft writes to ≤1 per animation frame. See [`gestures.md`](./gestures.md).
 

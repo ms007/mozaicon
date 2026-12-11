@@ -2,7 +2,7 @@
 
 How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
 
-**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2); nudge still runs on `useNudgeKeyboard`.
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2). Select and every drag tool carry the nudge fragment and capture arrow keys, but no keyboard router sends them key events yet: nudge in the app still runs on `useNudgeKeyboard` until the router takes over (spec §8.4, ticket 9c).
 
 The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
 
@@ -62,7 +62,7 @@ type CanvasEvent =
 - **A throwing transition.** If `reduce` or one of its commits throws, `sendToTool` writes the tool's `initial` state (`resetToolState`), the dispatcher releases the capture and drops the rest of that pointer's events as after a `cancel`, and the error is rethrown. A tool stuck in a drafting state would keep its derived draft and with it the command freeze until a reload; the rethrow keeps the bug visible.
 - **`contextmenu`** on the Artboard is prevented while the active tool is busy (R-13).
 - **Cursor.** `canvasCursorAtom` is `cursor(state)` of the active tool, set inline on the Artboard (G-04). Select returns the handle's resize cursor in `pressing-handle` and `resizing`, because the capture on the Artboard hides the handle's own CSS cursor, and `default` everywhere else, `moving` included (S-37). Both read `RESIZE_CURSOR` (`src/features/canvas/resizeCursors.ts`); the handle keeps its CSS cursor for `idle`, where no capture is active.
-- **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, 'select')` (R-07, R-08).
+- **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, 'select')` (R-07, R-08). Nudge transitions are excluded, so a draw tool stays active after a nudge (K-06).
 
 ### Switching tools
 
@@ -111,7 +111,7 @@ Each tool owns one typed state atom, created lazily per tool object: `toolStateA
 - `applyTransition(store, tool, transition, { oneShot })` writes the state **first**, then applies the commits **in list order**, then runs the **one-shot compare**: it returns `{ completed: true }` when `oneShot` is set and `activeIconAtom` holds a different reference than before the transition. Writing the state first means a transition into `idle` has already cleared its derived draft, and with it the command freeze, before its own commit runs. A `stay` with the same object stores nothing.
 - `sendToolEvent(store, tool, ev, options)` reduces from the stored state with `read = store.get` and applies the result.
 
-The one-shot compare is the predicate `createCommand` already computes, lifted to a transition: a no-op, frozen or redo-protected commit keeps the reference, so a one-shot tool stays active (R-08). The dispatcher acts on `completed` by switching to Select.
+The one-shot compare is the predicate `createCommand` already computes, lifted to a transition: a no-op, frozen or redo-protected commit keeps the reference, so a one-shot tool stays active (R-08). The dispatcher acts on `completed` by switching to Select. A transition out of `nudging` never reports `completed`: the nudge is not the tool's own work, so a draw tool stays active after one.
 
 ## Derived Drafts
 
@@ -140,7 +140,7 @@ pressing, drawing ──cancel─► idle, no commit                   R-09..R-1
 anything else ─────────────► stay                              H-03, R-12
 ```
 
-- Threshold `DRAG_THRESHOLD_PX` (3), cursor `crosshair`, no captured keys yet.
+- Threshold `DRAG_THRESHOLD_PX` (3), cursor `crosshair`. Arrow keys belong to the nudge fragment, which every drag tool embeds next to the draw fragment.
 - The draft (`tool.draftAtom`) is `buildShape(geometryFromDrag(origin, current, current.mods), styleDefaults)` with `DRAFT_SHAPE_ID`, only in `drawing`. `geometryEquals` keeps the same draft object while the geometry does not change. It is registered as the `drawTool` adapter and freezes commands.
 - The commit reads `styleDefaultsAtom` at the `up` and leaves the `id` to `addShapeCommand`, which also selects the new shape.
 - `createDragTool(config)` keeps the `DragToolConfig` of [`shapes.md`](./shapes.md) § Drawing Tools.
@@ -237,9 +237,37 @@ anything else ──────────────────► stay
 - The draft is `resizeDraftAtom` (`src/store/atoms/gestures/resize.ts`), `resizeDraftOf(state)` over Select's state atom: `computeResizeDraft` (`src/features/canvas/resizeGeometry.ts`) with the anchor opposite the handle, Alt anchoring on the bbox centre, Shift locking the aspect ratio on corners, modifiers from the latest pointer frame (S-32). Non-null only in `resizing`; it freezes commands. The `up` recomputes it at the release point; `resizeShapeCommand` writes no entry when nothing changed (S-33).
 - No cancel commits anything: the selection was not touched by the press (S-34, S-36).
 
+### Nudge (`nudgeFragment.ts`, embedded in Select and in every drag tool)
+
+```ts
+type NudgeState = {
+  s: 'nudging'
+  ids: string[] // the Nudge Set, read at the first arrow key-down
+  delta: Vec2 // accumulated, viewBox units
+  held: readonly string[] // arrow keys currently down
+}
+```
+
+```
+idle    ──key-down(arrow), Nudge Set not empty, no other draft live ► nudging   K-06, I11
+        (nothing selectable selected, or another draft live) ► idle, same object
+nudging ──key-down(arrow)──────► nudging, the step accumulates (repeats included)  K-06
+nudging ──key-up(arrow, others held) ► nudging                                  K-07
+nudging ──key-up(last arrow)───► idle + moveSelection (dx ≠ 0 ∨ dy ≠ 0)         K-07
+nudging ──cancel───────────────► idle, no commit                                K-08
+nudging ──down, drag, hover, …─► stay                                           K-12
+```
+
+- **Keys.** `capturesKey` (`nudgeCapturesKey`) is true for `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight` in `idle` and in `nudging`, and false in every pointer state, below the threshold included: one gesture at a time (K-11). Escape is never captured; it arrives as `cancel`. In `idle` an arrow key with nothing to move returns the same state object, so the router can tell the key was not used.
+- **Step.** 1 per key-down, Shift 10, Alt 0.1, Shift wins over Alt; modifiers are read from each key-down. Auto-repeat accumulates into the same run.
+- **Store reads.** The first arrow key-down reads the selection filtered to _Selectable Shapes_ (the _Nudge Set_) and refuses to start while any gesture draft is live (`anyGestureDraftActiveAtom`, for the old hooks' written drafts). Later key events read nothing; the Nudge Set stays frozen for the run (I11).
+- **Draft.** `nudgeToolDraftAtom` (`src/store/atoms/gestures/nudgeTool.ts`), `nudgeDraftOf(state)` over the tool state atoms: `{ ids, dx, dy }`, non-null only in `nudging`. It is a _Translation Draft_ registered as the `nudgeTool` adapter right after the old hook's written `nudge` adapter; it freezes commands (G-01) and `ShapeRenderer` adds its offset. Only the active tool can be nudging, because `switchTool` cancels a busy tool first.
+- **Commit.** One `moveSelectionCommand` once the last held arrow key is up, none for a zero delta (K-07). The tool stays active, a one-shot draw tool included.
+- **Cancel.** Commits nothing: the press decided no selection (K-08, I6). Key-ups after a cancel find the tool in `idle` and do nothing.
+
 ### Select (`select.ts`)
 
-`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle' } | ClickMoveState | MarqueeState | ResizeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, and stays on everything else. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere.
+`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle' } | ClickMoveState | MarqueeState | ResizeState | NudgeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, a nudge on an arrow `key-down`, and stays on everything else. `capturesKey` is the nudge fragment's. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere.
 
 ## Add a Tool
 

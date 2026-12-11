@@ -47,7 +47,8 @@ describe('Select tool: idle', () => {
     expect(selectTool.isBusy(tool.state())).toBe(false)
     expect(selectTool.dragThreshold(tool.state())).toBe(3)
     expect(selectTool.cursor(tool.state())).toBe('default')
-    expect(selectTool.capturesKey(tool.state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(false)
+    expect(selectTool.capturesKey(tool.state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(true)
+    expect(selectTool.capturesKey(tool.state(), { key: 'Escape', mods: NO_MODS })).toBe(false)
   })
 
   it('idle ──down(empty)──► pressing-empty, holding pointer input only', () => {

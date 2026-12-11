@@ -12,6 +12,7 @@ import { type AddShapePayload, materializeShape } from '@/store/commands/addShap
 import type { Shape } from '@/types/shapes'
 
 import { DRAW_IDLE, drawGeometry, type DrawState, reduceDraw } from './drawFragment'
+import { nudgeCapturesKey, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
 import type { Modifiers } from './registry'
 import { stay, to, type Tool, type ToolId, type Transition } from './types'
 
@@ -23,26 +24,35 @@ export type DragToolConfig<G> = {
   buildShape: (geometry: G, styles: StyleDefaults) => Omit<AddShapePayload, 'id'>
 }
 
-export type DragTool = Tool<DrawState> & {
+export type DragToolState = DrawState | NudgeState
+
+export type DragTool = Tool<DragToolState> & {
   draftAtom: Atom<Shape | null>
 }
 
 export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
-  const tool: Tool<DrawState> = {
+  const tool: Tool<DragToolState> = {
     id: config.toolId,
     initial: DRAW_IDLE,
-    reduce(state, ev, read): Transition<DrawState> {
-      return match(state)
+    reduce(state, ev, read): Transition<DragToolState> {
+      return match<DragToolState, Transition<DragToolState>>(state)
         .with({ s: 'idle' }, (st) =>
           match(ev)
-            .with({ type: 'down' }, (e) => to<DrawState>({ s: 'pressing', origin: pointerInfo(e) }))
-            .otherwise(() => stay<DrawState>(st)),
+            .with({ type: 'down' }, (e) =>
+              to<DragToolState>({ s: 'pressing', origin: pointerInfo(e) }),
+            )
+            .with({ type: 'key-down' }, (e) => {
+              const nudging = startNudge(e, read)
+              return nudging ? to<DragToolState>(nudging) : stay<DragToolState>(st)
+            })
+            .otherwise(() => stay<DragToolState>(st)),
         )
         .with({ s: 'pressing' }, { s: 'drawing' }, (st) => reduceDraw(config, st, ev, read))
+        .with({ s: 'nudging' }, (st) => reduceNudge(st, ev, { s: 'idle' } as const))
         .exhaustive()
     },
     isBusy: (state) => state.s !== 'idle',
-    capturesKey: () => false,
+    capturesKey: nudgeCapturesKey,
     dragThreshold: () => DRAG_THRESHOLD_PX,
     cursor: () => 'crosshair',
   }

@@ -11,6 +11,7 @@ import { drawToolAdapter } from './drawTool'
 import { marqueeAdapter } from './marquee'
 import { moveAdapter } from './move'
 import { nudgeAdapter } from './nudge'
+import { nudgeToolAdapter } from './nudgeTool'
 import { paintPreviewAdapter } from './paintPreview'
 import { resizeAdapter } from './resize'
 
@@ -28,7 +29,8 @@ export type GestureAdapter<D = unknown> = {
 
 // Order encodes display-bbox precedence: the first active adapter wins.
 // Marquee shows the live preview rect; Resize shows draft handles; Move
-// translates the static bbox; Nudge translates via arrow keys; Draw shows
+// translates the static bbox; Nudge translates via arrow keys (NudgeTool is
+// the same draft derived from the active tool's state); Draw shows
 // the growing shape; DrawTool is the same draft derived from the drag tool's
 // state; PaintPreview previews colour picks from the panel.
 //
@@ -43,6 +45,7 @@ export function gestureRegistry(): readonly GestureAdapter[] {
     resizeAdapter,
     moveAdapter,
     nudgeAdapter,
+    nudgeToolAdapter,
     drawAdapter,
     drawToolAdapter,
     paintPreviewAdapter,

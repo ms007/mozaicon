@@ -50,15 +50,11 @@ describe('createDragTool (rect): contract', () => {
     expect(tool.cursor(state())).toBe('crosshair')
   })
 
-  it('asks for the 3 px drag threshold and captures no key', () => {
+  it('asks for the 3 px drag threshold and captures arrow keys for the nudge fragment', () => {
     const { tool, state } = setup()
     expect(tool.dragThreshold(state())).toBe(3)
-    expect(
-      tool.capturesKey(state(), {
-        key: 'ArrowLeft',
-        mods: NO_MODS,
-      }),
-    ).toBe(false)
+    expect(tool.capturesKey(state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(true)
+    expect(tool.capturesKey(state(), { key: 'Enter', mods: NO_MODS })).toBe(false)
   })
 })
 

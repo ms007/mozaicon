@@ -4,6 +4,7 @@ import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 
 import { type ClickMoveState, reduceClickMove, startShapePress } from './clickMoveFragment'
 import { type MarqueeState, reduceMarquee, startMarqueePress } from './marqueeFragment'
+import { nudgeCapturesKey, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
 import {
   reduceResize,
   RESIZE_THRESHOLD_PX,
@@ -13,11 +14,11 @@ import {
 } from './resizeFragment'
 import { stay, to, type Tool } from './types'
 
-export type SelectState = { s: 'idle' } | ClickMoveState | MarqueeState | ResizeState
+export type SelectState = { s: 'idle' } | ClickMoveState | MarqueeState | ResizeState | NudgeState
 
 // Local, not the fragments' idle: selection → move draft → this module is an
 // import cycle, and an imported constant may still be undefined here.
-const SELECT_IDLE: SelectState = { s: 'idle' }
+const SELECT_IDLE = { s: 'idle' } as const
 
 export const selectTool: Tool<SelectState> = {
   id: 'select',
@@ -35,15 +36,20 @@ export const selectTool: Tool<SelectState> = {
           .with({ type: 'down', hit: { kind: 'handle' } }, (e) =>
             to<SelectState>(startHandlePress(e, e.hit.position)),
           )
+          .with({ type: 'key-down' }, (e) => {
+            const nudging = startNudge(e, read)
+            return nudging ? to<SelectState>(nudging) : stay<SelectState>(st)
+          })
           .otherwise(() => stay<SelectState>(st)),
       )
       .with({ s: 'pressing-shape' }, { s: 'moving' }, (st) => reduceClickMove(st, ev, read))
       .with({ s: 'pressing-empty' }, { s: 'marquee' }, (st) => reduceMarquee(st, ev, read))
       .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => reduceResize(st, ev, read))
+      .with({ s: 'nudging' }, (st) => reduceNudge(st, ev, SELECT_IDLE))
       .exhaustive()
   },
   isBusy: (state) => state.s !== 'idle',
-  capturesKey: () => false,
+  capturesKey: nudgeCapturesKey,
   dragThreshold: (state) =>
     state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,
   cursor: (state) => resizeCursorOf(state) ?? 'default',

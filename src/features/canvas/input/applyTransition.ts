@@ -1,6 +1,7 @@
 import { type Atom, atom, type PrimitiveAtom, type WritableAtom } from 'jotai'
 
 import type { CanvasEvent } from '@/features/canvas/input/events'
+import { isNudging } from '@/features/toolbar/tools/nudgeState'
 import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import type { Tool, Transition } from '@/features/toolbar/tools/types'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -33,15 +34,18 @@ export function applyTransition<S extends { s: string }>(
 ): ApplyResult {
   const stateAtom = writableStateAtom(tool)
   const iconBefore = store.get(activeIconAtom)
+  const before = store.get(stateAtom)
 
-  if (store.get(stateAtom) !== transition.state) store.set(stateAtom, transition.state)
+  if (before !== transition.state) store.set(stateAtom, transition.state)
 
   for (const { command, payload } of transition.commits) {
     // commit<P>() paired command and payload at creation; the list erases P.
     store.set(command as WritableAtom<null, [unknown], void>, payload)
   }
 
-  return { completed: oneShot && store.get(activeIconAtom) !== iconBefore }
+  // A nudge is not the tool's own work: a draw tool stays active after one.
+  const countsForOneShot = oneShot && !isNudging(before)
+  return { completed: countsForOneShot && store.get(activeIconAtom) !== iconBefore }
 }
 
 export function sendToolEvent<S extends { s: string }>(

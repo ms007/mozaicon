@@ -12,7 +12,7 @@ import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
-import { cancel, down, drag, dragStart, NO_MODS, up } from '@/test/toolEvents'
+import { cancel, down, drag, dragStart, keyDown, keyUp, NO_MODS, up } from '@/test/toolEvents'
 import type { Shape } from '@/types/shapes'
 
 import type { Modifiers } from './registry'
@@ -134,6 +134,34 @@ describe.each(TOOL_REGISTRY.map((d) => [d.id, d.tool] as const))(
       )
     })
 
+    describe('arrow keys', () => {
+      it('I4, I5: a nudge from the first key-down to the last key-up writes one entry', () => {
+        const store = seededStore()
+        const send = contractProbe(tool, store)
+        send(keyDown('ArrowRight'))
+        expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(true)
+        send(keyDown('ArrowRight', { repeat: true }))
+        send(keyDown('ArrowDown', { mods: { shift: true } }))
+        send(keyUp('ArrowRight'))
+        send(keyUp('ArrowDown'))
+        expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+        expect(entries(store)).toHaveLength(2)
+      })
+
+      it.each(REASONS)(
+        'I4, I6: cancel (%s) during a nudge leaves the shapes as they were',
+        (reason) => {
+          const store = seededStore()
+          const send = contractProbe(tool, store)
+          send(keyDown('ArrowLeft'))
+          send(keyDown('ArrowUp', { repeat: true }))
+          send(cancel(reason))
+          expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+          expect(entries(store)).toHaveLength(1)
+        },
+      )
+    })
+
     it('I4 to I6 hold for random event sequences', () => {
       fc.assert(
         fc.property(fc.array(actionArb, { maxLength: 40 }), (actions) => {
@@ -155,7 +183,7 @@ type Action =
   | { kind: 'hover'; screen: [number, number]; hit: Hit }
   | { kind: 'leave' }
   | { kind: 'cancel'; reason: CancelReason }
-  | { kind: 'key'; key: string; up: boolean; mods: Modifiers }
+  | { kind: 'key'; key: string; up: boolean; repeat: boolean; mods: Modifiers }
 
 const screenArb = fc.tuple(fc.integer({ min: 0, max: 300 }), fc.integer({ min: 0, max: 300 }))
 const modsArb = fc.record({
@@ -185,8 +213,17 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ kind: fc.constant('cancel' as const), reason: fc.constantFrom(...REASONS) }),
   fc.record({
     kind: fc.constant('key' as const),
-    key: fc.constantFrom('ArrowLeft', 'ArrowUp', 'Enter', 'Backspace', 'a'),
+    key: fc.constantFrom(
+      'ArrowLeft',
+      'ArrowUp',
+      'ArrowRight',
+      'ArrowDown',
+      'Enter',
+      'Backspace',
+      'a',
+    ),
     up: fc.boolean(),
+    repeat: fc.boolean(),
     mods: modsArb,
   }),
 )
@@ -238,7 +275,11 @@ function dispatcherModel(tool: AnyTool, store: Store, send: (ev: CanvasEvent) =>
     } else {
       const input = { key: action.key, mods: action.mods }
       if (!tool.capturesKey(state(), input)) return
-      send(action.up ? { type: 'key-up', ...input } : { type: 'key-down', repeat: false, ...input })
+      send(
+        action.up
+          ? { type: 'key-up', ...input }
+          : { type: 'key-down', repeat: action.repeat, ...input },
+      )
     }
   }
 }

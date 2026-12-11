@@ -17,8 +17,12 @@ export type DrawFragmentState = Exclude<DrawState, { s: 'idle' }>
 
 export const DRAW_IDLE: DrawState = { s: 'idle' }
 
-export function drawGeometry<G>(config: DragToolConfig<G>, state: DrawState): G | null {
-  if (state.s !== 'drawing') return null
+function isDrawing(state: { s: string }): state is Extract<DrawState, { s: 'drawing' }> {
+  return state.s === 'drawing'
+}
+
+export function drawGeometry<G>(config: DragToolConfig<G>, state: { s: string }): G | null {
+  if (!isDrawing(state)) return null
   return config.geometryFromDrag(state.origin.point, state.current.point, state.current.mods)
 }
 
