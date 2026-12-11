@@ -5,6 +5,7 @@ The system overview: how state, commands, rendering, and persistence fit togethe
 - [`state.md`](./state.md) — data model (Zod schemas), atom graph, Project-vs-UI state categories
 - [`commands.md`](./commands.md) — command pattern, `createCommand` / `createProjectCommand`, undo/redo, layer reorder
 - [`gestures.md`](./gestures.md) — gesture registry, drafts, translation gestures, Escape priority
+- [`tools.md`](./tools.md) — Canvas Input Dispatcher, Keyboard Router, tool reducers and gesture fragments
 
 ## Guiding Principles
 
@@ -20,6 +21,7 @@ The system overview: how state, commands, rendering, and persistence fit togethe
 │  UI Layer (features/*)                      │
 │  - Canvas, Toolbar, Properties, Export      │
 │  - Reads atoms, dispatches commands         │
+│  - Canvas input → dispatcher → tool reducer │
 ├─────────────────────────────────────────────┤
 │  Command Layer (store/commands/)            │
 │  - Write-only atoms                         │
@@ -106,7 +108,7 @@ Persistence is **designed for but not yet wired** (follow-up to PRD #219). The s
 
 - **Never read `projectAtom` or `activeIconAtom` in the canvas render path.** Always go through `shapeAtomsAtom` or derived atoms.
 - **Avoid `produce` in derived atoms** — they should be pure reads.
-- **Draft-then-commit for gestures.** Pointer moves write a transient draft atom; a single undoable command fires on `pointerup`. Per-frame commands would flood the undo stack. Draft writes are frame-throttled (≤1 per frame) via the Gesture Sampler — see [`gestures.md`](./gestures.md).
+- **Draft-then-commit for gestures.** Pointer moves update the active tool's state, and the draft derives from it; a single undoable command commits on the `up`. Per-frame commands would flood the undo stack. The dispatcher's Gesture Sampler throttles tool updates to ≤1 per frame — see [`tools.md`](./tools.md) and [`gestures.md`](./gestures.md).
 - **SVGO is expensive.** It is loaded lazily via dynamic import (`optimize.ts`) and runs on the main thread. Move it into a Web Worker if export ever feels slow (> 100ms).
 
 ## Where to Start Reading the Code

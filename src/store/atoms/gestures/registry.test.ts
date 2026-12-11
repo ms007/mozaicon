@@ -6,13 +6,13 @@ import { rectTool } from '@/features/toolbar/tools/rect'
 import type { Rect } from '@/lib/geometry/rect'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedDraw } from '@/test/fixtures/draw'
 import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
 import { seedNudge } from '@/test/fixtures/nudge'
 import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
-import { draftShapeAtom } from './draw'
 import { type MarqueeDraft, marqueeDraftAtom } from './marquee'
 import {
   anyGestureDraftActiveAtom,
@@ -46,14 +46,13 @@ function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void)
 }
 
 describe('gestureRegistry', () => {
-  it('registers seven adapters in Marquee > Resize > Move > Nudge > Draw > DrawTool > PaintPreview order', () => {
-    expect(gestureRegistry()).toHaveLength(7)
+  it('registers six adapters in Marquee > Resize > Move > Nudge > DrawTool > PaintPreview order', () => {
+    expect(gestureRegistry()).toHaveLength(6)
     expect(gestureRegistry().map((a) => a.name)).toEqual([
       'marquee',
       'resize',
       'move',
       'nudge',
-      'draw',
       'drawTool',
       'paintPreview',
     ])
@@ -354,7 +353,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
     seedMove(store, { ids: ['r1'], dx: 5, dy: 3 })
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 100, y: 100, width: 1, height: 1 }))
+    seedDraw(store, { x: 100, y: 100, width: 1, height: 1 })
 
     expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
       x: 7,
@@ -366,7 +365,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
 
   it('draw draft shows bboxOf(shape) when it is the only active gesture', () => {
     const store = makeStore()
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 3, y: 5, width: 7, height: 9 }))
+    seedDraw(store, { x: 3, y: 5, width: 7, height: 9 })
 
     expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
       x: 3,

@@ -4,7 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { switchTool } from '@/features/canvas/input/activeTool'
 import { activeToolAtom } from '@/features/canvas/input/activeTool'
 import type { ToolId } from '@/features/toolbar/tools/types'
-import { drawToolDraftAtom as draftShapeAtom } from '@/store/atoms/gestures/drawTool'
+import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -40,7 +40,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([80, 60], { buttons: 2 })
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(h.capture.setCapture).not.toHaveBeenCalled()
 
     h.up([80, 60], { button: 2 })
@@ -58,7 +58,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([80, 60])
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toMatchObject({
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({
       type: 'rect',
       x: 10,
       y: 10,
@@ -78,7 +78,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([20, 60])
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 10, width: 1, height: 20 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 10, width: 1, height: 20 })
   })
 
   it('R-02: moves below the threshold show no draft', () => {
@@ -88,7 +88,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([22, 21])
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
   })
 
   it('R-03: Shift draws a square, re-evaluated on the next pointer frame', () => {
@@ -97,11 +97,11 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.down([20, 20])
     h.move([80, 40], { shiftKey: true })
     h.frames.flush()
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 30 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 30 })
 
     h.move([80, 40])
     h.frames.flush()
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 10 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 10 })
   })
 
   it('R-03: a Shift change without pointer motion does nothing', () => {
@@ -115,7 +115,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     })
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ width: 30, height: 10 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ width: 30, height: 10 })
   })
 
   it('R-04: Alt centres the draft on the origin, re-evaluated on the next pointer frame', () => {
@@ -124,11 +124,11 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.down([40, 40])
     h.move([60, 50], { altKey: true })
     h.frames.flush()
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 15, width: 20, height: 10 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 15, width: 20, height: 10 })
 
     h.move([60, 50])
     h.frames.flush()
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 20, y: 20, width: 10, height: 5 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 20, y: 20, width: 10, height: 5 })
   })
 
   it('R-05: click below the threshold draws a 4x4 rect at the click point', () => {
@@ -142,7 +142,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     expect(addedShapes(h)).toEqual([
       expect.objectContaining({ type: 'rect', x: 10, y: 10, width: 4, height: 4 }),
     ])
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
   })
 
   it('R-06: the up commits exactly one addShape and selects the new shape', () => {
@@ -158,7 +158,7 @@ describe('Artboard: drawing with the Rect tool', () => {
       expect.objectContaining({ type: 'rect', x: 10, y: 10, width: 30, height: 20 }),
     ])
     expect(h.store.get(selectedIdsAtom)).toEqual([added[0]?.id])
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(countUndoSteps(h.store)).toBe(1)
   })
 
@@ -193,14 +193,14 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.frames.flush()
     pressKey('Escape')
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(h.store.get(activeToolAtom)).toBe('rect')
 
     h.move([90, 70])
     h.frames.flush()
     h.up([90, 70])
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(addedShapes(h)).toEqual([])
     expect(countUndoSteps(h.store)).toBe(0)
     expect(h.store.get(activeToolAtom)).toBe('rect')
@@ -223,7 +223,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.frames.flush()
     h.up([80, 60])
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(addedShapes(h)).toEqual([])
     expect(countUndoSteps(h.store)).toBe(0)
     expect(h.store.get(activeToolAtom)).toBe('rect')
@@ -245,7 +245,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.frames.flush()
     pressKey('Escape')
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(h.store.get(activeToolAtom)).toBe('rect')
     expect(h.store.get(selectedIdsAtom)).toEqual(['r1'])
 
@@ -269,7 +269,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.frames.flush()
     h.cancel()
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
     expect(addedShapes(h)).toEqual([])
     expect(h.store.get(activeToolAtom)).toBe('rect')
@@ -281,7 +281,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.down([20, 20])
     h.cancel()
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(addedShapes(h)).toEqual([])
     expect(countUndoSteps(h.store)).toBe(0)
   })
@@ -297,7 +297,7 @@ describe('Artboard: drawing with the Rect tool', () => {
       window.dispatchEvent(new Event('blur'))
     })
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
 
     h.up([80, 60])
@@ -315,7 +315,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.frames.flush()
     setVisibility('hidden')
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
 
     h.up([80, 60])
 
@@ -333,7 +333,7 @@ describe('Artboard: drawing with the Rect tool', () => {
       switchTool(h.store, 'select')
     })
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
 
     h.up([80, 60])
 
@@ -366,12 +366,12 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([300, 300], { pointerId: 2 })
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 20 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 20 })
 
     h.up([300, 300], { pointerId: 2 })
 
     expect(addedShapes(h)).toEqual([])
-    expect(h.store.get(draftShapeAtom)).not.toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
 
     h.up([80, 60])
 
@@ -464,7 +464,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.frames.flush()
 
     expect(h.store.get(moveDraftAtom)).toBeNull()
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 2, y: 2, width: 20, height: 10 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 2, y: 2, width: 20, height: 10 })
 
     h.up([44, 24])
 
@@ -494,7 +494,7 @@ describe('Artboard: cross-cutting rules for drawing', () => {
 
     expect(h.capture.setCapture).not.toHaveBeenCalled()
     expect(reachedDocument).toHaveBeenCalledOnce()
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
     expect(addedShapes(h)).toEqual([])
     expect(h.store.get(activeToolAtom)).toBe('rect')
   })
@@ -507,11 +507,11 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     h.move([60, 50])
 
     expect(h.frames.pending()).toBe(1)
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
 
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 10, width: 20, height: 15 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 10, width: 20, height: 15 })
   })
 
   it('G-03: the release uses the exact release point, not the last sampled frame', () => {
@@ -553,7 +553,7 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     h.move([80, 60])
     h.frames.flush()
 
-    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 20 })
+    expect(h.store.get(drawToolDraftAtom)).toMatchObject({ x: 10, y: 10, width: 30, height: 20 })
     expect(addedShapes(h)).toEqual([])
   })
 
@@ -568,7 +568,7 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     h.down([100, 100], { pointerId: 7 })
     h.cancel({ pointerId: 7 })
 
-    expect(h.store.get(draftShapeAtom)).not.toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
 
     h.up([80, 60])
 
@@ -597,7 +597,7 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     h.frames.flush()
     setVisibility('hidden')
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
 
     h.up([80, 60])
 

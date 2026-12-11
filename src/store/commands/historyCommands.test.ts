@@ -2,10 +2,10 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { seedDraw } from '@/test/fixtures/draw'
 import { countRedoSteps, peekRedo } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
@@ -98,18 +98,7 @@ describe('undoCommand', () => {
   it('is a no-op during active gesture', () => {
     const store = makeStore()
     store.set(renameCommand, 'B')
-    store.set(draftShapeAtom, {
-      type: 'rect',
-      id: '__draft__',
-      name: 'Draft',
-      visible: true,
-      locked: false,
-      x: 0,
-      y: 0,
-      width: 5,
-      height: 5,
-      corners: DEFAULT_CORNERS,
-    })
+    seedDraw(store, { x: 0, y: 0, width: 5, height: 5 })
 
     store.set(undoCommand)
 
@@ -175,18 +164,7 @@ describe('redoCommand', () => {
     const store = makeStore()
     store.set(renameCommand, 'B')
     store.set(undoCommand)
-    store.set(draftShapeAtom, {
-      type: 'rect',
-      id: '__draft__',
-      name: 'Draft',
-      visible: true,
-      locked: false,
-      x: 0,
-      y: 0,
-      width: 5,
-      height: 5,
-      corners: DEFAULT_CORNERS,
-    })
+    seedDraw(store, { x: 0, y: 0, width: 5, height: 5 })
 
     store.set(redoCommand)
 
@@ -209,18 +187,7 @@ describe('canUndoAtom / canRedoAtom', () => {
   it('canUndoAtom is false during active gesture even with stack', () => {
     const store = makeStore()
     store.set(renameCommand, 'B')
-    store.set(draftShapeAtom, {
-      type: 'rect',
-      id: '__draft__',
-      name: 'Draft',
-      visible: true,
-      locked: false,
-      x: 0,
-      y: 0,
-      width: 5,
-      height: 5,
-      corners: DEFAULT_CORNERS,
-    })
+    seedDraw(store, { x: 0, y: 0, width: 5, height: 5 })
     expect(store.get(canUndoAtom)).toBe(false)
   })
 
@@ -228,18 +195,7 @@ describe('canUndoAtom / canRedoAtom', () => {
     const store = makeStore()
     store.set(renameCommand, 'B')
     store.set(undoCommand)
-    store.set(draftShapeAtom, {
-      type: 'rect',
-      id: '__draft__',
-      name: 'Draft',
-      visible: true,
-      locked: false,
-      x: 0,
-      y: 0,
-      width: 5,
-      height: 5,
-      corners: DEFAULT_CORNERS,
-    })
+    seedDraw(store, { x: 0, y: 0, width: 5, height: 5 })
     expect(store.get(canRedoAtom)).toBe(false)
   })
 })

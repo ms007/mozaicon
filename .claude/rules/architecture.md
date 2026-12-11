@@ -18,7 +18,9 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
 - **Use the `createCommand` helper.** Don't write raw write-only atoms. The
   only exceptions are project-level icon commands (`createProjectCommand`)
   and the history meta-operations: `undoCommand`, `redoCommand`,
-  `beginLiveEditAtom` and `closeLiveEditAtom`.
+  `beginLiveEditAtom` and `closeLiveEditAtom`. A thin wrapper may delegate
+  to a private `createCommand` atom for a side effect outside history, as
+  `deleteShapesCommand` does to evict `shapeAtom` entries.
 - **History is per icon** (ADR 0002). Entries snapshot one icon and go on
   that icon's stack; undo/redo touch only the active icon. Switching, adding
   and deleting an icon push no entry; deleting discards the icon's stacks,

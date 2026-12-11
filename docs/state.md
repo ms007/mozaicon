@@ -29,8 +29,8 @@ export const RectShape = ShapeBase.extend({
   type: z.literal('rect'),
   x: z.number(),
   y: z.number(),
-  width: z.number(),
-  height: z.number(),
+  width: z.number().nonnegative(),
+  height: z.number().nonnegative(),
   corners: Corners,
 })
 
@@ -41,7 +41,9 @@ export type Shape = z.infer<typeof Shape>
 export const Icon = z.object({
   id: z.string(),
   name: z.string(),
-  viewBox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  viewBox: z
+    .tuple([z.number(), z.number(), z.number(), z.number()])
+    .default((): ViewBox => [...DEFAULT_VIEWBOX]),
   shapes: z.array(Shape),
 })
 export type Icon = z.infer<typeof Icon>
@@ -70,7 +72,7 @@ import type { Icon, Project, Shape } from '@/types/shapes'
 // Root atom — the whole project. The single Immer root; only written by commands.
 export const projectAtom = atomWithImmer<Project>({
   id: 'proj-1',
-  icons: [{ id: 'icon-1', name: 'Icon 1', viewBox: [0, 0, 24, 24], shapes: [] }],
+  icons: [{ id: 'icon-1', name: 'Icon 1', viewBox: [...DEFAULT_VIEWBOX], shapes: [] }],
   activeIconId: 'icon-1',
   nextIconNumber: 2,
 })
@@ -87,8 +89,12 @@ export const activeIconAtom = atom(
   (_get, set, update: Icon | ((draft: Icon) => void)) => {
     set(projectAtom, (draft) => {
       const idx = draft.icons.findIndex((i) => i.id === draft.activeIconId)
+      if (idx === -1) throw new Error(`activeIconId "${draft.activeIconId}" not found`)
       if (typeof update === 'function') update(draft.icons[idx])
-      else draft.icons[idx] = update
+      else {
+        draft.icons[idx] = update
+        draft.activeIconId = update.id
+      }
     })
   },
 )
@@ -157,14 +163,14 @@ export const selectedShapesAtom = atom((get) => {
 export const hasSelectionAtom = atom((get) => get(selectedIdsAtom).length > 0)
 ```
 
-**Writes are structurally sealed.** `selectedIdsAtom` is a read-only derived atom; a direct `set()` on it fails to compile. The only paths into selection state are two module-private write seams:
+**Writes are structurally sealed.** `selectedIdsAtom` is a read-only derived atom; a direct `set()` on it fails to compile. The backing per-icon map and its writers are module-private; the only paths into the active icon's selection are two exported write seams:
 
 - `commitSelectionAtom` — normalises (dedup, z-order, stale-ID drop), compares to prior value, writes only on change. Used by `createCommand`.
 - `restoreSelectionAtom` — writes verbatim without normalisation. Used by undo/redo to restore a snapshot.
 
 **Selection is remembered per icon** ([ADR 0002](./adr/0002-undo-history-per-icon.md)) for the session. Both seams above write the active icon's entry; the visible selection is always the active icon's. The icon commands manage the other entries through two more seams: `recallSelectionAtom` (switch, and the successor after a delete) re-normalises an icon's remembered selection against that icon so ids of shapes that no longer exist drop silently, and `forgetSelectionAtom` (add, delete) empties an icon's entry. `rememberedSelectionAtom` reads any icon's entry (rename records it in its _History Entry_). None of these push an entry or touch a stack.
 
-`selectShapesCommand` (replace), `toggleSelectionCommand` (additive shift+click), and `clearSelectionCommand` (Escape / background click) each push one `HistoryEntry`. They enforce two invariants on every write: IDs are deduplicated, and the array is sorted by z-order (position in the active icon's `shapes`). The stale-id filter inside `selectedShapesAtom` stays as defense-in-depth — the primary mechanism that keeps selection consistent across history is the snapshot, not the filter.
+`selectShapesCommand` (replace), `toggleSelectionCommand` (additive shift+click), and `clearSelectionCommand` (Escape / background click) each push at most one `HistoryEntry`: none for an unchanged selection, and none while the active icon's redo stack is non-empty (redo protection, see [`commands.md`](./commands.md) § Command Template). They enforce two invariants on every write: IDs are deduplicated, and the array is sorted by z-order (position in the active icon's `shapes`). The stale-id filter inside `selectedShapesAtom` stays as defense-in-depth — the primary mechanism that keeps selection consistent across history is the snapshot, not the filter.
 
 If a future surface needs "which shape did the user click first" (e.g. an Align anchor), that's its own atom — don't smuggle the meaning into list position.
 
@@ -224,11 +230,11 @@ Atoms in the store fall into two categories with different mutation rules:
 
 **Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands. Shape-level commands reach it through the `activeIconAtom` lens and are undoable in that icon; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly — only rename is undoable (in the renamed icon); add, delete and switch are not history steps. Because deleting an icon cannot be undone, the Icons panel asks for confirmation first (see [`commands.md`](./commands.md) § Icon Commands).
 
-**UI state** (`draftShapeAtom`, `resizeDraftAtom`, `moveDraftAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write the written ones directly — no command, no history entry; tool drafts such as `moveDraftAtom`, `marqueeDraftAtom` and `resizeDraftAtom` are derived from tool state and read-only ([`tools.md`](./tools.md)). UI state is **not** restored by undo/redo.
+**UI state** (`resizeDraftAtom`, `moveDraftAtom`, `paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write the written ones (`paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`) directly — no command, no history entry; tool drafts such as `moveDraftAtom`, `marqueeDraftAtom` and `resizeDraftAtom` are derived from tool state and read-only ([`tools.md`](./tools.md)). UI state is **not** restored by undo/redo.
 
 **Tool state** is UI state with one writer: the Canvas Input Dispatcher module (`src/features/canvas/input/`, I10). `activeToolAtom` (`activeTool.ts`) is a read-only `ToolId` atom, default `'select'`, over a module-private writable atom; everything else calls `switchTool(store, id)`, which cancels a busy tool first. Each tool's typed state atom (`toolStateAtom(tool)`, `applyTransition.ts`) is read-only outside the module and written only by the transition applier. Tool drafts such as `marqueeDraftAtom` and the draw tool's draft are derived from those state atoms, never written. See [`tools.md`](./tools.md).
 
-**Selection is the exception.** `selectedIdsAtom` is UI state by lifecycle (session-local, not persisted by export or save), but every effective change to it is itself a Figma-style Undo step — click shape A, then click shape B, then `Cmd+Z` restores the selection to A without touching the icon. The exception is Figma's redo protection: while the active icon's redo stack is non-empty a selection-only change is written without an entry and redo survives (see [`commands.md`](./commands.md) § Command Template). Selection therefore lives on the _same_ history stack as the active icon's edits. The public `selectedIdsAtom` is read-only — its backing atom is module-private. The only write paths are `commitSelectionAtom` (normalising, used by `createCommand`) and `restoreSelectionAtom` (verbatim, used by undo/redo). This is a structural guarantee, not a convention. A `HistoryEntry` snapshots both axes (`before`/`after` for the icon, `selectionBefore`/`selectionAfter` for selection); a _Selection-Command_ leaves the icon axis untouched (`before === after`), a _Combined Command_ moves both atomically.
+**Selection is the exception.** `selectedIdsAtom` is UI state by lifecycle (session-local, not persisted by export or save), but every effective change to it is itself a Figma-style Undo step — click shape A, then click shape B, then `Cmd+Z` restores the selection to A without touching the icon. The exception is Figma's redo protection: while the active icon's redo stack is non-empty a selection-only change is written without an entry and redo survives (see [`commands.md`](./commands.md) § Command Template). Selection therefore lives on the _same_ history stack as the active icon's edits. The public `selectedIdsAtom` is read-only — its backing atom is module-private. The only write paths are `commitSelectionAtom` (normalising, used by `createCommand`), `restoreSelectionAtom` (verbatim, used by undo/redo) and, for the icon commands, `recallSelectionAtom` / `forgetSelectionAtom`. This is a structural guarantee, not a convention. A `HistoryEntry` snapshots both axes (`before`/`after` for the icon, `selectionBefore`/`selectionAfter` for selection); a _Selection-Command_ leaves the icon axis untouched (`before === after`), a _Combined Command_ moves both atomically.
 
 Consumers of selection still filter stale ids against the per-shape atoms as defense-in-depth (`selectedShapesAtom` already does this), but the primary mechanism that keeps selection consistent across history is the snapshot, not the filter.
 

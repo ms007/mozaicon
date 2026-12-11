@@ -20,7 +20,7 @@ This document describes how we test Mozaicon: what to test where, patterns for S
        │  Component (RTL)│   property editors, toolbar, dialogs
        └─────────────────┘
     ┌───────────────────────┐
-    │   Atom / Command      │   store logic, undo/redo, selection
+    │   Atom / Command      │   store logic, undo/redo, selection, tools
     └───────────────────────┘
   ┌─────────────────────────────┐
   │   Pure lib/ (Vitest)        │   geometry, path math, serialize
@@ -123,6 +123,14 @@ Translating old stack assertions without weakening them:
 - Labels are asserted only where behaviour depends on them (Live Edit merging).
 
 The walking helpers throw while a Gesture is active (undo is frozen) or a Live Edit is open (undo would commit it). End the Gesture first, or assert through `canUndoAtom` there. They also throw if the undo/redo round trip does not land on the state they started from.
+
+### Tool Reducers
+
+A tool is a reducer over its state ([`tools.md`](./tools.md)), so its logic is tested without React or DOM: send `CanvasEvent`s against a real Jotai store and assert the tool state, the derived drafts and the store. `src/test/toolEvents.ts` builds the events (`down`, `dragStart`, `drag`, `up`, `hover`, `keyDown`, `keyUp`, `cancel`) and `drive(tool, store)` sends them through the transition applier (`sendToolEvent`). One test per edge of the state diagram, with the inventory row ID in its name (`it('S-34: …')`). References: `src/features/toolbar/tools/select.test.ts`, `createDragTool.test.ts`.
+
+- **Contract.** `src/features/toolbar/tools/toolContract.test.ts` runs I4 to I6 over every tool in `TOOL_REGISTRY`, with hand-written and `fast-check` event sequences. A new tool is picked up without a new test.
+- **Drafts in store and component tests.** A test that needs a live draft puts a tool into the drafting state with a fixture in `src/test/fixtures/`: `seedDraw`, `seedMove`, `seedResize`, `seedMarquee`, `seedNudge`. Drafts are derived, so there is no draft atom to write.
+- **Dispatcher.** `src/features/canvas/input/dispatcher.test.ts` drives `attachCanvasDispatcher` with DOM events and an injected `FrameScheduler`.
 
 ## Layer 3: Components
 

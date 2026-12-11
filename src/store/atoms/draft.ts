@@ -1,1 +1,1 @@
-export { DRAFT_SHAPE_ID, draftShapeAtom } from './gestures/draw'
+export { DRAFT_SHAPE_ID } from './gestures/draw'

@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest'
 
 import { rectTool } from '@/features/toolbar/tools/rect'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedDraw } from '@/test/fixtures/draw'
 import { seedMove } from '@/test/fixtures/move'
 import { seedNudge } from '@/test/fixtures/nudge'
 import { seedResize } from '@/test/fixtures/resize'
-import { makeRect } from '@/test/fixtures/shapes'
 import type { Icon } from '@/types/shapes'
 
 import { displayedSelectionBboxAtom } from './resize-draft'
@@ -112,7 +111,7 @@ describe('displayedSelectionBboxAtom', () => {
 
   it('tracks the draw-draft shape bbox while a drag-to-draw is in flight', () => {
     const store = makeStore()
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 5, y: 6, width: 7, height: 8 }))
+    seedDraw(store, { x: 5, y: 6, width: 7, height: 8 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 5,
@@ -126,7 +125,7 @@ describe('displayedSelectionBboxAtom', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
     seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 100, y: 100, width: 1, height: 1 }))
+    seedDraw(store, { x: 100, y: 100, width: 1, height: 1 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 0,
@@ -139,7 +138,7 @@ describe('displayedSelectionBboxAtom', () => {
   it('falls back to the committed bbox after the draw draft is cleared', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 50, y: 50, width: 4, height: 4 }))
+    seedDraw(store, { x: 50, y: 50, width: 4, height: 4 })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 50,
@@ -148,7 +147,7 @@ describe('displayedSelectionBboxAtom', () => {
       height: 4,
     })
 
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 2,
       y: 2,

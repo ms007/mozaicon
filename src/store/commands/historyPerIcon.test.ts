@@ -1,10 +1,10 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, iconListAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { seedDraw, SOME_DRAW } from '@/test/fixtures/draw'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
 import { countRedoSteps, countUndoSteps } from '@/test/history'
 
@@ -214,7 +214,7 @@ describe('undo history per icon', () => {
     store.set(setWidthCommand, 2)
     store.set(setWidthCommand, 3)
     store.set(undoCommand)
-    store.set(draftShapeAtom, makeRect({ id: '__draft__' }))
+    seedDraw(store, SOME_DRAW)
 
     expect(store.get(canUndoAtom)).toBe(false)
     expect(store.get(canRedoAtom)).toBe(false)
@@ -224,7 +224,7 @@ describe('undo history per icon', () => {
 
     expect(widthIn(store, 'a')).toBe(2)
     expect(store.get(activeIconAtom).id).toBe('a')
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
     expect(countUndoSteps(store)).toBe(1)
     expect(countRedoSteps(store)).toBe(1)
   })

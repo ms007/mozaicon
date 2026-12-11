@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
 import { selectTool } from '@/features/toolbar/tools/select'
-import { draftShapeAtom } from '@/store/atoms/draft'
+import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
@@ -237,7 +237,7 @@ describe("the dispatcher's Escape ladder", () => {
 
     escape.run()
 
-    expect(store.get(draftShapeAtom)).toBeNull()
+    expect(store.get(drawToolDraftAtom)).toBeNull()
     expect(store.get(resizeDraftAtom)).toBeNull()
     expect(store.get(marqueeDraftAtom)).toBeNull()
     expect(store.get(moveDraftAtom)).toBeNull()

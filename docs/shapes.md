@@ -121,7 +121,7 @@ export function bboxOf(shape: Shape): Rect {
 }
 ```
 
-### 4. Translate (for Move commands)
+### 4. Translate and Scale (for Move and Resize)
 
 `src/lib/geometry/translate.ts`:
 
@@ -139,6 +139,8 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
   )
 }
 ```
+
+`src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft and `resizeShapeCommand` use.
 
 ### 5. Properties Editor
 
@@ -159,7 +161,7 @@ Register the editor in `PropertiesPanel.tsx`.
 
 ### 6. (Optional) Drawing Tool
 
-If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
+If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. Add the new id to `ToolId` (`src/features/toolbar/tools/types.ts`), and read the new tool's drafts where the Rect tool's are read: its `draftAtom` in `drawToolDraftAtom` (`src/store/atoms/gestures/drawTool.ts`) and its nudge state in `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`). The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
 
 ### 7. Tests
 
@@ -168,6 +170,7 @@ At minimum, add:
 - `src/types/shapes.test.ts` — schema validation (valid + invalid inputs)
 - `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
+- `src/lib/geometry/scale.test.ts` — scale around an anchor, flips included
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
 
 ### 8. Verify
@@ -184,7 +187,7 @@ Tools live in `src/features/toolbar/tools/<name>.ts` and produce new shapes on t
 
 ### Drag-Tool Factory
 
-Any tool whose interaction model is "press → drag → release to commit a shape" uses the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. It returns a tool **reducer** (`Tool<DrawState>` plus a derived `draftAtom`) built around the draw fragment: states, thresholds, the derived draft, the commit and the cancel rule are documented in [`tools.md`](./tools.md) § Draw. New tools only provide a `DragToolConfig` with:
+Any tool whose interaction model is "press → drag → release to commit a shape" uses the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. It returns a tool **reducer** (`Tool<DragToolState>` plus a derived `draftAtom`) built from the draw fragment and the nudge fragment: states, thresholds, the derived draft, the commit and the cancel rule are documented in [`tools.md`](./tools.md) § Draw. New tools only provide a `DragToolConfig` with:
 
 - **`toolId`** — the tool's `ToolId` (e.g. `'rect'`, `'ellipse'`)
 - **`geometryFromDrag`** — pure function mapping `(start, end, modifiers)` to shape geometry
@@ -247,7 +250,7 @@ export function geometryFromDrag(
 
 ### Draft rendering
 
-`<DraftLayer>` in `src/features/canvas/` reads the draw tool's derived draft (`drawToolDraftAtom`, over `rectTool.draftAtom`) and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
+`<DraftLayer>` in `src/features/canvas/` reads the draw tool's derived draft (`drawToolDraftAtom`, today over `rectTool.draftAtom` only) and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
 
 ### Tools that aren't drag-based
 

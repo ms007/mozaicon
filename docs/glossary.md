@@ -40,27 +40,27 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Drag-to-Reorder** — The pointer sub-interaction of _Layer Reorder_: drop a layer row at a new gap; a selection moves as one contiguous block, a single `moveShapeBlockCommand` commits on drop.
 
-**Click-Fallback** — What a sub-threshold (< 3 screen px) pointer down/up does instead of the gesture: draw inserts a default-size shape, select clears (Shift: no-op), move runs click-to-select semantics. See [`gestures.md`](./gestures.md).
+**Click-Fallback** — What a sub-threshold pointer down/up (< 3 screen px, < 5 on a resize handle) does instead of the gesture: draw inserts a default-size shape, select clears (Shift: no-op), move runs click-to-select semantics, resize does nothing. See [`gestures.md`](./gestures.md).
 
-**Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` on key-up. A fragment of Select and of every drag tool; the tool stays active. The _Keyboard Router_ feeds it. See [`tools.md`](./tools.md). Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
+**Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` once the last arrow key is up. A fragment of Select and of every drag tool; the tool stays active. The _Keyboard Router_ feeds it. See [`tools.md`](./tools.md). Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
 
 **Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` / `translationGestureOver` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
-**Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
+**Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. Derived from the tool's state, never written by a hook. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
 **Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written. The Nudge Draft is derived from the tools' `nudging` state, never written.
 
-**Gesture Sampler** — The per-gesture helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and frame-throttles draft writes to ≤1 per animation frame. See [`gestures.md`](./gestures.md).
+**Gesture Sampler** — The helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and throttles pointer samples to ≤1 per animation frame. It lives in the _Canvas Input Dispatcher_, one per press and one for hover, and throttles `drag` and `hover`. See [`gestures.md`](./gestures.md).
 
 ## Tools
 
-**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down` and for `hover`, applies the drag threshold, throttles `drag` and `hover` per frame, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and every pointer gesture of the Select tool: marquee, click and move, resize. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
+**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down` and for `hover`, applies the drag threshold, throttles `drag` and `hover` per frame, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. It drives every tool in `TOOL_REGISTRY`. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
 
-**Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
+**Escape Ladder** — The dispatcher's three rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
 **CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
 
-**Select Tool** — The default tool (`ToolId` `'select'`, hotkey `V`, a toolbar button) in `TOOL_REGISTRY`. A sticky tool whose reducer composes gesture fragments: the marquee (_Drag-to-Select_), click and move (_Drag-to-Move_), resize and nudge, plus the canvas half of the _Hover Highlight_ in `idle`. Its canvas cursor is `default`. See [`tools.md`](./tools.md) § Select.
+**Select Tool** — The default tool (`ToolId` `'select'`, hotkey `V`, a toolbar button) in `TOOL_REGISTRY`. A sticky tool whose reducer composes gesture fragments: the marquee (_Drag-to-Select_), click and move (_Drag-to-Move_), resize and nudge, plus the canvas half of the _Hover Highlight_ in `idle`. Its canvas cursor is `default`, and the handle's resize cursor while a handle is pressed or resizing. See [`tools.md`](./tools.md) § Select.
 
 **Hover Highlight** — The outline on the shape under the pointer, shown on the canvas (`HoverHighlightOverlay`, no handles) and as the hover style on its layer row. Its source is either the canvas hover, kept by the Select tool in `idle` from `hover` and `leave` events, or the layers-panel hover of a row; `effectiveHoveredShapeIdAtom` merges both and shows nothing for a selected, hidden or locked shape or while a draft freezes. A draw tool keeps no hover. Not a gesture. See [`tools.md`](./tools.md) § Canvas Hover.
 
@@ -74,7 +74,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Keyboard Router** — The only `keydown`/`keyup` listener (`useGlobalShortcuts`). It routes a key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
 
-**Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input. Distinct from _Frozen_: a press is busy but not frozen.
+**Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input: Escape cancels it, and a tool switch cancels it first. Distinct from _Frozen_: a press is busy but not frozen.
 
 **Frozen** — A freezing draft is live (move, resize, draw, nudge): commands, a new _Live Edit_, undo and redo do nothing. It starts with the draft at `drag-start` or the first arrow key, never at the `down`. Distinct from _Busy_.
 

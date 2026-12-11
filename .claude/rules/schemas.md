@@ -12,7 +12,9 @@ changing schemas.
 
 - **Schemas first.** Every runtime data shape gets a Zod schema in
   `src/types/`; derive TS types via `z.infer<>`. No hand-written parallel
-  types.
+  types. The one exception is the `ViewBox` tuple type in
+  `src/types/shapes.ts`, which types `DEFAULT_VIEWBOX` for the schema's
+  own default.
 - **`Shape` is a discriminated union on `type`.** Dispatch on it with
   ts-pattern's `match(shape)...exhaustive()`, never `switch` or a
   catch-all. Adding a member makes every such `match` a compile error.

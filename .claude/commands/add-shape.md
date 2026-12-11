@@ -21,7 +21,7 @@ Read these files in order:
 
 ## Task
 
-Implement the new shape type following every step in `docs/shapes.md`. Each capability has an entry in the doc's "Where each capability lives" table:
+Implement the new shape type following every step of the walkthrough in `docs/shapes.md` (§ Adding a New Shape Type):
 
 1. Zod schema in `src/types/shapes.ts` (extend the discriminated union)
 2. Element-tree branch in `src/lib/svg/shapeElement.ts` (`shapeToElement`); add a `src/lib/svg/<name>Element.ts` seam if rendering needs branching (as `rect` does)
@@ -29,7 +29,7 @@ Implement the new shape type following every step in `docs/shapes.md`. Each capa
 4. Translate handler in `src/lib/geometry/translate.ts`
 5. Scale handler in `src/lib/geometry/scale.ts`
 6. Properties UI in `src/features/properties/` (follow the existing flat Section + Control + `preview*`/`commit*` pattern, e.g. `CornersSection.tsx`)
-7. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) with its `ToolId` added to `tools/types.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. The `Tool` contract (reducer, transitions, cursor, threshold) → `docs/tools.md`; the factory config → `docs/shapes.md` § Drawing Tools.
+7. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) with its `ToolId` added to `tools/types.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. Read the new tool's drafts where the Rect tool's are read: `drawToolDraftAtom` (`src/store/atoms/gestures/drawTool.ts`) and `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`). The `Tool` contract (reducer, transitions, cursor, threshold) → `docs/tools.md`; the factory config → `docs/shapes.md` § Drawing Tools.
 8. Tests for: schema validation (`src/types/shapes.test.ts`), bbox correctness (`src/lib/svg/bbox/`), translate + scale invariants (`src/lib/geometry/`), element-tree output (`src/lib/svg/shapeElement.test.ts`)
 
 ## Rules

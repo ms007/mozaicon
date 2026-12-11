@@ -78,7 +78,7 @@ Run `pnpm check`. On failure: **hard stop, no commit.**
 
 Return a structured summary:
 
-- Which step failed (tsc / eslint / vitest)
+- Which step failed (typecheck / lint / format / unit / tooling)
 - Per failure: file path, error type, count
 - Do **not** paste the raw output verbatim if it's long — summarize
 
@@ -96,13 +96,13 @@ Commit 1: <subject>
     - src/features/canvas/renderers/EllipseRenderer.tsx  (new)
     - src/types/shapes.ts  (modified)
   Message:
-    Add ellipse shape type
+    add ellipse shape type
 
 Commit 2: <subject>
   Files:
     - docs/shapes.md  (modified)
   Message:
-    Document ellipse shape in shapes.md
+    document ellipse shape in shapes.md
 ```
 
 Options: **Proceed** / **Cancel**.
@@ -114,7 +114,7 @@ On cancel: exit without touching anything.
 For each commit in the plan:
 
 - `git add <paths>` for the files in this commit
-- `git commit -m "<subject>" -m "<body>"` (omit the second `-m` if no body)
+- `git commit -m "<subject>"`
 
 Use `git commit -- <paths>` when staging state is mixed across splits, so only the intended paths enter each commit regardless of the index.
 
@@ -123,7 +123,7 @@ On hook failure during `git commit`: stop, report, do not retry, do not amend.
 ## Message style
 
 - **Imperative mood** in the subject: `add`, `fix`, `remove`, `handle` — never `added` / `adds` / `adding`
-- **Sentence case**, no period at end, start with lowercase
+- **Lowercase**, no period at end
 - **Subject ≤ 80 characters**
 - **No prefix** — no `feat:` / `fix:` / `chore:`, no scope parens. The codebase does not use Conventional Commits.
 - **No body.** Only one line commit message.

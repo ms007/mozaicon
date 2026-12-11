@@ -6,7 +6,6 @@ import { match } from 'ts-pattern'
 import { type Rect, rectEqual } from '@/lib/geometry/rect'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
 
-import { drawAdapter } from './draw'
 import { drawToolAdapter } from './drawTool'
 import { marqueeAdapter } from './marquee'
 import { moveAdapter } from './move'
@@ -28,9 +27,8 @@ export type GestureAdapter<D = unknown> = {
 
 // Order encodes display-bbox precedence: the first active adapter wins.
 // Marquee shows the live preview rect; Resize shows draft handles; Move
-// translates the static bbox; Nudge translates via arrow keys; Draw shows
-// the growing shape; DrawTool is the same draft derived from the drag tool's
-// state; PaintPreview previews colour picks from the panel.
+// translates the static bbox; Nudge translates via arrow keys; DrawTool shows
+// the growing shape; PaintPreview previews colour picks from the panel.
 //
 // Built on first read: tool drafts (marquee, drawTool) import their tool, whose
 // commands import createCommand and this module, so an adapter binding may
@@ -43,7 +41,6 @@ export function gestureRegistry(): readonly GestureAdapter[] {
     resizeAdapter,
     moveAdapter,
     nudgeAdapter,
-    drawAdapter,
     drawToolAdapter,
     paintPreviewAdapter,
   ] as GestureAdapter[]

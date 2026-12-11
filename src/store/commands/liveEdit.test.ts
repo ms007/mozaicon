@@ -1,7 +1,6 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { draftShapeAtom } from '@/store/atoms/draft'
 import { canRedoAtom, canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom, projectAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
@@ -13,6 +12,7 @@ import {
   renameIconCommand,
   switchIconCommand,
 } from '@/store/commands/iconCommands'
+import { seedDraw, SOME_DRAW } from '@/test/fixtures/draw'
 import { makeIcon, makeProject, makeRect } from '@/test/fixtures/shapes'
 import { seedSelection } from '@/test/seedSelection'
 
@@ -360,9 +360,9 @@ describe('Live Edit', () => {
   })
   it('opens nothing during an Active Gesture, and its end function is a no-op', () => {
     const store = makeStore()
-    store.set(draftShapeAtom, makeRect({ id: '__draft__', name: 'Draft' }))
+    seedDraw(store, SOME_DRAW)
     const end = store.set(beginLiveEditAtom)
-    store.set(draftShapeAtom, null)
+    seedDraw(store, null)
 
     store.set(setWidthCommand, 7)
     end('revert')

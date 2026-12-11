@@ -113,7 +113,9 @@ defaults; they're **not** DS-scoped.
 checkerboard. They're intentionally **not** exposed as Tailwind color utilities
 — there's no `bg-checker-a`. The two values live on `:root` / `.dark` so the
 pattern retints with the theme, and the feature component that paints the
-checkerboard reads the CSS variables directly via `var(--checker-a)`.
+checkerboard reads the CSS variables directly via `var(--checker-a)`. No
+component consumes them yet: the Color Picker's alpha track hard-codes its own
+checkerboard colours (`src/components/ColorPicker.css`).
 
 Rule of thumb: a token that belongs to exactly one feature and has no business
 leaking into other components stays scoped like this. Keep it out of
@@ -158,8 +160,8 @@ The 16px base matters for two reasons:
 2. Browser zoom and OS font-scale settings are preserved — sizing off anything
    but the browser default breaks accessibility.
 
-Don't redefine these per component. If a new surface needs 12px text, add a
-new `text-*` step to `@theme inline` rather than one-off `text-[12px]`.
+Don't redefine these per component. If a new surface needs 15px text, add a
+new `text-*` step to `@theme inline` rather than one-off `text-[15px]`.
 
 ### Fonts
 
