@@ -1,3 +1,5 @@
+import { match } from 'ts-pattern'
+
 import { bboxOf } from '@/lib/svg/bbox'
 import { chooseRectElement } from '@/lib/svg/rectElement'
 import type { Shape } from '@/types/shapes'
@@ -9,18 +11,16 @@ interface LayerThumbnailProps {
 const PADDING = 1
 
 function renderSilhouette(shape: Shape) {
-  /* eslint-disable @typescript-eslint/no-unnecessary-condition -- exhaustive guard for future Shape variants */
-  switch (shape.type) {
-    case 'rect': {
-      const element = chooseRectElement(shape)
+  return match(shape)
+    .with({ type: 'rect' }, (rect) => {
+      const element = chooseRectElement(rect)
       return element.tag === 'path' ? (
         <path d={element.attrs.d} fill="currentColor" />
       ) : (
         <rect {...element.attrs} fill="currentColor" />
       )
-    }
-  }
-  /* eslint-enable @typescript-eslint/no-unnecessary-condition */
+    })
+    .exhaustive()
 }
 
 export function LayerThumbnail({ shape }: LayerThumbnailProps) {

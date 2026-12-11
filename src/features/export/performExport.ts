@@ -1,5 +1,6 @@
+import { match } from 'ts-pattern'
+
 import { toKebabSlug, toPascalComponentName } from '@/lib/naming'
-import { assertNever } from '@/lib/util/assertNever'
 import type { ExportTarget } from '@/store/atoms/export'
 import type { Icon } from '@/types/shapes'
 
@@ -16,29 +17,22 @@ function pngFilename(slug: string, scale: number): string {
 
 export async function performExport(doc: Icon, target: ExportTarget): Promise<void> {
   try {
-    switch (target) {
-      case 'svg': {
+    await match(target)
+      .with('svg', async () => {
         const svg = await exportSvg(doc)
         downloadSvg(svg, `${toKebabSlug(doc.name)}.svg`)
-        return
-      }
-      case 'tsx': {
+      })
+      .with('tsx', async () => {
         const componentName = toPascalComponentName(doc.name)
         downloadTsx(await exportTsx(doc, componentName), `${componentName}.tsx`)
-        return
-      }
-      case 'png1x':
-      case 'png2x':
-      case 'png4x': {
-        const scale = PNG_SCALES[target]
+      })
+      .with('png1x', 'png2x', 'png4x', async (png) => {
+        const scale = PNG_SCALES[png]
         const svg = await exportSvg(doc)
         const blob = await rasterize({ svgString: svg, viewBox: doc.viewBox, scale })
         downloadBlob(blob, pngFilename(toKebabSlug(doc.name), scale))
-        return
-      }
-      default:
-        assertNever(target)
-    }
+      })
+      .exhaustive()
   } catch (err) {
     console.error('Export failed:', err)
   }

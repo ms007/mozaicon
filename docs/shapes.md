@@ -77,25 +77,25 @@ export const Shape = z.discriminatedUnion('type', [
 ])
 ```
 
-That single addition to the union is what makes the exhaustiveness checks fire everywhere else. TypeScript will now yell at every `switch(shape.type)` that doesn't handle `polygon`. Walk through the compile errors — each one is a file you need to touch.
+That single addition to the union is what makes the exhaustiveness checks fire everywhere else. `tsc` now fails at every `match(shape)` that has no `{ type: 'polygon' }` branch before `.exhaustive()`. Walk through the compile errors. Each one is a file you need to touch.
 
 ### 2. Add an Element Translation
 
-`src/lib/svg/shapeElement.ts` — add a case to `shapeToElement`:
+`src/lib/svg/shapeElement.ts` — add a branch to `shapeToElement`:
 
 ```ts
-case 'polygon': {
-  const points = shape.points.map((p) => `${p.x},${p.y}`).join(' ')
-  const paint = shapePaintAttrs(shape)
+.with({ type: 'polygon' }, (polygon) => {
+  const points = polygon.points.map((p) => `${p.x},${p.y}`).join(' ')
+  const paint = shapePaintAttrs(polygon)
   return { tag: 'polygon', attrs: { points, ...paint } }
-}
+})
 ```
 
 The generic `ElementPrinter` in
 `src/features/canvas/renderers/ElementPrinter.tsx` renders any
 `ShapeElement` to JSX — no per-shape renderer component needed.
-If your shape introduces a new SVG tag, add a case to the
-`ElementPrinter` switch and extend the `ShapeElement` union.
+If your shape introduces a new SVG tag, extend the `ShapeElement` union
+and add a `.with({ tag: … })` branch to `ElementPrinter`.
 
 ### 3. Bounding Box
 
@@ -103,11 +103,11 @@ If your shape introduces a new SVG tag, add a case to the
 
 ```ts
 export function bboxOf(shape: Shape): Rect {
-  switch (shape.type) {
-    // ...
-    case 'polygon': {
-      const xs = shape.points.map((p) => p.x)
-      const ys = shape.points.map((p) => p.y)
+  return match(shape)
+    .with({ type: 'rect' }, bboxOfRect)
+    .with({ type: 'polygon' }, (polygon) => {
+      const xs = polygon.points.map((p) => p.x)
+      const ys = polygon.points.map((p) => p.y)
       const minX = Math.min(...xs)
       const minY = Math.min(...ys)
       return {
@@ -116,10 +116,8 @@ export function bboxOf(shape: Shape): Rect {
         width: Math.max(...xs) - minX,
         height: Math.max(...ys) - minY,
       }
-    }
-    default:
-      return assertNever(shape)
-  }
+    })
+    .exhaustive()
 }
 ```
 
@@ -129,16 +127,16 @@ export function bboxOf(shape: Shape): Rect {
 
 ```ts
 export function translateShape(shape: Shape, dx: number, dy: number): Shape {
-  switch (shape.type) {
-    // ...
-    case 'polygon':
-      return {
-        ...shape,
-        points: shape.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
-      }
-    default:
-      return assertNever(shape)
-  }
+  return (
+    match(shape)
+      .returnType<Shape>()
+      // ...
+      .with({ type: 'polygon' }, (polygon) => ({
+        ...polygon,
+        points: polygon.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+      }))
+      .exhaustive()
+  )
 }
 ```
 
@@ -157,7 +155,7 @@ export function PolygonEditor({ shape }: { shape: Polygon }) {
 }
 ```
 
-Register in the editor switch (`PropertiesPanel.tsx`).
+Register the editor in `PropertiesPanel.tsx`.
 
 ### 6. (Optional) Drawing Tool
 
@@ -303,7 +301,7 @@ export function geometryFromDrag(
 
 ### Draft rendering
 
-`<DraftLayer>` in `src/features/canvas/` reads `draftShapeAtom` and renders it via the same `ShapeRenderer` switch as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
+`<DraftLayer>` in `src/features/canvas/` reads `draftShapeAtom` and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
 
 ### Tools that aren't drag-based
 
@@ -311,18 +309,11 @@ Pen / polygon / multi-click tools share the same registry, the same `ctx`, the s
 
 ## Exhaustiveness
 
-We use an `assertNever` helper in every shape switch:
+Every dispatch on `shape.type` uses ts-pattern's `match(...).exhaustive()`, as in the `bboxOf` and `translateShape` samples above. `.exhaustive()` only type-checks when every member of the union has a branch. Adding a shape type makes each `match(shape)` a compile error until it handles the new case. This is how we guarantee every shape supports every operation. Use `.returnType<Shape>()` when a branch returns an object literal, so the result is checked against the union instead of inferred from the branches.
 
-```ts
-// src/lib/util/assertNever.ts
-export function assertNever(value: never): never {
-  throw new Error(`Unhandled discriminated union member: ${JSON.stringify(value)}`)
-}
-```
+`switch` is banned in `src/**` by an ESLint `no-restricted-syntax` rule. Never add a catch-all (`P._`, `.otherwise`) on `shape.type`, because it turns off the check. On other unions a catch-all is fine when the fallback does real work.
 
-When you add a new shape type, every call site using `assertNever` becomes a compile error until you handle the new case. This is the **single most important guardrail** in the codebase — it's how we guarantee every shape supports every operation.
-
-**Never cast away a `never` error.** If you see one after adding a shape type, that's TypeScript telling you exactly which file needs an update.
+**Never cast away an exhaustiveness error.** If you see one after adding a shape type, TypeScript is telling you exactly which file needs an update.
 
 ## Shape ID Strategy
 
@@ -334,9 +325,7 @@ When you add a new shape type, every call site using `assertNever` becomes a com
 There is no `group` shape yet. The intended design: groups hold `childIds: string[]` (ids, never indices, so reordering is safe) and have no geometry. Their bbox is the union of child bboxes. When translating a group:
 
 ```ts
-case 'group':
-  // translate each child by (dx, dy), group itself doesn't move
-  return shape;  // group's data doesn't change — children do
+.with({ type: 'group' }, (group) => group) // children move by (dx, dy), the group's own data doesn't change
 ```
 
 Moving a group must still land as one history entry. No batching helper exists yet; design one in `docs/commands.md` when groups arrive.

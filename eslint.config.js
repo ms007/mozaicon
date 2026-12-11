@@ -20,9 +20,16 @@ const noKeyListener = {
     'One-shot shortcuts go through src/features/shortcuts/registry.ts. A held-key Gesture needs its listener allowlisted in eslint.config.js. Use onKeyDown/onKeyUp for component-local keys.',
 }
 
+const noSwitch = {
+  selector: 'SwitchStatement',
+  message:
+    "Use ts-pattern's match(...).exhaustive() instead of switch, so a new union member fails the build at every unhandled site.",
+}
+
 // Flat config replaces rule options per block instead of merging them, so
-// overrides that drop noKeyListener spread this list.
+// overrides that drop noKeyListener spread one of these lists.
 const restrictedSyntaxEverywhere = [noDangerouslySetInnerHTML]
+const restrictedSyntaxInSrc = [...restrictedSyntaxEverywhere, noSwitch]
 
 export default defineConfig([
   globalIgnores([
@@ -80,9 +87,15 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc, noKeyListener],
+    },
+  },
+  {
     // shadcn-generated output. Treated as vendor code: do not reformat,
     // do not lint for react-refresh boundaries — it is regenerated verbatim.
-    // Sibling ui/ imports (e.g. toggle-group → toggle) and `||` chains come
+    // Sibling ui/ imports (e.g. toggle-group → toggle), `switch` and `||` chains come
     // straight from shadcn; we can't rewrite them without breaking byte-for-
     // byte regen parity.
     files: ['src/components/ui/**/*.{ts,tsx}'],
@@ -92,6 +105,7 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
       'no-restricted-imports': 'off',
       '@typescript-eslint/prefer-nullish-coalescing': 'off',
+      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere, noKeyListener],
     },
   },
   {
@@ -111,7 +125,7 @@ export default defineConfig([
       'src/features/canvas/useNudgeKeyboard.ts',
     ],
     rules: {
-      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
+      'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc],
     },
   },
   {
@@ -120,6 +134,12 @@ export default defineConfig([
       'max-lines': 'off',
       'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
       '@typescript-eslint/no-explicit-any': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc],
     },
   },
   {

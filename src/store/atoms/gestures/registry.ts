@@ -1,6 +1,7 @@
 import type { Getter, PrimitiveAtom } from 'jotai'
 import { atom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
+import { match } from 'ts-pattern'
 
 import { type Rect, rectEqual } from '@/lib/geometry/rect'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
@@ -58,14 +59,11 @@ const rawDisplayedSelectionBboxFromRegistryAtom = atom((get) => {
     if (!adapter.displayBbox) return get(visibleSelectionBboxAtom)
 
     const contribution = adapter.displayBbox(draft, get)
-    switch (contribution.kind) {
-      case 'rect':
-        return contribution.value
-      case 'hide':
-        return null
-      case 'passThrough':
-        continue
-    }
+    if (contribution.kind === 'passThrough') continue
+    return match(contribution)
+      .with({ kind: 'rect' }, ({ value }) => value)
+      .with({ kind: 'hide' }, () => null)
+      .exhaustive()
   }
   return get(visibleSelectionBboxAtom)
 })
