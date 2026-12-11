@@ -111,6 +111,16 @@ describe('Artboard: canvas hover', () => {
     h.up([24, 24])
   })
 
+  it('H-05: a pointerleave from a shape inside the Artboard keeps the highlight', () => {
+    const h = setup()
+    h.hoverOver(h.shapeElement('b'), [24, 24])
+
+    h.fire(h.shapeElement('b'), 'pointerleave', [24, 24], { buttons: 0 })
+
+    expect(h.highlight()?.getAttribute('x')).toBe('10')
+    expect(h.row('b').dataset.hovered).toBe('true')
+  })
+
   it('H-05: leaving the Artboard clears the highlight', () => {
     const h = setup()
     h.hoverOver(h.shapeElement('b'), [24, 24])

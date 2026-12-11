@@ -81,8 +81,9 @@ export function attachCanvasDispatcher({
     })
   }
 
-  const onPointerLeave = () => {
-    if (press) return
+  // pointerleave of every descendant passes the capture phase; only the Artboard's own counts.
+  const onPointerLeave = (e: PointerEvent) => {
+    if (e.target !== artboard || press) return
     stopHover()
     sendHover({ type: 'leave' })
   }

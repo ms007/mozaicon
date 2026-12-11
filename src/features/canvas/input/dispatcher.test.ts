@@ -613,6 +613,19 @@ describe('Canvas Input Dispatcher: hover', () => {
     expect(h.store.get(toolStateAtom(selectTool))).toEqual({ s: 'idle' })
   })
 
+  it('H-05: pointerleave from a shape inside the Artboard keeps the hover', () => {
+    const h = hoverHarness()
+    h.over(h.shape, [2, 2])
+    h.scheduler.flush()
+    h.over(h.shape, [3, 3])
+
+    firePointer(h.shape, 'pointerleave', { buttons: 0 })
+    h.scheduler.flush()
+
+    expect(ofType(h.sent(), 'leave')).toEqual([])
+    expect(h.sent().map((ev) => ev.type)).toEqual(['hover', 'hover'])
+  })
+
   it('H-05: a move onto chrome inside the Artboard sends leave', () => {
     const h = hoverHarness()
     h.over(h.shape, [2, 2])
