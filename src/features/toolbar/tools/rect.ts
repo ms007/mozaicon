@@ -1,8 +1,8 @@
+import type { Modifiers } from '@/features/canvas/input/events'
 import type { Rect } from '@/lib/geometry/rect'
 import type { Vec2 } from '@/lib/geometry/vec2'
 
 import { createDragTool, type DragToolConfig } from './createDragTool'
-import type { Modifiers } from './registry'
 
 const DEFAULT_SIZE = 4
 

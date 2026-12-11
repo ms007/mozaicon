@@ -1,6 +1,6 @@
-import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { clearSelectionCommand } from '@/store/commands/selectionCommands'
+import type { JotaiStore } from '@/store/types'
 
 import { activeToolAtom, cancelActiveTool, switchTool } from './activeTool'
 

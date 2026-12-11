@@ -1,8 +1,8 @@
 import { type Atom, atom } from 'jotai'
 
 import { getToolById, type ToolDescriptor } from '@/features/toolbar/registry'
-import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import type { Read, ToolId } from '@/features/toolbar/tools/types'
+import type { JotaiStore } from '@/store/types'
 
 import { resetToolState, sendToolEvent, toolStateAtom } from './applyTransition'
 import type { CancelReason, CanvasEvent } from './events'

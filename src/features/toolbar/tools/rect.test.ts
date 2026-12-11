@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Modifiers } from '@/features/canvas/input/events'
+
 import { geometryFromDrag } from './rect'
-import type { Modifiers } from './registry'
 
 const NO_MODIFIERS: Modifiers = { shift: false, alt: false, meta: false, ctrl: false }
 const SHIFT: Modifiers = { ...NO_MODIFIERS, shift: true }

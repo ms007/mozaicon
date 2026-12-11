@@ -3,6 +3,7 @@ import { selectAtom } from 'jotai/utils'
 import { match } from 'ts-pattern'
 
 import { toolStateAtom } from '@/features/canvas/input/applyTransition'
+import type { Modifiers } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
 import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 import type { Vec2 } from '@/lib/geometry/vec2'
@@ -13,7 +14,6 @@ import type { Shape } from '@/types/shapes'
 
 import { DRAW_IDLE, drawGeometry, type DrawState, reduceDraw } from './drawFragment'
 import { nudgeCapturesKey, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
-import type { Modifiers } from './registry'
 import { stay, to, type Tool, type ToolId, type Transition } from './types'
 
 export type DragToolConfig<G> = {

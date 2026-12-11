@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { sendToolEvent, toolStateAtom } from '@/features/canvas/input/applyTransition'
 import type { CancelReason, CanvasEvent, Hit, PointerInfo } from '@/features/canvas/input/events'
+import type { Modifiers } from '@/features/canvas/input/events'
 import type { HandlePosition } from '@/features/canvas/resizeGeometry'
 import { TOOL_REGISTRY } from '@/features/toolbar/registry'
 import { screenDistance } from '@/lib/geometry/distance'
@@ -15,7 +16,6 @@ import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { cancel, down, drag, dragStart, keyDown, keyUp, NO_MODS, up } from '@/test/toolEvents'
 import type { Shape } from '@/types/shapes'
 
-import type { Modifiers } from './registry'
 import type { AnyTool } from './types'
 
 type Store = ReturnType<typeof createStore>

@@ -1,6 +1,12 @@
 import type { HandlePosition } from '@/features/canvas/resizeGeometry'
-import type { Modifiers } from '@/features/toolbar/tools/registry'
 import type { Vec2 } from '@/lib/geometry/vec2'
+
+export type Modifiers = {
+  shift: boolean
+  alt: boolean
+  meta: boolean
+  ctrl: boolean
+}
 
 export type Hit =
   | { kind: 'empty' }

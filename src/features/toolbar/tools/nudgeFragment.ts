@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern'
 
 import type { CanvasEvent, KeyInput } from '@/features/canvas/input/events'
+import type { Modifiers } from '@/features/canvas/input/events'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import { isSelectable } from '@/lib/selection'
 import { anyGestureDraftActiveAtom } from '@/store/atoms/gestures/registry'
@@ -9,7 +10,6 @@ import { selectedIdsAtom } from '@/store/atoms/selection'
 import { moveSelectionCommand } from '@/store/commands/moveSelection'
 
 import { isNudging, type NudgeState } from './nudgeState'
-import type { Modifiers } from './registry'
 import { commit, type Read, stay, to, type Transition } from './types'
 
 export type { NudgeState }

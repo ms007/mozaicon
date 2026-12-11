@@ -1,11 +1,11 @@
 import type { ToolDescriptor } from '@/features/toolbar/registry'
-import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import { screenDistance } from '@/lib/geometry/distance'
 import {
   createGestureSampler,
   type FrameScheduler,
   type GestureSampler,
 } from '@/lib/svg/gestureSampler'
+import type { JotaiStore } from '@/store/types'
 
 import {
   activeToolAtom,

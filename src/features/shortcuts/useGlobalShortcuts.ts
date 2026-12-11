@@ -2,7 +2,7 @@ import { useStore } from 'jotai'
 import { useEffect } from 'react'
 
 import { type KeyEvent, sendKeyToActiveTool } from '@/features/canvas/input/activeTool'
-import type { Modifiers } from '@/features/toolbar/tools/registry'
+import type { Modifiers } from '@/features/canvas/input/events'
 
 import { isEditableTarget, matches } from './match'
 import type { ShortcutBinding } from './registry'

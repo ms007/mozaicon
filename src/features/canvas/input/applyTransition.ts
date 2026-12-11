@@ -2,9 +2,9 @@ import { type Atom, atom, type PrimitiveAtom, type WritableAtom } from 'jotai'
 
 import type { CanvasEvent } from '@/features/canvas/input/events'
 import { isNudging } from '@/features/toolbar/tools/nudgeState'
-import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import type { Tool, Transition } from '@/features/toolbar/tools/types'
 import { activeIconAtom } from '@/store/atoms/project'
+import type { JotaiStore } from '@/store/types'
 
 const stateAtoms = new WeakMap<object, PrimitiveAtom<unknown>>()
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { ToolOption } from '@/components/ToolPalette'
-import type { ToolMode } from '@/features/toolbar/tools/registry'
+import type { ToolMode } from '@/features/toolbar/tools/types'
 import { Pointer, Rect } from '@/icons'
 
 import { rectTool } from './tools/rect'

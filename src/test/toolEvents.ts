@@ -2,7 +2,7 @@ import type { createStore } from 'jotai'
 
 import { sendToolEvent, toolStateAtom } from '@/features/canvas/input/applyTransition'
 import type { CancelReason, CanvasEvent, Hit, PointerInfo } from '@/features/canvas/input/events'
-import type { Modifiers } from '@/features/toolbar/tools/registry'
+import type { Modifiers } from '@/features/canvas/input/events'
 import type { Tool } from '@/features/toolbar/tools/types'
 
 type Store = ReturnType<typeof createStore>

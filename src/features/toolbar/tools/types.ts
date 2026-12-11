@@ -4,6 +4,8 @@ import type { CanvasEvent, KeyInput } from '@/features/canvas/input/events'
 
 export type ToolId = 'select' | 'rect'
 
+export type ToolMode = 'oneShot' | 'sticky'
+
 export type Read = <V>(atom: Atom<V>) => V
 
 export type Commit = {
