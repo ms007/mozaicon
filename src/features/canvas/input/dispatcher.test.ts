@@ -1,13 +1,14 @@
-import { createStore } from 'jotai'
+import { atom, createStore } from 'jotai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { rectTool } from '@/features/toolbar/tools/rect'
+import { commit } from '@/features/toolbar/tools/types'
 import type { FrameScheduler } from '@/lib/svg/gestureSampler'
 import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { activeToolAtom } from '@/store/atoms/tool'
-import { firePointer, mockCapture, mockScreenCTM } from '@/test/artboard'
+import { firePointer, mockCapture, mockScreenCTM, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
 import { cancelActiveTool } from './activeTool'
@@ -269,6 +270,82 @@ describe('Canvas Input Dispatcher', () => {
     expect(h.store.get(drawToolDraftAtom)).toBeNull()
   })
 
+  it('window blur sends cancel(blur), releases the capture and drops the rest of the pointer', () => {
+    const h = harness()
+
+    h.down([10, 10])
+    h.move([30, 30])
+    h.scheduler.flush()
+    window.dispatchEvent(new Event('blur'))
+    h.move([50, 50])
+    h.scheduler.flush()
+    h.up([50, 50])
+
+    expect(h.types()).toEqual(['down', 'drag-start', 'cancel'])
+    expect(h.events().at(-1)).toEqual({ type: 'cancel', reason: 'blur' })
+    expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(activeIconAtom).shapes).toHaveLength(1)
+  })
+
+  it('a hidden tab sends cancel(blur) to a busy tool', () => {
+    const h = harness()
+
+    h.down([10, 10])
+    setVisibility('hidden')
+    h.up([10, 10])
+
+    expect(h.types()).toEqual(['down', 'cancel'])
+    expect(h.events().at(-1)).toEqual({ type: 'cancel', reason: 'blur' })
+    expect(h.store.get(activeIconAtom).shapes).toHaveLength(1)
+  })
+
+  it('blur and visibilitychange to visible send nothing to an idle tool', () => {
+    const h = harness()
+
+    window.dispatchEvent(new Event('blur'))
+    setVisibility('visible')
+
+    expect(h.reduce).not.toHaveBeenCalled()
+  })
+
+  it('lostpointercapture while a gesture is live sends cancel(pointercancel)', () => {
+    const h = harness()
+
+    h.down([10, 10])
+    h.move([30, 30])
+    h.scheduler.flush()
+    firePointer(h.artboard, 'lostpointercapture')
+    h.up([30, 30])
+
+    expect(h.types()).toEqual(['down', 'drag-start', 'cancel'])
+    expect(h.events().at(-1)).toEqual({ type: 'cancel', reason: 'pointercancel' })
+    expect(h.store.get(activeIconAtom).shapes).toHaveLength(1)
+  })
+
+  it('lostpointercapture after the up or of another pointer sends nothing', () => {
+    const h = harness()
+
+    h.down([10, 10])
+    firePointer(h.artboard, 'lostpointercapture', { pointerId: 2 })
+    h.up([10, 10])
+    firePointer(h.artboard, 'lostpointercapture')
+
+    expect(h.types()).toEqual(['down', 'up'])
+  })
+
+  it('stops listening to the window and the document once detached', () => {
+    const h = harness()
+    h.down([10, 10])
+    h.cleanup()
+    current = null
+
+    window.dispatchEvent(new Event('blur'))
+    setVisibility('hidden')
+
+    expect(h.types()).toEqual(['down'])
+  })
+
   it('sends nothing of that pointer after a cancel from elsewhere', () => {
     const h = harness()
 
@@ -341,5 +418,74 @@ describe('Canvas Input Dispatcher: exactly one path per press while owns() exist
     expect(h.reachedOuter).toHaveBeenCalledOnce()
     expect(h.store.get(toolStateAtom(rectTool))).toEqual({ s: 'idle' })
     expect(h.store.get(marqueeDraftAtom)).toBeNull()
+  })
+})
+
+describe('Canvas Input Dispatcher: a throwing transition', () => {
+  it('a throwing reducer resets the tool to initial, releases the capture and rethrows', () => {
+    const h = harness()
+    h.down([10, 10])
+    h.move([30, 30])
+    h.scheduler.flush()
+    h.reduce.mockImplementationOnce(() => {
+      throw new Error('reducer bug')
+    })
+    h.move([40, 40])
+
+    expect(() => {
+      h.scheduler.flush()
+    }).toThrow('reducer bug')
+    expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
+
+    h.move([50, 50])
+    h.scheduler.flush()
+    h.up([50, 50])
+
+    expect(h.types()).toEqual(['down', 'drag-start', 'drag'])
+    expect(h.store.get(activeIconAtom).shapes).toHaveLength(1)
+  })
+
+  it('a throwing commit resets the tool to initial, releases the capture and rethrows', () => {
+    const h = harness()
+    const throwing = atom(null, () => {
+      throw new Error('commit bug')
+    })
+    h.down([10, 10])
+    h.move([30, 30])
+    h.scheduler.flush()
+    h.reduce.mockImplementationOnce((state) => ({
+      state: { ...state },
+      commits: [commit(throwing, undefined)],
+    }))
+    h.move([40, 40])
+
+    expect(() => {
+      h.scheduler.flush()
+    }).toThrow('commit bug')
+    expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
+    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
+
+    h.up([50, 50])
+
+    expect(h.types()).toEqual(['down', 'drag-start', 'drag'])
+    expect(h.store.get(activeIconAtom).shapes).toHaveLength(1)
+  })
+
+  it('a throwing down leaves no press behind: the next press starts fresh', () => {
+    const h = harness()
+    h.reduce.mockImplementationOnce(() => {
+      throw new Error('down bug')
+    })
+
+    expect(() => h.down([10, 10])).toThrow('down bug')
+    expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
+
+    h.down([20, 20])
+    h.up([20, 20])
+
+    expect(h.types()).toEqual(['down', 'down', 'up'])
   })
 })

@@ -55,7 +55,7 @@ All pointer gestures share the **3-screen-pixel drag threshold** (`DRAG_THRESHOL
 
 Pointerdown on a shape installs a pending interaction with a captured `startPoint`; crossing the threshold promotes it into a Drag-to-Move. At promotion the _Move Set_ is captured as the snapshot of the current selection filtered to _Selectable Shapes_ (`visible && !locked`); an empty Move Set blocks promotion — pointerdown on a lone locked shape cannot start a move. Shift held during the drag axis-locks the delta to the dominant axis since `startPoint` (read per frame). On `pointerup` a single `moveSelectionCommand` commits the final `{ ids, dx, dy }` — one _History Entry_. Escape and pointercancel clear the draft, leaving the document at its pre-gesture value.
 
-**Select-and-move.** Pressing a shape that is _not_ part of the current selection and dragging it is one undo step (ADR 0002). Nothing is dispatched at the press or at promotion; instead promotion computes the _pending selection_ — `[id]`, or with Shift held at pointerdown the current selection plus `id` — and the Move Set is taken from it. The pending selection rides on the draft (`moveDraftAtom.selection`), and `selectedIdsAtom` reads it while the draft is non-null, so the pressed shape shows as selected and moves with the Move Set during the drag. On `pointerup` one combined `selectAndMoveCommand` moves the shapes and sets the selection; its `selectionBefore` is the selection from before the press, because the real selection never changed during the gesture. A release back at the start point commits only the selection step. Escape (tier 1 of the ladder) and pointercancel clear the draft and then commit the pending selection with `selectShapesCommand` — the shape stays selected as one selection step, the document is unchanged.
+**Select-and-move.** Pressing a shape that is _not_ part of the current selection and dragging it is one undo step (ADR 0002). Nothing is dispatched at the press or at promotion; instead promotion computes the _pending selection_ — `[id]`, or with Shift held at pointerdown the current selection plus `id` — and the Move Set is taken from it. The pending selection rides on the draft (`moveDraftAtom.selection`), and `selectedIdsAtom` reads it while the draft is non-null, so the pressed shape shows as selected and moves with the Move Set during the drag. On `pointerup` one combined `selectAndMoveCommand` moves the shapes and sets the selection; its `selectionBefore` is the selection from before the press, because the real selection never changed during the gesture. A release back at the start point commits only the selection step. Escape (the interim rung of the ladder) and pointercancel clear the draft and then commit the pending selection with `selectShapesCommand` — the shape stays selected as one selection step, the document is unchanged.
 
 ### Drag-to-Select (Marquee)
 
@@ -87,23 +87,25 @@ What a sub-threshold pointer down/up does instead of the gesture:
 
 ## Cancellation & Escape Priority
 
-`Escape` is a priority ladder, evaluated in `bindings.ts` (`canvas.escape`) with **early return after the first matching tier**:
+`Escape` is a priority ladder owned by the Canvas Input Dispatcher (`runEscapeLadder`, `src/features/canvas/input/escapeLadder.ts`). The `canvas.escape` binding in `bindings.ts` keeps only its hint and calls the ladder. **Early return after the first matching rung**:
 
-1. Busy tool → `cancel('escape')` to the active tool (`cancelActiveTool`, [`tools.md`](./tools.md) § Escape Ladder), return. Today the Rect tool, from its press below the threshold on; the tool stays active.
-2. Active gesture of an old hook → `cancelDraftAtom`, return (interim rung until Select's gestures are fragments). The pending change is not a _History Entry_ yet, so there is nothing to undo — only transient drafts to clear. One exception: a select-and-move's pending selection is committed as a selection step after the cancel, so cancelling the move doesn't also lose the click.
-3. Active tool → `switchTool(store, null)` (Select), return.
-4. Non-empty selection → `clearSelectionCommand`, return.
+1. Rung 1: busy tool → `cancel('escape')` to the active tool (`cancelActiveTool`, [`tools.md`](./tools.md) § Escape Ladder), return. Today the Rect tool, from its press below the threshold on; the tool stays active.
+2. Interim rung: active gesture of an old hook → `cancelGesturesAtom`, return (until the keyboard router drives nudge and every draft is derived). The pending change is not a _History Entry_ yet, so there is nothing to undo — only transient drafts to clear. One exception: a select-and-move's pending selection is committed as a selection step after the cancel, so cancelling the move doesn't also lose the click.
+3. Rung 2: a tool other than Select is active → `switchTool(store, null)` (Select), return.
+4. Rung 3: non-empty selection → `clearSelectionCommand`, return.
 
-The ladder is "one step up" — Escape never reaches past the first tier that applies. Combining tiers in a single press (cancel _and_ clear selection together) is a regression: cancel means "return to the state before the gesture started", not "throw away gesture and selection in one stroke".
+Escape is one of several cancel sources. A busy tool also gets `cancel` from `pointercancel`, `lostpointercapture` during a press, `window` `blur`, a hidden tab and `switchTool` — see [`tools.md`](./tools.md) § Canvas Input Dispatcher. Blur and a hidden tab cancel a draw instead of letting the `up` commit blind (G-08).
+
+The ladder is "one step up" — Escape never reaches past the first rung that applies. Combining rungs in a single press (cancel _and_ clear selection together) is a regression: cancel means "return to the state before the gesture started", not "throw away gesture and selection in one stroke".
 
 ### Overlay Escape interception
 
-Overlay primitives resolve Escape locally and must stop it before it reaches the `window`-level ladder. The _Color Picker_ popover is the first such case. While open it keeps the _Paint Preview Draft_ populated, so tier 1 (active gesture) would otherwise fire on every Escape and revert without closing; instead the popover intercepts Escape (Radix `onEscapeKeyDown`) and calls `stopPropagation()`, resolving it in two local steps:
+Overlay primitives resolve Escape locally and must stop it before it reaches the `window`-level ladder. The _Color Picker_ popover is the first such case. While open it keeps the _Paint Preview Draft_ populated, so the interim rung (active gesture) would otherwise fire on every Escape and revert without closing; instead the popover intercepts Escape (Radix `onEscapeKeyDown`) and calls `stopPropagation()`, resolving it in two local steps:
 
 1. Hex field with an uncommitted buffer → discard the buffer (NumberInput semantics), keep the popover open.
 2. Otherwise → close the popover and discard the preview draft (revert to the color before opening), without committing.
 
-Because the event never reaches `window`, the central ladder's tool-deactivate and clear-selection tiers stay untouched — closing a picker never doubles as deactivating the active tool.
+Because the event never reaches `window`, the central ladder's tool-deactivate and clear-selection rungs stay untouched — closing a picker never doubles as deactivating the active tool.
 
 ## Paint-Merging Drafts
 

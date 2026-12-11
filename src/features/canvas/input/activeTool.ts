@@ -6,7 +6,7 @@ import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import type { Read } from '@/features/toolbar/tools/types'
 import { activeToolAtom } from '@/store/atoms/tool'
 
-import { sendToolEvent, toolStateAtom } from './applyTransition'
+import { resetToolState, sendToolEvent, toolStateAtom } from './applyTransition'
 import type { CancelReason, CanvasEvent, Hit } from './events'
 
 // Until Select is a tool, `null` is Select and runs on the old hooks.
@@ -35,9 +35,15 @@ export function isActiveToolBusy(read: Read): boolean {
 }
 
 export function sendToTool(store: JotaiStore, descriptor: ToolDescriptor, ev: CanvasEvent): void {
-  const { completed } = sendToolEvent(store, descriptor.tool, ev, {
-    oneShot: descriptor.mode === 'oneShot',
-  })
+  let completed: boolean
+  try {
+    ;({ completed } = sendToolEvent(store, descriptor.tool, ev, {
+      oneShot: descriptor.mode === 'oneShot',
+    }))
+  } catch (error) {
+    resetToolState(store, descriptor.tool)
+    throw error
+  }
   if (completed) switchTool(store, null)
 }
 

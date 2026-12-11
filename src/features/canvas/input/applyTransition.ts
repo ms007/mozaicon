@@ -54,3 +54,9 @@ export function sendToolEvent<S extends { s: string }>(
   const transition = tool.reduce(state, ev, store.get)
   return applyTransition(store, tool, transition, options)
 }
+
+// The reset after a throwing transition (docs/tools.md): a tool stuck in a
+// drafting state would keep its derived draft and with it the command freeze.
+export function resetToolState<S extends { s: string }>(store: JotaiStore, tool: Tool<S>): void {
+  store.set(writableStateAtom(tool), tool.initial)
+}

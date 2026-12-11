@@ -8,7 +8,13 @@ import {
 } from '@/lib/svg/gestureSampler'
 import { activeToolAtom } from '@/store/atoms/tool'
 
-import { activeToolDescriptor, isDescriptorBusy, owns, sendToTool } from './activeTool'
+import {
+  activeToolDescriptor,
+  cancelActiveTool,
+  isDescriptorBusy,
+  owns,
+  sendToTool,
+} from './activeTool'
 import { toolStateAtom } from './applyTransition'
 import type { CanvasEvent, Hit, PointerInfo } from './events'
 import { hitTest, isCanvasTarget } from './hitTest'
@@ -50,17 +56,23 @@ export function attachCanvasDispatcher({
 }: CanvasDispatcherOptions): () => void {
   let press: Press | null = null
 
-  const send = (p: Press, ev: CanvasEvent) => {
-    sendToTool(store, p.descriptor, ev)
+  // Cleared before the release, so the lostpointercapture it fires is ignored.
+  const endPress = () => {
+    const p = press
+    if (!p) return
+    press = null
+    p.sampler.stop()
+    if (artboard.hasPointerCapture(p.pointerId)) artboard.releasePointerCapture(p.pointerId)
   }
 
-  const endPress = () => {
-    if (!press) return
-    press.sampler.stop()
-    if (artboard.hasPointerCapture(press.pointerId)) {
-      artboard.releasePointerCapture(press.pointerId)
+  // sendToTool has reset the tool to `initial`; the rest of the pointer is dropped.
+  const send = (p: Press, ev: CanvasEvent) => {
+    try {
+      sendToTool(store, p.descriptor, ev)
+    } catch (error) {
+      if (press === p) endPress()
+      throw error
     }
-    press = null
   }
 
   // A cancel from outside (Escape, switchTool) leaves the tool idle or
@@ -151,6 +163,28 @@ export function attachCanvasDispatcher({
     endPress()
   }
 
+  const onLostPointerCapture = (e: PointerEvent) => {
+    const p = livePress(e.pointerId)
+    if (!p) return
+    try {
+      send(p, { type: 'cancel', reason: 'pointercancel' })
+    } finally {
+      endPress()
+    }
+  }
+
+  const onBlur = () => {
+    try {
+      cancelActiveTool(store, 'blur')
+    } finally {
+      endPress()
+    }
+  }
+
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') onBlur()
+  }
+
   const onContextMenu = (e: MouseEvent) => {
     const descriptor = activeToolDescriptor(store.get)
     if (descriptor && isDescriptorBusy(store.get, descriptor)) e.preventDefault()
@@ -161,11 +195,14 @@ export function attachCanvasDispatcher({
     ['pointermove', onPointerMove],
     ['pointerup', onPointerUp],
     ['pointercancel', onPointerCancel],
+    ['lostpointercapture', onLostPointerCapture],
   ] as const
   for (const [type, listener] of listeners) {
     artboard.addEventListener(type, listener, { capture: true })
   }
   artboard.addEventListener('contextmenu', onContextMenu)
+  window.addEventListener('blur', onBlur)
+  document.addEventListener('visibilitychange', onVisibilityChange)
 
   return () => {
     endPress()
@@ -173,5 +210,7 @@ export function attachCanvasDispatcher({
       artboard.removeEventListener(type, listener, { capture: true })
     }
     artboard.removeEventListener('contextmenu', onContextMenu)
+    window.removeEventListener('blur', onBlur)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
   }
 }

@@ -54,9 +54,9 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Tools
 
-**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool` and the first rung of the _Escape Ladder_. Today it drives the Rect tool; Select still runs on the old hooks. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
+**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool; Select still runs on the old hooks. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
 
-**Escape Ladder** — The rungs Escape walks, first match wins: cancel a busy tool, cancel an old hook's gesture draft (interim), switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
+**Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, cancel an old hook's gesture draft (interim), switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
 **CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
 

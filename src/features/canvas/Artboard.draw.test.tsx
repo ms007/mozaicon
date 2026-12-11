@@ -12,6 +12,7 @@ import { activeToolAtom } from '@/store/atoms/tool'
 import { pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, resetHistory } from '@/test/history'
+import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
 
 // Client px map to viewBox units at CTM_SCALE 2: client (20, 20) is viewBox (10, 10).
@@ -231,6 +232,34 @@ describe('Artboard: drawing with the Rect tool', () => {
     expect(h.store.get(activeToolAtom)).toBeNull()
   })
 
+  it('K-01..K-03: Escape walks the dispatcher ladder one rung per press, with a selection', () => {
+    const h = renderArtboard((store) => {
+      store.set(activeIconAtom, makeIcon([existing]))
+      seedSelection(store, ['r1'])
+      store.set(activeToolAtom, 'rect')
+    })
+
+    h.down([20, 20])
+    h.move([80, 60])
+    h.frames.flush()
+    pressKey('Escape')
+
+    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+    expect(h.store.get(selectedIdsAtom)).toEqual(['r1'])
+
+    pressKey('Escape')
+
+    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(selectedIdsAtom)).toEqual(['r1'])
+
+    pressKey('Escape')
+
+    expect(h.store.get(selectedIdsAtom)).toEqual([])
+    expect(h.store.get(activeIconAtom).shapes).toEqual([existing])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
+
   it('R-10: pointercancel while drawing drops the draft and commits nothing', () => {
     const h = setup()
 
@@ -256,8 +285,8 @@ describe('Artboard: drawing with the Rect tool', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  // Change (§5.10): blur and a hidden tab cancel a pointer gesture in the target.
-  it('R-10: window blur while drawing keeps the draft today, and the up commits', () => {
+  // Flipped (§5.10): blur and a hidden tab cancel a pointer gesture.
+  it('R-10: window blur while drawing drops the draft and commits nothing', () => {
     const h = setup()
 
     h.down([20, 20])
@@ -267,11 +296,30 @@ describe('Artboard: drawing with the Rect tool', () => {
       window.dispatchEvent(new Event('blur'))
     })
 
-    expect(h.store.get(draftShapeAtom)).not.toBeNull()
+    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
 
     h.up([80, 60])
 
-    expect(addedShapes(h)).toEqual([expect.objectContaining({ width: 30, height: 20 })])
+    expect(addedShapes(h)).toEqual([])
+    expect(countUndoSteps(h.store)).toBe(0)
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+  })
+
+  it('R-10: a hidden tab while drawing drops the draft and commits nothing', () => {
+    const h = setup()
+
+    h.down([20, 20])
+    h.move([80, 60])
+    h.frames.flush()
+    setVisibility('hidden')
+
+    expect(h.store.get(draftShapeAtom)).toBeNull()
+
+    h.up([80, 60])
+
+    expect(addedShapes(h)).toEqual([])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
   it('R-11: a tool switch while drawing drops the draft and commits nothing', () => {
@@ -514,8 +562,8 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     expect(addedShapes(h)).toEqual([expect.objectContaining({ width: 30, height: 20 })])
   })
 
-  // Change (§5.10): blur and a hidden tab cancel the draw in the target.
-  it('G-08: window blur during a draw press does not cancel it today', () => {
+  // Flipped (§5.10): blur and a hidden tab cancel the draw.
+  it('G-08: window blur during a draw press cancels it', () => {
     const h = setup()
 
     h.down([20, 20])
@@ -524,10 +572,11 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     })
     h.up([20, 20])
 
-    expect(addedShapes(h)).toEqual([expect.objectContaining({ width: 4, height: 4 })])
+    expect(addedShapes(h)).toEqual([])
+    expect(h.store.get(activeToolAtom)).toBe('rect')
   })
 
-  it('G-08: a hidden tab during a draw does not cancel it today', () => {
+  it('G-08: a hidden tab during a draw cancels it', () => {
     const h = setup()
 
     h.down([20, 20])
@@ -535,10 +584,10 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     h.frames.flush()
     setVisibility('hidden')
 
-    expect(h.store.get(draftShapeAtom)).not.toBeNull()
+    expect(h.store.get(draftShapeAtom)).toBeNull()
 
     h.up([80, 60])
 
-    expect(addedShapes(h)).toEqual([expect.objectContaining({ width: 30, height: 20 })])
+    expect(addedShapes(h)).toEqual([])
   })
 })

@@ -47,7 +47,19 @@ type CanvasEvent =
 - **Hit-test.** At the `down`, `target.closest('[data-hit]')`: `data-hit="shape"` + `data-id` on each shape's `<g>` (`ShapeRenderer`), `data-hit="handle"` + `data-handle-hit` on the handle hit area (`ResizeHandles`), nothing means `empty`. Paint order gives the priority handle > shape > empty.
 - **Threshold.** After the `down` transition the dispatcher reads `dragThreshold(state)` and sends `drag-start` once the pointer is that far (screen px, Euclidean) from the `down`. A release past it before any frame sends `drag-start` at the release point, then `up`. `up.wasDrag` tells click from drag.
 - **Sampler.** `pointermove` goes through a Gesture Sampler on the injected `FrameScheduler` (`requestAnimationFrame` in the app): at most one `drag-start`/`drag` per frame, with the latest point and modifiers, and the CTM cached at the `down`. The `up` uses the exact release point.
-- **Cancel sources.** `pointercancel` sends `cancel('pointercancel')`; `switchTool` sends `cancel('deactivate')`; Escape sends `cancel('escape')` (below). After any cancel the rest of that pointer's events are dropped and the capture is released: before each event the dispatcher checks that the tool that took the press is still active and busy. Window blur, a hidden tab and `lostpointercapture` are not cancel sources yet; they come with the second half of the dispatcher ticket.
+- **Cancel sources.** The dispatcher sends `cancel` to a busy tool only:
+
+  | Source                                                                                                                                                               | Reason          |
+  | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+  | Escape Ladder, rung 1                                                                                                                                                | `escape`        |
+  | `pointercancel`                                                                                                                                                      | `pointercancel` |
+  | `lostpointercapture` while a press is live (a safety net; the dispatcher clears its press before releasing the capture, so the event after a normal `up` is ignored) | `pointercancel` |
+  | `switchTool`                                                                                                                                                         | `deactivate`    |
+  | `window` `blur`, `visibilitychange` to `hidden` (`document`)                                                                                                         | `blur`          |
+
+  After any cancel the rest of that pointer's events are dropped and the capture is released: before each event the dispatcher checks that the tool that took the press is still active and busy (R-10, G-08).
+
+- **A throwing transition.** If `reduce` or one of its commits throws, `sendToTool` writes the tool's `initial` state (`resetToolState`), the dispatcher releases the capture and drops the rest of that pointer's events as after a `cancel`, and the error is rethrown. A tool stuck in a drafting state would keep its derived draft and with it the command freeze until a reload; the rethrow keeps the bug visible.
 - **`contextmenu`** on the Artboard is prevented while the active tool is busy (R-13).
 - **Cursor.** `canvasCursorAtom` is `cursor(state)` of the active tool, set inline on the Artboard (G-04). Unset while Select is active.
 - **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, null)` (R-07, R-08).
@@ -62,12 +74,12 @@ While Select's gestures still run on the old hooks, `owns(toolId, hit)` decides 
 
 ### Escape Ladder
 
-`canvas.escape` (`canvas/bindings.ts`) walks the rungs and stops at the first match:
+The ladder belongs to the dispatcher: `runEscapeLadder(store)` (`input/escapeLadder.ts`). `canvas.escape` stays in the binding table (`canvas/bindings.ts`) for its hint and only calls the ladder; it keeps no rung of its own. The first matching rung runs and the press ends there:
 
-1. The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A Rect press below the threshold included: the press ends, the tool stays active (R-09).
-2. Interim: a written draft of an old hook is live → `cancelGesturesAtom` (plus the move's pending selection).
-3. A tool other than Select is active → `switchTool(store, null)`.
-4. The selection is not empty → `clearSelectionCommand`.
+1. **Rung 1.** The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A Rect press below the threshold included: the press ends, the tool stays active (R-09, K-01).
+2. **Interim rung** (spec §5.11). A draft written by an old hook (the Select hooks, Nudge) is live → `cancelGesturesAtom`, plus the move's pending selection as one selection step. It goes, with `cancelGesturesAtom`, once the keyboard router drives nudge.
+3. **Rung 2.** A tool other than Select is active → `switchTool(store, null)`, the selection stays (K-02).
+4. **Rung 3.** The selection is not empty → `clearSelectionCommand`, one entry (K-03).
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
 
