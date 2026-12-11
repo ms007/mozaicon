@@ -1,9 +1,10 @@
 import { createStore } from 'jotai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { activeToolAtom } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
+import type { ToolId } from '@/features/toolbar/tools/types'
 import { activeIconAtom } from '@/store/atoms/project'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { makeIcon } from '@/test/fixtures/shapes'
 import { down } from '@/test/toolEvents'
 
@@ -16,10 +17,10 @@ import {
 } from './activeTool'
 import { sendToolEvent, toolStateAtom } from './applyTransition'
 
-function storeWith(tool: string | null) {
+function storeWith(tool: ToolId) {
   const store = createStore()
   store.set(activeIconAtom, makeIcon([]))
-  store.set(activeToolAtom, tool)
+  switchTool(store, tool)
   return store
 }
 
@@ -38,9 +39,10 @@ describe('owns', () => {
     expect(owns('rect', { kind: 'handle', position: 'se' })).toBe(true)
   })
 
-  it('Select owns nothing yet, its gestures run on the old hooks', () => {
-    expect(owns(null, { kind: 'empty' })).toBe(false)
-    expect(owns(null, { kind: 'shape', id: 'a' })).toBe(false)
+  it('Select owns empty canvas, its shape and handle presses still run on the old hooks', () => {
+    expect(owns('select', { kind: 'empty' })).toBe(true)
+    expect(owns('select', { kind: 'shape', id: 'a' })).toBe(false)
+    expect(owns('select', { kind: 'handle', position: 'se' })).toBe(false)
   })
 })
 
@@ -50,7 +52,7 @@ describe('switchTool', () => {
     pressRect(store)
     const reduce = vi.spyOn(rectTool, 'reduce')
 
-    switchTool(store, null)
+    switchTool(store, 'select')
 
     expect(reduce).toHaveBeenCalledWith(
       expect.anything(),
@@ -58,12 +60,12 @@ describe('switchTool', () => {
       expect.anything(),
     )
     expect(store.get(toolStateAtom(rectTool))).toEqual({ s: 'idle' })
-    expect(store.get(activeToolAtom)).toBeNull()
+    expect(store.get(activeToolAtom)).toBe('select')
     expect(store.get(activeIconAtom).shapes).toEqual([])
   })
 
   it('switches an idle tool without sending anything', () => {
-    const store = storeWith(null)
+    const store = storeWith('select')
     const reduce = vi.spyOn(rectTool, 'reduce')
 
     switchTool(store, 'rect')
@@ -86,7 +88,7 @@ describe('cancelActiveTool', () => {
 
   it('does nothing when no tool is busy', () => {
     expect(cancelActiveTool(storeWith('rect'), 'escape')).toBe(false)
-    expect(cancelActiveTool(storeWith(null), 'escape')).toBe(false)
+    expect(cancelActiveTool(storeWith('select'), 'escape')).toBe(false)
   })
 })
 
@@ -95,7 +97,7 @@ describe('canvasCursorAtom', () => {
     expect(storeWith('rect').get(canvasCursorAtom)).toBe('crosshair')
   })
 
-  it('is unset for Select until Select is a tool', () => {
-    expect(storeWith(null).get(canvasCursorAtom)).toBeUndefined()
+  it('is the default cursor for Select', () => {
+    expect(storeWith('select').get(canvasCursorAtom)).toBe('default')
   })
 })

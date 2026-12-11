@@ -2,7 +2,7 @@
 
 How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
 
-**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer). Select is not a tool yet (`activeToolAtom === null`): its marquee runs on `useToolPointerBridge`, click/move on `useShapeInteraction` and resize on `useResizeGesture`, and `owns()` keeps the two paths apart.
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and the Select tool's marquee. Select is the default tool (`activeToolAtom === 'select'`); its click/move still runs on `useShapeInteraction` and its resize on `useResizeGesture`, and `owns()` keeps the two paths apart.
 
 The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
 
@@ -61,24 +61,24 @@ type CanvasEvent =
 
 - **A throwing transition.** If `reduce` or one of its commits throws, `sendToTool` writes the tool's `initial` state (`resetToolState`), the dispatcher releases the capture and drops the rest of that pointer's events as after a `cancel`, and the error is rethrown. A tool stuck in a drafting state would keep its derived draft and with it the command freeze until a reload; the rethrow keeps the bug visible.
 - **`contextmenu`** on the Artboard is prevented while the active tool is busy (R-13).
-- **Cursor.** `canvasCursorAtom` is `cursor(state)` of the active tool, set inline on the Artboard (G-04). Unset while Select is active.
-- **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, null)` (R-07, R-08).
+- **Cursor.** `canvasCursorAtom` is `cursor(state)` of the active tool, set inline on the Artboard (G-04). `default` for Select (S-37).
+- **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, 'select')` (R-07, R-08).
 
 ### Ownership seam (`owns`)
 
-While Select's gestures still run on the old hooks, `owns(toolId, hit)` decides which path takes a press: Rect owns every hit, Select owns none. For an owned press the dispatcher calls `stopPropagation()` in the capture phase, so no React handler of a shape, a handle or the bridge sees it (R-14: a press on a shape draws). An unowned press passes through untouched. Each Select slice widens the predicate; the resize slice deletes it together with the stop.
+While Select's gestures still run on the old hooks, `owns(toolId, hit)` decides which path takes a press: Rect owns every hit, Select owns `empty` (its marquee). For an owned press on a shape or a handle the dispatcher calls `stopPropagation()` in the capture phase, so no React handler of a shape or a handle sees it (R-14: a press on a shape draws). An owned press on empty canvas is not stopped: no old handler lies on its path, and document listeners such as the color picker's dismiss must still see it (S-08). An unowned press (Select on a shape or a handle) passes through untouched. Each Select slice widens the predicate; the resize slice deletes it together with the stop.
 
 ### Switching tools
 
-`switchTool(store, id)` (`activeTool.ts`) sends `cancel('deactivate')` to a busy tool, then writes `activeToolAtom`. The toolbar, the tool hotkeys, one-shot and the Escape ladder call only `switchTool` (I10). `null` is Select until Select becomes a tool.
+`switchTool(store, id)` (`activeTool.ts`) sends `cancel('deactivate')` to a busy tool, then writes the active tool. `activeToolAtom` (`ToolId`, default `'select'`) is a read-only view; its writable atom is private to `activeTool.ts`, so the module's exports enforce I10. The toolbar (one button per `TOOL_REGISTRY` entry), the tool hotkeys (`V`, `R`), one-shot and the Escape ladder call only `switchTool`.
 
 ### Escape Ladder
 
 The ladder belongs to the dispatcher: `runEscapeLadder(store)` (`input/escapeLadder.ts`). `canvas.escape` stays in the binding table (`canvas/bindings.ts`) for its hint and only calls the ladder; it keeps no rung of its own. The first matching rung runs and the press ends there:
 
-1. **Rung 1.** The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A Rect press below the threshold included: the press ends, the tool stays active (R-09, K-01).
-2. **Interim rung** (spec §5.11). A draft written by an old hook (the Select hooks, Nudge) is live → `cancelGesturesAtom`, plus the move's pending selection as one selection step. It goes, with `cancelGesturesAtom`, once the keyboard router drives nudge.
-3. **Rung 2.** A tool other than Select is active → `switchTool(store, null)`, the selection stays (K-02).
+1. **Rung 1.** The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A press below the threshold included: a Rect press ends and the tool stays active (R-09), a Select press on empty canvas ends and the selection stays (S-07, K-01).
+2. **Interim rung** (spec §5.11). A draft written by an old hook (Select's move and resize hooks, Nudge) is live → `cancelGesturesAtom`, plus the move's pending selection as one selection step. It goes, with `cancelGesturesAtom`, once the keyboard router drives nudge.
+3. **Rung 2.** A tool other than Select is active → `switchTool(store, 'select')`, the selection stays (K-02).
 4. **Rung 3.** The selection is not empty → `clearSelectionCommand`, one entry (K-03).
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
@@ -148,6 +148,37 @@ anything else ─────────────► stay                   
 - The draft (`tool.draftAtom`) is `buildShape(geometryFromDrag(origin, current, current.mods), styleDefaults)` with `DRAFT_SHAPE_ID`, only in `drawing`. `geometryEquals` keeps the same draft object while the geometry does not change. It is registered as the `drawTool` adapter and freezes commands.
 - The commit reads `styleDefaultsAtom` at the `up` and leaves the `id` to `addShapeCommand`, which also selects the new shape.
 - `createDragTool(config)` keeps the `DragToolConfig` of [`shapes.md`](./shapes.md) § Drawing Tools.
+
+### Marquee (`marqueeFragment.ts`, embedded in Select)
+
+```ts
+type MarqueeState =
+  | { s: 'pressing-empty'; origin: PointerInfo }
+  | {
+      s: 'marquee'
+      origin: PointerInfo
+      current: PointerInfo
+      additive: boolean
+      base: readonly string[]
+    }
+```
+
+```
+idle           ──down(empty)──► pressing-empty                        S-01 (secondary buttons never arrive)
+pressing-empty ──up──────────► idle + clearSelection without Shift   S-02, S-03
+pressing-empty ──drag-start──► marquee (Shift from the down, base selection read here)  S-06, I11
+marquee        ──drag────────► marquee                                S-04
+marquee        ──up──────────► idle + selectShapes(hits at the release point)  S-05, S-06
+pressing-empty, marquee ──cancel──► idle, no commit                   S-07
+anything else ─────────────────► stay
+```
+
+- Threshold `DRAG_THRESHOLD_PX` (3). A press holds pointer input only; the base selection is read at `drag-start`, the shapes at the `up` (I11).
+- The draft is `marqueeDraftAtom` (`src/store/atoms/gestures/marquee.ts`), `marqueeDraftOf(state)` over Select's state atom: non-null only in `marquee`, so no rectangle shows below the threshold. `marqueeSelection` computes the hit set for the preview and the commit alike. The adapter does not freeze commands (`blocksCommands: false`), so a field's blur commit during a marquee goes through (S-08).
+
+### Select (`select.ts`)
+
+`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`, cursor `default`). Its state is `{ s: 'idle' } | MarqueeState`; `idle` starts the marquee on `down(empty)` and stays on everything else. Presses on a shape or a handle never reach it while `owns()` sends them to the old hooks; the click-and-move and resize slices add their fragments and widen `owns()`.
 
 ## Add a Tool
 

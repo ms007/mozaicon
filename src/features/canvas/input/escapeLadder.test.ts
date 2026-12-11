@@ -1,6 +1,7 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
 import { draftShapeAtom } from '@/store/atoms/draft'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
@@ -8,9 +9,9 @@ import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { resizeDraftAtom } from '@/store/atoms/resize-draft'
 import { selectedIdsAtom } from '@/store/atoms/selection'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedMarquee } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
@@ -42,7 +43,7 @@ describe("the dispatcher's Escape ladder", () => {
     it('cancels a Rect press below the threshold and keeps the tool and the selection', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1'])
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
       const steps = countUndoSteps(store)
 
@@ -56,7 +57,7 @@ describe("the dispatcher's Escape ladder", () => {
 
     it('cancels a Rect draw and leaves the shapes as they were', () => {
       const { store, escape } = setup()
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
       sendToolEvent(store, rectTool, dragStart([1, 1], [8, 8]), { oneShot: true })
 
@@ -70,7 +71,7 @@ describe("the dispatcher's Escape ladder", () => {
     it('K-01..K-03: each Escape runs one rung — cancel, then Select, then clear', () => {
       const { store, escape } = setup()
       seedSelection(store, ['s1'])
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
       sendToolEvent(store, rectTool, dragStart([1, 1], [8, 8]), { oneShot: true })
 
@@ -80,7 +81,7 @@ describe("the dispatcher's Escape ladder", () => {
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
 
       escape.run()
-      expect(store.get(activeToolAtom)).toBeNull()
+      expect(store.get(activeToolAtom)).toBe('select')
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
 
       escape.run()
@@ -93,7 +94,7 @@ describe("the dispatcher's Escape ladder", () => {
     it('clears resize draft without clearing selection or tool', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1', 's2'])
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       store.set(resizeDraftAtom, { s1: { x: 0, y: 0, width: 10, height: 10 } })
 
       escape.run()
@@ -132,7 +133,7 @@ describe("the dispatcher's Escape ladder", () => {
     it('clears marquee draft without clearing selection', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1'])
-      store.set(marqueeDraftAtom, {
+      seedMarquee(store, {
         pointerId: 1,
         startScreen: { x: 0, y: 0 },
         startViewBox: { x: 0, y: 0 },
@@ -149,7 +150,7 @@ describe("the dispatcher's Escape ladder", () => {
 
     it('clears active draw draft without clearing selection or tool', () => {
       const { store, escape } = setup()
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       store.set(selectShapesCommand, ['s1'])
       store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 2, y: 2, width: 8, height: 6 }))
 
@@ -164,12 +165,12 @@ describe("the dispatcher's Escape ladder", () => {
   describe('K-02 rung 2: a tool other than Select → switch to Select', () => {
     it('deactivates tool without clearing selection', () => {
       const { store, escape } = setup()
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       store.set(selectShapesCommand, ['s1'])
 
       escape.run()
 
-      expect(store.get(activeToolAtom)).toBeNull()
+      expect(store.get(activeToolAtom)).toBe('select')
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
   })
@@ -223,7 +224,7 @@ describe("the dispatcher's Escape ladder", () => {
     expect(store.get(resizeDraftAtom)).toBeNull()
     expect(store.get(marqueeDraftAtom)).toBeNull()
     expect(store.get(moveDraftAtom)).toBeNull()
-    expect(store.get(activeToolAtom)).toBeNull()
+    expect(store.get(activeToolAtom)).toBe('select')
     expect(store.get(selectedIdsAtom)).toEqual([])
   })
 })

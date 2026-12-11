@@ -2,7 +2,7 @@ import { useAtomValue, useStore } from 'jotai'
 import { useMemo } from 'react'
 
 import { ToolPalette } from '@/components/ToolPalette'
-import { activeToolAtom } from '@/store/atoms/tool'
+import { activeToolAtom } from '@/features/canvas/input/activeTool'
 
 import { createToolbarActions } from './actions'
 import { TOOL_OPTIONS } from './registry'

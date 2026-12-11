@@ -3,11 +3,11 @@ import { createStore, Provider } from 'jotai'
 import { type PropsWithChildren } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { draftShapeAtom } from '@/store/atoms/draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { countUndoSteps } from '@/test/history'
 import type { Icon, RectShape } from '@/types/shapes'
 
@@ -87,7 +87,7 @@ afterEach(() => {
 describe('useGlobalShortcuts', () => {
   it('pressing R activates the rect tool but does not add a shape', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'select')
+    switchTool(store, 'select')
 
     fireKey('r')
 
@@ -97,7 +97,7 @@ describe('useGlobalShortcuts', () => {
 
   it('pressing R with Ctrl does not dispatch (browser reload)', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'select')
+    switchTool(store, 'select')
 
     fireKey('r', { ctrlKey: true })
 
@@ -106,16 +106,34 @@ describe('useGlobalShortcuts', () => {
 
   it('pressing R with Meta does not dispatch', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'select')
+    switchTool(store, 'select')
 
     fireKey('r', { metaKey: true })
 
     expect(store.get(activeToolAtom)).toBe('select')
   })
 
+  it('K-04: pressing V activates the Select tool', () => {
+    const { store } = setup()
+    switchTool(store, 'rect')
+
+    fireKey('v')
+
+    expect(store.get(activeToolAtom)).toBe('select')
+  })
+
+  it.each([{ ctrlKey: true }, { metaKey: true }])('K-04: V with %o does nothing', (mods) => {
+    const { store } = setup()
+    switchTool(store, 'rect')
+
+    fireKey('v', mods)
+
+    expect(store.get(activeToolAtom)).toBe('rect')
+  })
+
   it('does not dispatch single-key bindings when target is an editable element', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'select')
+    switchTool(store, 'select')
 
     const input = document.createElement('input')
     document.body.appendChild(input)
@@ -239,7 +257,7 @@ describe('useGlobalShortcuts', () => {
 
   it('does not dispatch on event.repeat', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'select')
+    switchTool(store, 'select')
 
     fireKey('r', { repeat: true })
 
@@ -266,7 +284,7 @@ describe('useGlobalShortcuts', () => {
 
   it('removes the keydown listener on unmount', () => {
     const { store, unmount } = setup()
-    store.set(activeToolAtom, 'select')
+    switchTool(store, 'select')
     unmount()
 
     fireKey('r')
@@ -290,11 +308,11 @@ describe('useGlobalShortcuts', () => {
 
   it('pressing Escape clears the active tool', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'rect')
+    switchTool(store, 'rect')
 
     fireKey('Escape')
 
-    expect(store.get(activeToolAtom)).toBeNull()
+    expect(store.get(activeToolAtom)).toBe('select')
   })
 
   it('pressing Escape mid-drag cancels the draft without clearing the tool', () => {
@@ -312,7 +330,7 @@ describe('useGlobalShortcuts', () => {
       corners: DEFAULT_CORNERS,
     }
     const { store } = setup()
-    store.set(activeToolAtom, 'rect')
+    switchTool(store, 'rect')
     store.set(draftShapeAtom, draft)
 
     fireKey('Escape')
@@ -323,10 +341,10 @@ describe('useGlobalShortcuts', () => {
 
   it('pressing R after Escape re-activates the rect tool', () => {
     const { store } = setup()
-    store.set(activeToolAtom, 'rect')
+    switchTool(store, 'rect')
 
     fireKey('Escape')
-    expect(store.get(activeToolAtom)).toBeNull()
+    expect(store.get(activeToolAtom)).toBe('select')
 
     fireKey('r')
     expect(store.get(activeToolAtom)).toBe('rect')

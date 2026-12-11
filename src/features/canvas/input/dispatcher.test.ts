@@ -1,13 +1,15 @@
 import { atom, createStore } from 'jotai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
+import { selectTool } from '@/features/toolbar/tools/select'
+import type { ToolId } from '@/features/toolbar/tools/types'
 import { commit } from '@/features/toolbar/tools/types'
 import type { FrameScheduler } from '@/lib/svg/gestureSampler'
 import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { firePointer, mockCapture, mockScreenCTM, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
@@ -40,10 +42,10 @@ function manualScheduler(): FrameScheduler & { flush(): void; pending(): number 
 }
 
 // Screen = viewBox * 2, like the Artboard harness.
-function setup(tool: string | null = 'rect') {
+function setup(tool: ToolId = 'rect') {
   const store = createStore()
   store.set(activeIconAtom, makeIcon([makeRect({ id: 's1', x: 0, y: 0, width: 4, height: 4 })]))
-  store.set(activeToolAtom, tool)
+  switchTool(store, tool)
 
   const outer = document.createElement('div')
   const artboard = document.createElement('div')
@@ -99,7 +101,7 @@ function setup(tool: string | null = 'rect') {
 
 type Harness = ReturnType<typeof setup>
 let current: Harness | null = null
-function harness(tool?: string | null) {
+function harness(tool?: ToolId) {
   current = setup(tool)
   return current
 }
@@ -371,7 +373,7 @@ describe('Canvas Input Dispatcher', () => {
     h.up([10, 10])
 
     expect(h.store.get(activeIconAtom).shapes).toHaveLength(2)
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
   })
 
   it('one-shot: a transition that leaves the active icon as it was keeps the tool', () => {
@@ -405,19 +407,32 @@ describe('Canvas Input Dispatcher: exactly one path per press while owns() exist
     expect(h.reachedOuter).not.toHaveBeenCalled()
   })
 
-  it('a press the dispatcher does not own (Select) passes through untouched', () => {
-    const h = harness(null)
+  it('a press the dispatcher does not own (Select, on a shape) passes through untouched', () => {
+    const h = harness('select')
+    const selectReduce = vi.spyOn(selectTool, 'reduce')
 
-    h.down([10, 10])
+    h.down([4, 4], {}, h.shape)
     h.move([40, 40])
     h.scheduler.flush()
     h.up([40, 40])
 
-    expect(h.reduce).not.toHaveBeenCalled()
+    expect(selectReduce).not.toHaveBeenCalled()
     expect(h.capture.setCapture).not.toHaveBeenCalled()
     expect(h.reachedOuter).toHaveBeenCalledOnce()
-    expect(h.store.get(toolStateAtom(rectTool))).toEqual({ s: 'idle' })
+    expect(h.store.get(toolStateAtom(selectTool))).toEqual({ s: 'idle' })
     expect(h.store.get(marqueeDraftAtom)).toBeNull()
+  })
+
+  it('an owned press on empty canvas (Select) reaches the tool and still bubbles to document listeners', () => {
+    const h = harness('select')
+    const selectReduce = vi.spyOn(selectTool, 'reduce')
+
+    h.down([10, 10])
+
+    expect(selectReduce.mock.calls.map(([, ev]) => ev.type)).toEqual(['down'])
+    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
+    expect(h.reachedOuter).toHaveBeenCalledOnce()
+    expect(h.store.get(toolStateAtom(selectTool)).s).toBe('pressing-empty')
   })
 })
 

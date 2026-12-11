@@ -2,12 +2,11 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { activeIconAtom } from '@/store/atoms/project'
-import { makeMarqueeDraft } from '@/test/fixtures/marquee'
+import { makeMarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
 import {
   highlightedShapeIdsAtom,
-  marqueeDraftAtom,
   marqueeRectAtom,
   previewSelectedIdsAtom,
   previewSelectionBboxAtom,
@@ -24,19 +23,13 @@ describe('marqueeRectAtom', () => {
 
   it('computes rect from startViewBox and current', () => {
     const store = createStore()
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 2, y: 3 }, current: { x: 8, y: 7 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 2, y: 3 }, current: { x: 8, y: 7 } }))
     expect(store.get(marqueeRectAtom)).toEqual({ x: 2, y: 3, width: 6, height: 4 })
   })
 
   it('handles negative drag direction (current < start)', () => {
     const store = createStore()
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 8, y: 7 }, current: { x: 2, y: 3 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 8, y: 7 }, current: { x: 2, y: 3 } }))
     expect(store.get(marqueeRectAtom)).toEqual({ x: 2, y: 3, width: 6, height: 4 })
   })
 })
@@ -59,28 +52,22 @@ describe('previewSelectedIdsAtom', () => {
   it('replace mode: selects shapes whose bbox intersects the marquee', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } }))
     expect(store.get(previewSelectedIdsAtom)).toEqual(['a', 'b'])
   })
 
   it('replace mode: excludes hidden and locked shapes', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 6, y: 6 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 6, y: 6 } }))
     expect(store.get(previewSelectedIdsAtom)).toEqual(['a'])
   })
 
   it('additive mode: symmetric difference against baseSelection', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 0, y: 0 },
         current: { x: 12, y: 12 },
@@ -96,8 +83,8 @@ describe('previewSelectedIdsAtom', () => {
   it('additive mode: empty marquee with non-empty base preserves base', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 100, y: 100 },
         current: { x: 101, y: 101 },
@@ -112,10 +99,7 @@ describe('previewSelectedIdsAtom', () => {
   it('replace mode: empty marquee (no hits) returns empty', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }))
     expect(store.get(previewSelectedIdsAtom)).toEqual([])
   })
 })
@@ -130,28 +114,22 @@ describe('highlightedShapeIdsAtom', () => {
   it('highlights the live hits during a non-additive marquee', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } }))
     expect(store.get(highlightedShapeIdsAtom)).toEqual(['a', 'b'])
   })
 
   it('non-additive marquee with no hits → no highlights', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }))
     expect(store.get(highlightedShapeIdsAtom)).toEqual([])
   })
 
   it('in-base, not in-marquee → highlighted (still selected)', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 9, y: 9 },
         current: { x: 16, y: 16 },
@@ -166,8 +144,8 @@ describe('highlightedShapeIdsAtom', () => {
   it('in-base, in-marquee → not highlighted (toggled off)', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 0, y: 0 },
         current: { x: 6, y: 6 },
@@ -182,8 +160,8 @@ describe('highlightedShapeIdsAtom', () => {
   it('not in-base, in-marquee → highlighted (will be added)', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 0, y: 0 },
         current: { x: 6, y: 6 },
@@ -198,8 +176,8 @@ describe('highlightedShapeIdsAtom', () => {
   it('not in-base, not in-marquee → not highlighted', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 9, y: 9 },
         current: { x: 16, y: 16 },
@@ -215,8 +193,8 @@ describe('highlightedShapeIdsAtom', () => {
   it('empty marquee with non-empty base → highlight equals base', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 100, y: 100 },
         current: { x: 101, y: 101 },
@@ -231,8 +209,8 @@ describe('highlightedShapeIdsAtom', () => {
   it('all four quadrants in one scenario', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 0, y: 0 },
         current: { x: 12, y: 12 },
@@ -260,18 +238,15 @@ describe('previewSelectionBboxAtom', () => {
   it('returns null when draft has no hits and no base (non-additive)', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
-      baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }),
-    )
+    seedMarquee(store, baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }))
     expect(store.get(previewSelectionBboxAtom)).toBe(null)
   })
 
   it('returns bbox of preview shapes during additive marquee', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 0, y: 0 },
         current: { x: 12, y: 12 },
@@ -295,8 +270,8 @@ describe('highlightedShapeIdsAtom: recomputes when draft fields change', () => {
     store.set(activeIconAtom, doc)
 
     // 'a' is in base AND in the marquee → sym diff = [].
-    store.set(
-      marqueeDraftAtom,
+    seedMarquee(
+      store,
       baseDraft({
         startViewBox: { x: 0, y: 0 },
         current: { x: 6, y: 6 },
@@ -309,7 +284,15 @@ describe('highlightedShapeIdsAtom: recomputes when draft fields change', () => {
     // Drop additive. In real UI this can't happen mid-drag (captured at
     // pointerdown per #126); we exercise it here to prove the atom is a
     // pure function of the draft. Non-additive uses raw hits → ['a'].
-    store.set(marqueeDraftAtom, (prev) => (prev ? { ...prev, additive: false } : prev))
+    seedMarquee(
+      store,
+      baseDraft({
+        startViewBox: { x: 0, y: 0 },
+        current: { x: 6, y: 6 },
+        additive: false,
+        baseSelection: ['a'],
+      }),
+    )
 
     expect(store.get(highlightedShapeIdsAtom)).toEqual(['a'])
   })

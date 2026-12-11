@@ -2,13 +2,14 @@ import { act } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { switchTool } from '@/features/canvas/input/activeTool'
+import { activeToolAtom } from '@/features/canvas/input/activeTool'
+import type { ToolId } from '@/features/toolbar/tools/types'
 import { drawToolDraftAtom as draftShapeAtom } from '@/store/atoms/gestures/drawTool'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, resetHistory } from '@/test/history'
@@ -19,10 +20,10 @@ import type { Shape } from '@/types/shapes'
 
 const existing = makeRect({ id: 'r1', x: 0, y: 0, width: 4, height: 4, fill: '#ff0000' })
 
-function setup(tool: string | null = 'rect', shapes: Shape[] = []) {
+function setup(tool: ToolId = 'rect', shapes: Shape[] = []) {
   return renderArtboard((store) => {
     store.set(activeIconAtom, makeIcon(shapes))
-    store.set(activeToolAtom, tool)
+    switchTool(store, tool)
     resetHistory(store)
   })
 }
@@ -168,7 +169,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.up([20, 20])
 
     expect(addedShapes(h)).toHaveLength(1)
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
   })
 
   it('R-08: a one-shot tool stays active when the draw left the icon unchanged', () => {
@@ -206,7 +207,7 @@ describe('Artboard: drawing with the Rect tool', () => {
 
     pressKey('Escape')
 
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
   })
 
   // Changed (§5.10): Escape cancels the press below the threshold and keeps the tool.
@@ -229,14 +230,14 @@ describe('Artboard: drawing with the Rect tool', () => {
 
     pressKey('Escape')
 
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
   })
 
   it('K-01..K-03: Escape walks the dispatcher ladder one rung per press, with a selection', () => {
     const h = renderArtboard((store) => {
       store.set(activeIconAtom, makeIcon([existing]))
       seedSelection(store, ['r1'])
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
     })
 
     h.down([20, 20])
@@ -250,7 +251,7 @@ describe('Artboard: drawing with the Rect tool', () => {
 
     pressKey('Escape')
 
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
     expect(h.store.get(selectedIdsAtom)).toEqual(['r1'])
 
     pressKey('Escape')
@@ -329,7 +330,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([80, 60])
     h.frames.flush()
     act(() => {
-      switchTool(h.store, null)
+      switchTool(h.store, 'select')
     })
 
     expect(h.store.get(draftShapeAtom)).toBeNull()
@@ -338,7 +339,7 @@ describe('Artboard: drawing with the Rect tool', () => {
 
     expect(addedShapes(h)).toEqual([])
     expect(countUndoSteps(h.store)).toBe(0)
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('select')
   })
 
   it('R-11: a tool switch while pressing commits nothing', () => {
@@ -346,7 +347,7 @@ describe('Artboard: drawing with the Rect tool', () => {
 
     h.down([20, 20])
     act(() => {
-      switchTool(h.store, null)
+      switchTool(h.store, 'select')
     })
     h.up([20, 20])
 
@@ -410,15 +411,27 @@ describe('Artboard: drawing with the Rect tool', () => {
     expect(h.fire(h.artboard, 'contextmenu', [20, 20]).defaultPrevented).toBe(false)
   })
 
-  // Change (§5.10): the target prevents it while any tool is busy, Select included.
-  it('R-13: contextmenu during a marquee is not prevented today', () => {
-    const h = setup(null)
+  // Changed (§5.10): prevented while any tool is busy, Select included.
+  it('R-13: contextmenu during a marquee is prevented', () => {
+    const h = setup('select')
 
     h.down([20, 20])
     h.move([80, 60])
     h.frames.flush()
 
-    expect(h.fire(h.artboard, 'contextmenu', [80, 60]).defaultPrevented).toBe(false)
+    expect(h.fire(h.artboard, 'contextmenu', [80, 60]).defaultPrevented).toBe(true)
+  })
+
+  it('R-13: contextmenu during a press on empty canvas with Select is prevented', () => {
+    const h = setup('select')
+
+    h.down([20, 20])
+
+    expect(h.fire(h.artboard, 'contextmenu', [20, 20]).defaultPrevented).toBe(true)
+
+    h.up([20, 20])
+
+    expect(h.fire(h.artboard, 'contextmenu', [20, 20]).defaultPrevented).toBe(false)
   })
 
   // Changed (§5.10, O1): a press over a shape draws like a press on empty canvas.
@@ -522,10 +535,10 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     expect(h.artboard).toHaveStyle({ cursor: 'crosshair' })
   })
 
-  it('G-04: the canvas has no tool cursor with Select active', () => {
-    const h = setup(null)
+  it('G-04: the canvas has the default cursor with Select active', () => {
+    const h = setup('select')
 
-    expect(h.artboard.style.cursor).toBe('')
+    expect(h.artboard).toHaveStyle({ cursor: 'default' })
   })
 
   it('G-06: a second pointer does not end or restart a draw', () => {

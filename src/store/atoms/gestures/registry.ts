@@ -31,18 +31,27 @@ export type GestureAdapter<D = unknown> = {
 // translates the static bbox; Nudge translates via arrow keys; Draw shows
 // the growing shape; DrawTool is the same draft derived from the drag tool's
 // state; PaintPreview previews colour picks from the panel.
-export const gestureRegistry = [
-  marqueeAdapter,
-  resizeAdapter,
-  moveAdapter,
-  nudgeAdapter,
-  drawAdapter,
-  drawToolAdapter,
-  paintPreviewAdapter,
-] as readonly GestureAdapter[]
+//
+// Built on first read: tool drafts (marquee, drawTool) import their tool, whose
+// commands import createCommand and this module, so an adapter binding may
+// still be uninitialised while this module body runs.
+let adapters: GestureAdapter[] | null = null
+
+export function gestureRegistry(): readonly GestureAdapter[] {
+  adapters ??= [
+    marqueeAdapter,
+    resizeAdapter,
+    moveAdapter,
+    nudgeAdapter,
+    drawAdapter,
+    drawToolAdapter,
+    paintPreviewAdapter,
+  ] as GestureAdapter[]
+  return adapters
+}
 
 export const isAnyGestureActiveAtom = atom((get) =>
-  gestureRegistry.some(
+  gestureRegistry().some(
     (adapter) => adapter.blocksCommands !== false && get(adapter.draftAtom) !== null,
   ),
 )
@@ -51,11 +60,11 @@ export const isAnyGestureActiveAtom = atom((get) =>
 // ladder uses this to cancel even non-blocking gestures (e.g. an armed
 // marquee), which isAnyGestureActiveAtom deliberately excludes.
 export const anyGestureDraftActiveAtom = atom((get) =>
-  gestureRegistry.some((adapter) => get(adapter.draftAtom) !== null),
+  gestureRegistry().some((adapter) => get(adapter.draftAtom) !== null),
 )
 
 const rawDisplayedSelectionBboxFromRegistryAtom = atom((get) => {
-  for (const adapter of gestureRegistry) {
+  for (const adapter of gestureRegistry()) {
     const draft = get(adapter.draftAtom)
     if (draft == null) continue
 
@@ -84,18 +93,20 @@ function isWritableDraft<D>(draftAtom: Atom<D | null>): draftAtom is PrimitiveAt
 // Derived drafts belong to a tool and clear when the tool leaves its gesture
 // states; only the written drafts of the old hooks are nulled here.
 export const cancelGesturesAtom = atom(null, (_get, set) => {
-  for (const adapter of gestureRegistry) {
+  for (const adapter of gestureRegistry()) {
     if (isWritableDraft(adapter.draftAtom)) set(adapter.draftAtom, null)
   }
 })
 
 // Test-only: swap the registry contents and return a restore callback.
 // Keeps the cast that defeats `readonly` localised to one place.
-export function setGestureRegistryForTest<D>(adapters: readonly GestureAdapter<D>[]): () => void {
-  const mutable = gestureRegistry as GestureAdapter[]
+export function setGestureRegistryForTest<D>(
+  replacement: readonly GestureAdapter<D>[],
+): () => void {
+  const mutable = gestureRegistry() as GestureAdapter[]
   const original = mutable.slice()
   mutable.length = 0
-  for (const a of adapters) mutable.push(a as GestureAdapter)
+  for (const a of replacement) mutable.push(a as GestureAdapter)
   return () => {
     mutable.length = 0
     for (const a of original) mutable.push(a)

@@ -2,13 +2,14 @@ import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { PropertiesPanel } from '@/features/properties/PropertiesPanel'
+import type { ToolId } from '@/features/toolbar/tools/types'
 import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
@@ -29,10 +30,10 @@ const ACROSS_A_AND_B: [number, number] = [2, 2]
 const ACROSS_B_ONLY: [number, number] = [18, 18]
 const ACROSS_NOTHING: [number, number] = [36, 36]
 
-function setup(selection: string[] = [], tool: string | null = null) {
+function setup(selection: string[] = [], tool: ToolId = 'select') {
   return renderArtboard((store) => {
     store.set(activeIconAtom, makeIcon(shapes))
-    store.set(activeToolAtom, tool)
+    switchTool(store, tool)
     seedSelection(store, selection)
   })
 }
@@ -257,17 +258,95 @@ describe('Artboard: the marquee', () => {
     expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
   })
 
-  // Not listed in §5.10: the marquee draft is written at the down, so today the
-  // rectangle shows below the threshold too. The target derives it from drag-start (S-04).
-  it('S-04: the rectangle shows below the threshold today', () => {
+  // Not listed in §5.10: the old bridge wrote the draft at the down, so the
+  // rectangle showed below the threshold too. It derives from drag-start now (S-04).
+  it('S-04: no rectangle shows below the threshold', () => {
     const h = setup()
 
     h.down(EMPTY)
     h.move([45, 45])
     h.frames.flush()
 
-    expect(marqueeRect(h)).not.toBeNull()
+    expect(marqueeRect(h)).toBeNull()
     expect(screen.queryByTestId('marquee-highlight-b')).toBeNull()
+  })
+
+  // Changed (§5.10, G-06): the marquee ignores a second pointer until the first ends.
+  it('G-06: a second pointer does not end or restart a marquee', () => {
+    const h = setup(['a'])
+
+    drag(h, ACROSS_B_ONLY)
+    h.down(ACROSS_A_AND_B, { pointerId: 7 })
+    h.move(EMPTY, { pointerId: 7 })
+    h.frames.flush()
+    h.up(EMPTY, { pointerId: 7 })
+
+    expect(marqueeRect(h)).not.toBeNull()
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+
+    h.cancel({ pointerId: 7 })
+
+    expect(marqueeRect(h)).not.toBeNull()
+
+    h.up(ACROSS_B_ONLY)
+
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
+
+  it('G-06: a second pointer during a press on empty canvas does not clear the selection', () => {
+    const h = setup(['a'])
+
+    h.down(EMPTY)
+    h.down(ACROSS_B_ONLY, { pointerId: 7 })
+    h.up(ACROSS_B_ONLY, { pointerId: 7 })
+
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+
+    h.up(EMPTY)
+
+    expect(h.store.get(selectedIdsAtom)).toEqual([])
+  })
+})
+
+describe('Artboard: the Select tool', () => {
+  it('K-04: V switches to Select, and a press on empty canvas then starts a marquee', () => {
+    const h = setup(['a'], 'rect')
+
+    pressKey('v')
+
+    expect(h.store.get(activeToolAtom)).toBe('select')
+    expect(h.artboard).toHaveStyle({ cursor: 'default' })
+
+    drag(h, ACROSS_B_ONLY)
+    expect(marqueeRect(h)).not.toBeNull()
+    h.up(ACROSS_B_ONLY)
+
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(h.store.get(activeIconAtom).shapes).toEqual(shapes)
+  })
+
+  it('K-04: V with Ctrl or Meta does nothing', () => {
+    const h = setup([], 'rect')
+
+    pressKey('v', { ctrlKey: true })
+    pressKey('v', { metaKey: true })
+
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+  })
+
+  it('K-04: V while typing in a field does nothing', () => {
+    const h = setup([], 'rect')
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    try {
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }))
+      })
+      expect(h.store.get(activeToolAtom)).toBe('rect')
+    } finally {
+      input.remove()
+    }
   })
 })
 
@@ -331,8 +410,8 @@ describe('Artboard: cancelling the marquee', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  // Change (§5.10): blur, a hidden tab and a tool switch cancel the marquee in the target.
-  it('S-07: window blur during a marquee keeps it today, and the up commits', () => {
+  // Changed (§5.10): blur, a hidden tab and a tool switch cancel the marquee.
+  it('S-07: window blur during a marquee drops the rectangle, and the up commits nothing', () => {
     const h = setup(['a'])
 
     drag(h, ACROSS_B_ONLY)
@@ -340,15 +419,16 @@ describe('Artboard: cancelling the marquee', () => {
       window.dispatchEvent(new Event('blur'))
     })
 
-    expect(marqueeRect(h)).not.toBeNull()
+    expect(marqueeRect(h)).toBeNull()
+    expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
 
     h.up(ACROSS_B_ONLY)
 
-    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-07: window blur during a press on empty canvas keeps it today, and the up clears', () => {
+  it('S-07: window blur during a press on empty canvas keeps the selection, and the up is ignored', () => {
     const h = setup(['a'])
 
     h.down(EMPTY)
@@ -357,39 +437,65 @@ describe('Artboard: cancelling the marquee', () => {
     })
     h.up(EMPTY)
 
-    expect(h.store.get(selectedIdsAtom)).toEqual([])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-07: a hidden tab during a marquee keeps it today, and the up commits', () => {
+  it('S-07: a hidden tab during a marquee drops the rectangle, and the up commits nothing', () => {
     const h = setup(['a'])
 
     drag(h, ACROSS_B_ONLY)
     setVisibility('hidden')
 
-    expect(marqueeRect(h)).not.toBeNull()
+    expect(marqueeRect(h)).toBeNull()
 
     h.up(ACROSS_B_ONLY)
 
-    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-07: a tool switch during a marquee keeps the rectangle today, and the up commits nothing', () => {
+  it('S-07: a hidden tab during a press on empty canvas keeps the selection', () => {
+    const h = setup(['a'])
+
+    h.down(EMPTY)
+    setVisibility('hidden')
+    h.up(EMPTY)
+
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
+  })
+
+  it('S-07: a tool switch during a marquee drops the rectangle, and the up commits nothing', () => {
     const h = setup(['a'])
 
     drag(h, ACROSS_B_ONLY)
     act(() => {
-      h.store.set(activeToolAtom, 'rect')
+      switchTool(h.store, 'rect')
     })
 
-    expect(marqueeRect(h)).not.toBeNull()
+    expect(marqueeRect(h)).toBeNull()
 
-    h.up(ACROSS_B_ONLY)
+    h.move(ACROSS_A_AND_B)
+    h.frames.flush()
+    h.up(ACROSS_A_AND_B)
 
-    expect(marqueeRect(h)).not.toBeNull()
+    expect(marqueeRect(h)).toBeNull()
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
     expect(h.store.get(activeIconAtom).shapes).toEqual(shapes)
+    expect(countUndoSteps(h.store)).toBe(0)
+  })
+
+  it('S-07, K-13: the R hotkey during a press on empty canvas cancels the press, then switches', () => {
+    const h = setup(['a'])
+
+    h.down(EMPTY)
+    pressKey('r')
+    h.up(EMPTY)
+
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 })
 
@@ -398,7 +504,7 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
     return renderArtboard(
       (store) => {
         store.set(activeIconAtom, makeIcon(shapes))
-        store.set(activeToolAtom, null)
+        switchTool(store, 'select')
         seedSelection(store, selection)
       },
       <PropertiesPanel />,

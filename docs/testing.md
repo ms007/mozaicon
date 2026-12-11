@@ -204,7 +204,7 @@ One spec per flow, e.g. `e2e/drag-to-draw.spec.ts`, `e2e/drag-to-move.spec.ts`, 
 A few setup-specific gotchas that bite every new spec:
 
 - **Mod shortcuts use `Control`, never `ControlOrMeta` or `Meta`.** The app resolves `mod` from the browser's reported platform (`src/features/shortcuts/match.ts`), not from the host OS. `devices['Desktop Chrome']` sets a Windows user agent, so the page sees `Windows` on every host and `mod` is Ctrl. `ControlOrMeta` follows the host OS instead and becomes Meta on macOS, which the app rejects. Press `Control+z`.
-- **Always activate the tool first.** `activeToolAtom` is `string | null` and starts `null`. Tools like `rect` are one-shot — they unset themselves after one drag. A direct pointerdown on the canvas without an active tool falls through to marquee-select, not draw. Use the `activateRectTool(page)` helper in `e2e/helpers.ts` (presses `r`) before any canvas pointer interaction that's meant to draw, and re-activate it between successive draws.
+- **Always activate the tool first.** `activeToolAtom` is a `ToolId` and starts as `'select'`. Tools like `rect` are one-shot — they switch back to Select after one drag. A direct pointerdown on empty canvas with Select active starts a marquee, not a draw. Use the `activateRectTool(page)` helper in `e2e/helpers.ts` (presses `r`) before any canvas pointer interaction that's meant to draw, and re-activate it between successive draws.
 - **Use the keyboard, not the toolbar button.** Tool palette buttons may move; keyboard shortcuts are stable.
 
 ## SVG-Specific Testing Tips

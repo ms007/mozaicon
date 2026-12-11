@@ -1,11 +1,11 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { switchTool } from '@/features/canvas/input/activeTool'
 import { resizeDraftAtom } from '@/store/atoms/gestures/resize'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { mockCapture, pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
@@ -27,7 +27,7 @@ const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 function setup(selection: string[] = ['a']) {
   return renderArtboard((store) => {
     store.set(activeIconAtom, makeIcon(shapes))
-    store.set(activeToolAtom, null)
+    switchTool(store, 'select')
     seedSelection(store, selection)
   })
 }
@@ -89,7 +89,7 @@ describe('Artboard: the resize handles', () => {
     const radius = (viewBox: [number, number, number, number]) => {
       const h = renderArtboard((store) => {
         store.set(activeIconAtom, makeIcon(shapes, { viewBox }))
-        store.set(activeToolAtom, null)
+        switchTool(store, 'select')
         seedSelection(store, ['a'])
       })
       const r = Number(h.container.querySelector('[data-handle="se"]')?.getAttribute('r'))
@@ -420,7 +420,7 @@ describe('Artboard: cancelling a resize', () => {
     se.down(SE)
     se.move([32, 28])
     act(() => {
-      h.store.set(activeToolAtom, 'rect')
+      switchTool(h.store, 'rect')
     })
 
     expect(draft(h)).toEqual([4, 4, 12, 10])
@@ -541,19 +541,19 @@ describe('Artboard: the cursor with Select', () => {
 
   // Today the handle holds the pointer capture, so its own CSS cursor shows while
   // pressed and resizing. The target sets it on the Artboard from cursor(state).
-  it('S-37: with a handle pressed and while resizing, the Artboard sets no cursor today', () => {
+  it('S-37: with a handle pressed and while resizing, the Artboard keeps the default cursor today', () => {
     const h = setup()
     const se = handle(h, 'se')
 
     se.down(SE)
 
     expect(hasCursorClass(h.artboard)).toBe(false)
-    expect(h.artboard.style.cursor).toBe('')
+    expect(h.artboard.style.cursor).toBe('default')
 
     se.move([32, 28])
 
     expect(hasCursorClass(h.artboard)).toBe(false)
-    expect(h.artboard.style.cursor).toBe('')
+    expect(h.artboard.style.cursor).toBe('default')
     expect((hitArea(h, 'se') as SVGElement).style.cursor).toBe('nwse-resize')
   })
 
@@ -567,6 +567,6 @@ describe('Artboard: the cursor with Select', () => {
     h.frames.flush()
 
     expect(hasCursorClass(h.artboard)).toBe(false)
-    expect(h.artboard.style.cursor).toBe('')
+    expect(h.artboard.style.cursor).toBe('default')
   })
 })

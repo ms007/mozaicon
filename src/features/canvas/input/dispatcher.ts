@@ -6,9 +6,9 @@ import {
   type FrameScheduler,
   type GestureSampler,
 } from '@/lib/svg/gestureSampler'
-import { activeToolAtom } from '@/store/atoms/tool'
 
 import {
+  activeToolAtom,
   activeToolDescriptor,
   cancelActiveTool,
   isDescriptorBusy,
@@ -105,7 +105,10 @@ export function attachCanvasDispatcher({
     if (!descriptor) return
     const hit = hitTest(e.target)
     if (!owns(descriptor.id, hit)) return
-    e.stopPropagation()
+    // Keeps the old shape and handle hooks away from an owned press. Empty canvas
+    // has no old handler, and its press must reach document listeners such as
+    // the color picker's dismiss (S-08).
+    if (hit.kind !== 'empty') e.stopPropagation()
     if (isDescriptorBusy(store.get, descriptor)) return
 
     const sampler = createGestureSampler(svg, scheduler)

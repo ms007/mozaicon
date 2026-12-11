@@ -2,7 +2,7 @@ import type { Atom, WritableAtom } from 'jotai'
 
 import type { CanvasEvent, KeyInput } from '@/features/canvas/input/events'
 
-export type ToolId = 'rect'
+export type ToolId = 'select' | 'rect'
 
 export type Read = <V>(atom: Atom<V>) => V
 

@@ -1,12 +1,12 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { switchTool } from '@/features/canvas/input/activeTool'
 import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { toggleShapeVisibilityCommand } from '@/store/commands/toggleShapeVisibility'
 import { mockScreenCTM, pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
@@ -27,7 +27,7 @@ const ON_B: [number, number] = [24, 24]
 function setup(selection: string[] = [], icon: Shape[] = shapes) {
   return renderArtboard((store) => {
     store.set(activeIconAtom, makeIcon(icon))
-    store.set(activeToolAtom, null)
+    switchTool(store, 'select')
     seedSelection(store, selection)
   })
 }
@@ -631,7 +631,7 @@ describe('Artboard: cancelling a press or a move on a shape', () => {
     p.down(ON_B)
     p.move([44, 24])
     act(() => {
-      h.store.set(activeToolAtom, 'rect')
+      switchTool(h.store, 'rect')
     })
 
     expect(h.store.get(moveDraftAtom)).not.toBeNull()

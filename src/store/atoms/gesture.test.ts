@@ -2,12 +2,12 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
+import { seedMarquee } from '@/test/fixtures/marquee'
 import type { RectShape } from '@/types/shapes'
 
 import { draftShapeAtom } from './draft'
 import { isGestureActiveAtom } from './gesture'
 import { moveDraftAtom } from './gestures/move'
-import { marqueeDraftAtom } from './marquee-draft'
 import { resizeDraftAtom } from './resize-draft'
 
 const draftRect: RectShape = {
@@ -66,7 +66,7 @@ describe('isGestureActiveAtom', () => {
 
   it('stays false when only marqueeDraftAtom is set (marquee does not block commands)', () => {
     const store = createStore()
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       pointerId: 1,
       startScreen: { x: 0, y: 0 },
       startViewBox: { x: 0, y: 0 },

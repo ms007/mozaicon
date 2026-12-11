@@ -2,10 +2,11 @@ import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { Artboard } from '@/features/canvas/Artboard'
+import { switchTool } from '@/features/canvas/input/activeTool'
+import { toolStateAtom } from '@/features/canvas/input/applyTransition'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
-import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { firePointer, mockCapture, mockScreenCTM } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore } from '@/test/renderWithStore'
@@ -52,19 +53,19 @@ describe('Artboard', () => {
     expect(container.querySelector('svg[aria-label="Icon canvas"]')).not.toBeNull()
   })
 
-  it('applies no tool cursor when no tool is active', () => {
+  it('applies the default cursor with the Select tool', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper.style.cursor).toBe('')
+    expect(wrapper).toHaveStyle({ cursor: 'default' })
   })
 
   it('applies crosshair cursor when a draw tool is active', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
     })
 
     const wrapper = getArtboardDiv(container)
@@ -83,7 +84,7 @@ describe('Artboard', () => {
   it('keeps the tool cursor during a move', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
-      store.set(activeToolAtom, 'rect')
+      switchTool(store, 'rect')
       store.set(moveDraftAtom, { ids: ['r1'], dx: 0, dy: 0 })
     })
 
@@ -92,7 +93,7 @@ describe('Artboard', () => {
     expect(wrapper).not.toHaveClass('cursor-move')
   })
 
-  it('pointerdown in padding arms marquee when no tool is active', () => {
+  it('pointerdown in padding presses the Select tool on empty canvas', () => {
     const { container, store } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)
     })
@@ -105,14 +106,14 @@ describe('Artboard', () => {
       firePointer(wrapper, 'pointerdown', { clientX: 10, clientY: 10 })
     })
 
-    expect(store.get(marqueeDraftAtom)).not.toBeNull()
+    expect(store.get(toolStateAtom(selectTool)).s).toBe('pressing-empty')
     expect(setCapture).toHaveBeenCalledWith(1)
   })
 
   it('pointerdown in padding takes capture when draw tool is active', () => {
     const { container } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)
-      s.set(activeToolAtom, 'rect')
+      switchTool(s, 'rect')
     })
 
     const wrapper = getArtboardDiv(container)

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Rect } from '@/lib/geometry/rect'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedMarquee } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
 import { draftShapeAtom } from './draw'
@@ -45,8 +46,8 @@ function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void)
 
 describe('gestureRegistry', () => {
   it('registers seven adapters in Marquee > Resize > Move > Nudge > Draw > DrawTool > PaintPreview order', () => {
-    expect(gestureRegistry).toHaveLength(7)
-    expect(gestureRegistry.map((a) => a.name)).toEqual([
+    expect(gestureRegistry()).toHaveLength(7)
+    expect(gestureRegistry().map((a) => a.name)).toEqual([
       'marquee',
       'resize',
       'move',
@@ -109,7 +110,7 @@ describe('isAnyGestureActiveAtom', () => {
 
   it('an armed marquee does not make isAnyGestureActiveAtom true', () => {
     const store = createStore()
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       pointerId: 1,
       startScreen: { x: 0, y: 0 },
       startViewBox: { x: 0, y: 0 },
@@ -125,7 +126,7 @@ describe('anyGestureDraftActiveAtom', () => {
   it('is true for a non-blocking gesture like an armed marquee', () => {
     const store = createStore()
     expect(store.get(anyGestureDraftActiveAtom)).toBe(false)
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       pointerId: 1,
       startScreen: { x: 0, y: 0 },
       startViewBox: { x: 0, y: 0 },
@@ -410,7 +411,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
   it('marquee draft wins over resize draft', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       ...sampleMarquee,
       startViewBox: { x: 1, y: 1 },
       current: { x: 8, y: 8 },
@@ -447,9 +448,9 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     })
   })
 
-  it('cancelGesturesAtom clears all real adapter drafts', () => {
+  it('cancelGesturesAtom clears all written adapter drafts, not the derived marquee', () => {
     const store = makeStore()
-    store.set(marqueeDraftAtom, sampleMarquee)
+    seedMarquee(store, sampleMarquee)
     store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 10, height: 10 } })
     store.set(moveDraftAtom, { ids: ['r1'], dx: 1, dy: 1 })
     store.set(nudgeDraftAtom, { ids: ['r1'], dx: 2, dy: 2 })
@@ -457,7 +458,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
 
     store.set(cancelGesturesAtom)
 
-    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(marqueeDraftAtom)).toEqual(sampleMarquee)
     expect(store.get(resizeDraftAtom)).toBeNull()
     expect(store.get(moveDraftAtom)).toBeNull()
     expect(store.get(nudgeDraftAtom)).toBeNull()
@@ -468,7 +469,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
   it('additive-empty marquee suppresses the static bbox (hide path)', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       ...sampleMarquee,
       startViewBox: { x: 100, y: 100 },
       current: { x: 101, y: 101 },
@@ -482,7 +483,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
   it('non-additive empty marquee falls through to static selection bbox', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       ...sampleMarquee,
       startViewBox: { x: 100, y: 100 },
       current: { x: 101, y: 101 },

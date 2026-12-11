@@ -2,6 +2,7 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
+import { seedMarquee } from '@/test/fixtures/marquee'
 import type { RectShape } from '@/types/shapes'
 
 import { cancelDraftAtom, draftShapeAtom } from './draft'
@@ -41,10 +42,10 @@ describe('draftShapeAtom', () => {
 })
 
 describe('cancelDraftAtom', () => {
-  it('clears all draft atoms in a single write', () => {
+  it('clears all written draft atoms in a single write', () => {
     const store = makeStore()
     store.set(draftShapeAtom, draftRect)
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       pointerId: 1,
       startScreen: { x: 0, y: 0 },
       startViewBox: { x: 0, y: 0 },
@@ -57,8 +58,10 @@ describe('cancelDraftAtom', () => {
 
     store.set(cancelDraftAtom)
 
+    // The marquee draft is derived from the Select tool, which a cancel event ends.
+    expect(store.get(marqueeDraftAtom)).not.toBeNull()
+
     expect(store.get(draftShapeAtom)).toBeNull()
-    expect(store.get(marqueeDraftAtom)).toBeNull()
     expect(store.get(moveDraftAtom)).toBeNull()
     expect(store.get(resizeDraftAtom)).toBeNull()
   })

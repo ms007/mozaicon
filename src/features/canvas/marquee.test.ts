@@ -1,22 +1,19 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { cancelDraftAtom } from '@/store/atoms/draft'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
-import {
-  type MarqueeDraft,
-  marqueeDraftAtom,
-  previewSelectedIdsAtom,
-} from '@/store/atoms/marquee-draft'
+import { type MarqueeDraft, marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { displayedSelectionBboxAtom } from '@/store/atoms/resize-draft'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
-import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
-import { makeMarqueeDraft } from '@/test/fixtures/marquee'
+import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { makeMarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
+import { cancel, down, dragStart, drive, up } from '@/test/toolEvents'
 
 const testDoc = makeIcon([
   makeRect({ id: 'a', x: 0, y: 0, width: 5, height: 5 }),
@@ -35,92 +32,84 @@ function armMarquee(
   overrides: Partial<MarqueeDraft> = {},
 ): MarqueeDraft {
   const draft = makeMarqueeDraft({ startScreen: { x: 100, y: 100 }, ...overrides })
-  store.set(marqueeDraftAtom, draft)
+  seedMarquee(store, draft)
   return draft
 }
 
-describe('marquee integration: full drag-past-threshold', () => {
-  it('commits exactly one history entry with expected selectionAfter', () => {
-    const store = makeStore()
-    armMarquee(store, { startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } })
+// Points are viewBox units; the tool helpers put screen at 10× the point.
+function selectDrag(store: ReturnType<typeof createStore>, to: [number, number], shift = false) {
+  const tool = drive(selectTool, store)
+  const mods = { shift }
+  tool.send(down([0, 0], { mods }))
+  tool.send(dragStart([0, 0], to, { mods }))
+  return tool
+}
 
-    const ids = store.get(previewSelectedIdsAtom)
-    store.set(marqueeDraftAtom, null)
-    store.set(selectShapesCommand, ids)
+describe('marquee integration: the Select tool through the store', () => {
+  it('a drag commits exactly one history entry with the hit selection', () => {
+    const store = makeStore()
+    const tool = selectDrag(store, [12, 12])
+
+    tool.send(up([12, 12], { wasDrag: true }))
 
     expect(countUndoSteps(store)).toBe(1)
     expect(store.get(selectedIdsAtom)).toEqual(['a', 'b'])
+    expect(store.get(marqueeDraftAtom)).toBeNull()
   })
 
-  it('sub-threshold + no Shift commits a clearSelectionCommand', () => {
+  it('a click without Shift clears the selection as one entry', () => {
     const store = makeStore()
     seedSelection(store, ['a', 'b'])
-    armMarquee(store)
+    const tool = drive(selectTool, store)
 
-    store.set(marqueeDraftAtom, null)
-    store.set(clearSelectionCommand, undefined)
+    tool.send(down([40, 40]))
+    tool.send(up([40, 40]))
 
     expect(store.get(selectedIdsAtom)).toEqual([])
     expect(countUndoSteps(store)).toBe(1)
     expect(peekUndo(store).selection).toEqual(['a', 'b'])
   })
 
-  it('sub-threshold + Shift commits nothing', () => {
+  it('a click with Shift commits nothing', () => {
     const store = makeStore()
     seedSelection(store, ['a'])
-    armMarquee(store, { additive: true, baseSelection: ['a'] })
+    const tool = drive(selectTool, store)
 
-    store.set(marqueeDraftAtom, null)
+    tool.send(down([40, 40], { mods: { shift: true } }))
+    tool.send(up([40, 40], { mods: { shift: true } }))
 
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
     expect(countUndoSteps(store)).toBe(0)
   })
 
-  it('Shift+drag commits symmetric difference', () => {
+  it('a Shift drag commits the symmetric difference', () => {
     const store = makeStore()
     seedSelection(store, ['a', 'c'])
+    const tool = selectDrag(store, [12, 12], true)
 
-    armMarquee(store, {
-      startViewBox: { x: 0, y: 0 },
-      current: { x: 12, y: 12 },
-      additive: true,
-      baseSelection: ['a', 'c'],
-    })
-
-    const ids = store.get(previewSelectedIdsAtom)
-    store.set(marqueeDraftAtom, null)
-    store.set(selectShapesCommand, ids)
+    tool.send(up([12, 12], { wasDrag: true }))
 
     expect(store.get(selectedIdsAtom)).toEqual(['b', 'c'])
   })
 
-  it('Escape mid-drag clears draft and leaves selectedIdsAtom + undo stack untouched', () => {
+  it.each(['escape', 'pointercancel', 'blur', 'deactivate'] as const)(
+    'cancel (%s) mid-drag clears the draft and leaves selection and undo stack untouched',
+    (reason) => {
+      const store = makeStore()
+      seedSelection(store, ['a'])
+      const tool = selectDrag(store, [12, 12])
+
+      tool.send(cancel(reason))
+
+      expect(store.get(marqueeDraftAtom)).toBe(null)
+      expect(store.get(selectedIdsAtom)).toEqual(['a'])
+      expect(countUndoSteps(store)).toBe(0)
+    },
+  )
+
+  it('command dispatch during a marquee applies (marquee does not freeze commands)', () => {
     const store = makeStore()
-    seedSelection(store, ['a'])
-    armMarquee(store, { startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } })
-
-    store.set(cancelDraftAtom)
-
-    expect(store.get(marqueeDraftAtom)).toBe(null)
-    expect(store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(countUndoSteps(store)).toBe(0)
-  })
-
-  it('pointercancel clears draft same as Escape', () => {
-    const store = makeStore()
-    seedSelection(store, ['b'])
-    armMarquee(store, { startViewBox: { x: 0, y: 0 }, current: { x: 22, y: 22 } })
-
-    store.set(cancelDraftAtom)
-
-    expect(store.get(marqueeDraftAtom)).toBe(null)
-    expect(store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(countUndoSteps(store)).toBe(0)
-  })
-
-  it('command dispatch during an armed marquee applies (marquee does not freeze commands)', () => {
-    const store = makeStore()
-    armMarquee(store, { startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } })
+    selectDrag(store, [12, 12])
 
     store.set(selectShapesCommand, ['c'])
 
@@ -130,19 +119,11 @@ describe('marquee integration: full drag-past-threshold', () => {
 })
 
 describe('marquee: isGestureActiveAtom', () => {
-  it('does not block commands while marqueeDraftAtom is set (selection gesture)', () => {
+  it('does not block commands while the marquee draft is live (selection gesture)', () => {
     const store = createStore()
     armMarquee(store)
+    expect(store.get(marqueeDraftAtom)).not.toBeNull()
     expect(store.get(isGestureActiveAtom)).toBe(false)
-  })
-})
-
-describe('marquee: cancelDraftAtom', () => {
-  it('clears marqueeDraftAtom', () => {
-    const store = createStore()
-    armMarquee(store)
-    store.set(cancelDraftAtom)
-    expect(store.get(marqueeDraftAtom)).toBe(null)
   })
 })
 
@@ -216,9 +197,12 @@ describe('marquee: displayedSelectionBboxAtom', () => {
       height: 15,
     })
 
-    store.set(marqueeDraftAtom, (prev) =>
-      prev ? { ...prev, current: { x: 16, y: 16 }, startViewBox: { x: 0, y: 0 } } : prev,
-    )
+    armMarquee(store, {
+      startViewBox: { x: 0, y: 0 },
+      current: { x: 16, y: 16 },
+      additive: true,
+      baseSelection: ['a'],
+    })
 
     expect(store.get(displayedSelectionBboxAtom)).toEqual({
       x: 10,
@@ -234,10 +218,7 @@ describe('marquee: undo after commit restores prior selection', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['c'])
 
-    armMarquee(store, { startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } })
-    const ids = store.get(previewSelectedIdsAtom)
-    store.set(marqueeDraftAtom, null)
-    store.set(selectShapesCommand, ids)
+    selectDrag(store, [12, 12]).send(up([12, 12], { wasDrag: true }))
 
     expect(store.get(selectedIdsAtom)).toEqual(['a', 'b'])
 

@@ -11,6 +11,7 @@ import { EyeOff } from './EyeOff'
 import { Fill } from './Fill'
 import { Line } from './Line'
 import { Moon } from './Moon'
+import { Pointer } from './Pointer'
 import { Rect } from './Rect'
 import { Redo } from './Redo'
 import { Sun } from './Sun'
@@ -30,6 +31,7 @@ export {
   Fill,
   Line,
   Moon,
+  Pointer,
   Rect,
   Redo,
   Sun,

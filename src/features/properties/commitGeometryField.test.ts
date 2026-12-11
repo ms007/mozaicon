@@ -2,10 +2,10 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedMarquee } from '@/test/fixtures/marquee'
 import { countUndoSteps } from '@/test/history'
 import type { Icon } from '@/types/shapes'
 
@@ -103,7 +103,7 @@ describe('commitGeometryFieldAtom', () => {
   it('commits while a marquee draft is active (blur during background click)', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(marqueeDraftAtom, {
+    seedMarquee(store, {
       pointerId: 1,
       startScreen: { x: 0, y: 0 },
       startViewBox: { x: 0, y: 0 },

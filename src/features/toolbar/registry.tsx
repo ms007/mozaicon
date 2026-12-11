@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 
 import type { ToolOption } from '@/components/ToolPalette'
 import type { ToolMode } from '@/features/toolbar/tools/registry'
-import { Rect } from '@/icons'
+import { Pointer, Rect } from '@/icons'
 
 import { rectTool } from './tools/rect'
+import { selectTool } from './tools/select'
 import type { AnyTool, ToolId } from './tools/types'
 
 export type ToolDescriptor = {
@@ -17,6 +18,14 @@ export type ToolDescriptor = {
 }
 
 export const TOOL_REGISTRY: readonly ToolDescriptor[] = [
+  {
+    id: 'select',
+    label: 'Select',
+    icon: <Pointer />,
+    mode: 'sticky',
+    hotkey: 'V',
+    tool: selectTool,
+  },
   {
     id: 'rect',
     label: 'Rectangle',
@@ -40,4 +49,8 @@ export function getToolDescriptors(): readonly ToolDescriptor[] {
 
 export function getToolById(id: string): ToolDescriptor | undefined {
   return TOOL_REGISTRY.find((t) => t.id === id)
+}
+
+export function isToolId(value: string): value is ToolId {
+  return getToolById(value) !== undefined
 }
