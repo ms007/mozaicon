@@ -132,6 +132,21 @@ Use `@testing-library/react` with a Jotai `Provider` wrapping tests.
 
 `renderWithStore(ui, seed?)` in `src/test/renderWithStore.tsx` renders inside a fresh store, runs the optional `seed` on it first, and returns the store with the RTL result. `renderHookWithStore` is the same for hooks. Drive the UI with `userEvent`; `src/features/properties/PropertiesPanel.test.tsx` is the reference.
 
+### Artboard Harness
+
+Canvas input is characterized through the rendered Artboard with real pointer and key events, not through the hooks behind it. `src/test/artboard.tsx` holds the shared harness:
+
+| Helper                           | Use                                                                                                                                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderArtboard(seed?)`          | Renders the Artboard plus the canvas and toolbar shortcuts in a fresh store. Mocks the CTM, pointer capture and animation frames, and returns `down`/`move`/`up`/`cancel`/`fire` helpers. |
+| `firePointer(el, type, init?)`   | Dispatches a `PointerEvent` (primary button, `pointerId` 1 by default).                                                                                                                   |
+| `mockCapture(el)`                | Replaces `setPointerCapture` / `releasePointerCapture` / `hasPointerCapture` with spies.                                                                                                  |
+| `mockScreenCTM(svg, scale?)`     | `getScreenCTM` as a pure scale (`CTM_SCALE` 2), so client `(20, 20)` is viewBox `(10, 10)` exactly.                                                                                       |
+| `mockAnimationFrames()`          | Queues `requestAnimationFrame` callbacks. `flush()` runs one frame, `pending()` counts queued ones (the Gesture Sampler throttle).                                                        |
+| `pressKey(key)`, `setVisibility` | `keydown`+`keyup` on `window`; a `visibilitychange` to the given state.                                                                                                                   |
+
+Characterization tests carry the row ID of the input spec in their name, e.g. `it('R-05: click below the threshold draws a 4x4 rect at the click point')`. The reference is `src/features/canvas/Artboard.draw.test.tsx`.
+
 A dispatch across a feature seam counts as observable behavior: `ExportSection` calling `performExport(doc, target)` _is_ the component's contract. Mock the seam module and assert the call — what happens behind the seam (filenames, pipeline, downloads) is verified in that module's own tests (`performExport.test.ts`), not re-tested through the component.
 
 ## Layer 4: Export / Golden Files

@@ -1,30 +1,16 @@
 import { act } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { Artboard } from '@/features/canvas/Artboard'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { activeToolAtom } from '@/store/atoms/tool'
+import { firePointer, mockCapture, mockScreenCTM } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore } from '@/test/renderWithStore'
 
 const seededDoc = makeIcon([makeRect({ id: 'r1', name: 'Rect 1' })])
-
-function firePointer(el: Element, type: string, overrides: Record<string, unknown> = {}) {
-  const event = new PointerEvent(type, {
-    bubbles: true,
-    cancelable: true,
-    pointerId: 1,
-    button: 0,
-    buttons: 1,
-    clientX: 100,
-    clientY: 100,
-    ...overrides,
-  })
-  el.dispatchEvent(event)
-  return event
-}
 
 function getArtboardDiv(container: HTMLElement): HTMLDivElement {
   const el = container.querySelector<HTMLDivElement>('div.bg-card')
@@ -32,14 +18,10 @@ function getArtboardDiv(container: HTMLElement): HTMLDivElement {
   return el
 }
 
-function mockCapture(el: HTMLDivElement) {
-  const setCapture = vi.fn()
-  const releaseCapture = vi.fn()
-  const hasCapture = vi.fn().mockReturnValue(true)
-  el.setPointerCapture = setCapture
-  el.releasePointerCapture = releaseCapture
-  el.hasPointerCapture = hasCapture
-  return { setCapture, releaseCapture, hasCapture }
+function getCanvasSvg(container: HTMLElement): SVGSVGElement {
+  const el = container.querySelector<SVGSVGElement>('svg[aria-label="Icon canvas"]')
+  if (!el) throw new Error('Canvas svg not found')
+  return el
 }
 
 describe('Artboard', () => {
@@ -117,6 +99,7 @@ describe('Artboard', () => {
 
     const wrapper = getArtboardDiv(container)
     const { setCapture } = mockCapture(wrapper)
+    mockScreenCTM(getCanvasSvg(container))
 
     act(() => {
       firePointer(wrapper, 'pointerdown', { clientX: 10, clientY: 10 })
@@ -134,6 +117,7 @@ describe('Artboard', () => {
 
     const wrapper = getArtboardDiv(container)
     const { setCapture } = mockCapture(wrapper)
+    mockScreenCTM(getCanvasSvg(container))
 
     act(() => {
       firePointer(wrapper, 'pointerdown', { clientX: 10, clientY: 10 })
@@ -149,6 +133,7 @@ describe('Artboard', () => {
 
     const wrapper = getArtboardDiv(container)
     const { setCapture } = mockCapture(wrapper)
+    mockScreenCTM(getCanvasSvg(container))
 
     const shapeEl = container.querySelector('rect[fill="none"]')
     if (!shapeEl) throw new Error('Shape element not found')
