@@ -35,7 +35,7 @@ export function CanvasStage({ svgRef }: { svgRef: React.RefObject<SVGSVGElement 
       <DraftLayer />
       <HoverHighlightOverlay />
       <MarqueeHighlightOverlay />
-      <SelectionOverlay svgRef={svgRef} />
+      <SelectionOverlay />
       <MarqueeOverlay />
     </svg>
   )

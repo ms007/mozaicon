@@ -8,7 +8,6 @@ import type { ToolId } from '@/features/toolbar/tools/types'
 import { commit } from '@/features/toolbar/tools/types'
 import type { FrameScheduler } from '@/lib/svg/gestureSampler'
 import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
-import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
 import { firePointer, mockCapture, mockScreenCTM, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
@@ -400,62 +399,61 @@ describe('Canvas Input Dispatcher', () => {
   })
 })
 
-describe('Canvas Input Dispatcher: exactly one path per press while owns() exists', () => {
-  it('an owned press on a handle (Rect) reaches the tool only, stopped before the old resize hook', () => {
-    const h = harness('rect')
+describe('Canvas Input Dispatcher: no routing by propagation (I2)', () => {
+  it.each(['rect', 'select'] as const)(
+    'a press on a handle, a shape or empty canvas (%s) reaches the tool and still bubbles',
+    (tool) => {
+      const h = harness(tool)
+      const outerMove = vi.fn()
+      h.artboard.parentElement?.addEventListener('pointermove', outerMove)
+
+      for (const target of [h.handle, h.shape, h.artboard]) {
+        h.down([4, 4], {}, target)
+        h.move([5, 5])
+        h.up([5, 5])
+      }
+
+      expect(h.reachedOuter).toHaveBeenCalledTimes(3)
+      expect(outerMove).toHaveBeenCalledTimes(3)
+    },
+  )
+
+  it('Select takes a press on a handle: pressing-handle, captured on the Artboard', () => {
+    const h = harness('select')
 
     h.down([4, 4], {}, h.handle)
 
-    expect(h.types()).toEqual(['down'])
-    expect(h.reachedOuter).not.toHaveBeenCalled()
+    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
+    expect(h.store.get(toolStateAtom(selectTool))).toMatchObject({
+      s: 'pressing-handle',
+      handle: 'se',
+    })
   })
 
-  it('an owned press on a shape (Rect or Select) reaches the tool and still bubbles to document listeners', () => {
-    const h = harness('rect')
-
-    h.down([4, 4], {}, h.shape)
-
-    expect(h.types()).toEqual(['down'])
-    expect(h.reachedOuter).toHaveBeenCalledOnce()
-  })
-
-  it('Select owns a press on a shape: pressing-shape, captured on the Artboard', () => {
+  it('S-31: Select on a handle starts the drag past 5 screen px, not 3', () => {
     const h = harness('select')
     const selectReduce = vi.spyOn(selectTool, 'reduce')
+    const types = () => selectReduce.mock.calls.map(([, ev]) => ev.type)
+
+    h.down([8, 8], {}, h.handle)
+    h.move([12, 8])
+    h.scheduler.flush()
+
+    expect(types()).toEqual(['down'])
+
+    h.move([13, 8])
+    h.scheduler.flush()
+
+    expect(types()).toEqual(['down', 'drag-start'])
+  })
+
+  it('Select takes a press on a shape: pressing-shape, captured on the Artboard', () => {
+    const h = harness('select')
 
     h.down([4, 4], {}, h.shape)
 
-    expect(selectReduce.mock.calls.map(([, ev]) => ev.type)).toEqual(['down'])
     expect(h.capture.setCapture).toHaveBeenCalledWith(1)
     expect(h.store.get(toolStateAtom(selectTool))).toMatchObject({ s: 'pressing-shape', id: 's1' })
-  })
-
-  it('a press the dispatcher does not own (Select, on a handle) passes through untouched', () => {
-    const h = harness('select')
-    const selectReduce = vi.spyOn(selectTool, 'reduce')
-
-    h.down([4, 4], {}, h.handle)
-    h.move([40, 40])
-    h.scheduler.flush()
-    h.up([40, 40])
-
-    expect(selectReduce).not.toHaveBeenCalled()
-    expect(h.capture.setCapture).not.toHaveBeenCalled()
-    expect(h.reachedOuter).toHaveBeenCalledOnce()
-    expect(h.store.get(toolStateAtom(selectTool))).toEqual({ s: 'idle' })
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
-  })
-
-  it('an owned press on empty canvas (Select) reaches the tool and still bubbles to document listeners', () => {
-    const h = harness('select')
-    const selectReduce = vi.spyOn(selectTool, 'reduce')
-
-    h.down([10, 10])
-
-    expect(selectReduce.mock.calls.map(([, ev]) => ev.type)).toEqual(['down'])
-    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
-    expect(h.reachedOuter).toHaveBeenCalledOnce()
-    expect(h.store.get(toolStateAtom(selectTool)).s).toBe('pressing-empty')
   })
 })
 

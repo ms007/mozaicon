@@ -8,13 +8,7 @@ import { activeIconAtom } from '@/store/atoms/project'
 import { makeIcon } from '@/test/fixtures/shapes'
 import { down } from '@/test/toolEvents'
 
-import {
-  cancelActiveTool,
-  canvasCursorAtom,
-  isActiveToolBusy,
-  owns,
-  switchTool,
-} from './activeTool'
+import { cancelActiveTool, canvasCursorAtom, isActiveToolBusy, switchTool } from './activeTool'
 import { sendToolEvent, toolStateAtom } from './applyTransition'
 
 function storeWith(tool: ToolId) {
@@ -30,20 +24,6 @@ function pressRect(store: ReturnType<typeof storeWith>) {
 
 afterEach(() => {
   vi.restoreAllMocks()
-})
-
-describe('owns', () => {
-  it('Rect owns every hit', () => {
-    expect(owns('rect', { kind: 'empty' })).toBe(true)
-    expect(owns('rect', { kind: 'shape', id: 'a' })).toBe(true)
-    expect(owns('rect', { kind: 'handle', position: 'se' })).toBe(true)
-  })
-
-  it('Select owns empty canvas and shapes, its handle presses still run on the old hook', () => {
-    expect(owns('select', { kind: 'empty' })).toBe(true)
-    expect(owns('select', { kind: 'shape', id: 'a' })).toBe(true)
-    expect(owns('select', { kind: 'handle', position: 'se' })).toBe(false)
-  })
 })
 
 describe('switchTool', () => {

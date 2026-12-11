@@ -41,7 +41,7 @@ bg-card  rounded-xl  p-[calc(512px/24)]  style.cursor from the active tool's cur
 - **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the `bg-muted` page.
 - **`rounded-xl`** (10px) — the only DS-sanctioned use of this radius token. See [`design-tokens.md`](./design-tokens.md) → Radii.
 - No border, no shadow.
-- **Cursor** — `cursor(state)` of the active tool (`canvasCursorAtom`), set inline on the Artboard div so it covers the padding; the canvas SVG inherits it. Rect returns `crosshair`. Select is not a tool yet and sets none, so the default cursor and the handles' CSS cursors apply.
+- **Cursor** — `cursor(state)` of the active tool (`canvasCursorAtom`), set inline on the Artboard div so it covers the padding; the canvas SVG inherits it. Rect returns `crosshair`. Select returns `default`, and the handle's resize cursor while a handle is pressed or resizing, because the pointer capture on the Artboard hides the handle's own CSS cursor; in `idle` the handles' CSS cursors apply.
 
 The Artboard creates the canvas ref and renders `CanvasStage` as its child, threading the ref as a prop. `CanvasStage` is a pure renderer of the `<svg>` and its layers — it owns no listener, no tool lookup, and no cursor.
 

@@ -3,7 +3,7 @@ import { useAtomValue } from 'jotai'
 import { ResizeHandles } from '@/features/canvas/ResizeHandles'
 import { displayedSelectionBboxFromRegistryAtom as displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
 
-export function SelectionOverlay({ svgRef }: { svgRef: React.RefObject<SVGSVGElement | null> }) {
+export function SelectionOverlay() {
   const bbox = useAtomValue(displayedSelectionBboxAtom)
 
   if (!bbox) return null
@@ -22,7 +22,7 @@ export function SelectionOverlay({ svgRef }: { svgRef: React.RefObject<SVGSVGEle
         vectorEffect="non-scaling-stroke"
         pointerEvents="none"
       />
-      <ResizeHandles svgRef={svgRef} />
+      <ResizeHandles />
     </g>
   )
 }

@@ -6,18 +6,7 @@ import { isMarqueeActiveAtom } from '@/store/atoms/gestures/marquee'
 import { isMovingAtom } from '@/store/atoms/gestures/move'
 import { displayedSelectionBboxFromRegistryAtom as displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
 
-import { type HandlePosition, useResizeGesture } from './useResizeGesture'
-
-const CURSOR: Record<HandlePosition, string> = {
-  nw: 'nwse-resize',
-  n: 'ns-resize',
-  ne: 'nesw-resize',
-  e: 'ew-resize',
-  se: 'nwse-resize',
-  s: 'ns-resize',
-  sw: 'nesw-resize',
-  w: 'ew-resize',
-}
+import { RESIZE_CURSOR } from './resizeCursors'
 
 function handlePositions(bbox: Rect) {
   const { x, y, width, height } = bbox
@@ -38,13 +27,12 @@ function handlePositions(bbox: Rect) {
   ]
 }
 
-export function ResizeHandles({ svgRef }: { svgRef: React.RefObject<SVGSVGElement | null> }) {
+export function ResizeHandles() {
   const bbox = useAtomValue(displayedSelectionBboxAtom)
   const viewBoxScale = useAtomValue(viewBoxScaleAtom)
   const isMoving = useAtomValue(isMovingAtom)
   const isMarqueeActive = useAtomValue(isMarqueeActiveAtom)
   const isInert = isMoving || isMarqueeActive
-  const { onHandlePointerDown } = useResizeGesture(svgRef)
 
   if (!bbox) return null
 
@@ -62,7 +50,7 @@ export function ResizeHandles({ svgRef }: { svgRef: React.RefObject<SVGSVGElemen
             r={visualRadius}
             className="fill-background stroke-primary stroke-2"
             vectorEffect="non-scaling-stroke"
-            style={{ cursor: CURSOR[pos] }}
+            style={{ cursor: RESIZE_CURSOR[pos] }}
             pointerEvents="none"
           />
           <circle
@@ -72,11 +60,8 @@ export function ResizeHandles({ svgRef }: { svgRef: React.RefObject<SVGSVGElemen
             cy={cy}
             r={hitRadius}
             fill="transparent"
-            style={{ cursor: CURSOR[pos] }}
+            style={{ cursor: RESIZE_CURSOR[pos] }}
             pointerEvents={isInert ? 'none' : 'auto'}
-            onPointerDown={(e) => {
-              onHandlePointerDown(pos, bbox, e)
-            }}
           />
         </g>
       ))}

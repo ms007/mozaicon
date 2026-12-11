@@ -74,11 +74,14 @@ describe('Select tool: idle', () => {
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
 
-  it('a press on a handle stays idle while the old resize hook owns it', () => {
-    const { tool } = setup(['a'])
+  it('idle ──down(handle)──► pressing-handle, holding pointer input only', () => {
+    const { tool, store } = setup(['a'])
 
     tool.send(down([4, 4], { hit: { kind: 'handle', position: 'se' } }))
-    expect(tool.state()).toEqual({ s: 'idle' })
+
+    expect(tool.state()).toEqual({ s: 'pressing-handle', origin: pointer([4, 4]), handle: 'se' })
+    expect(selectTool.isBusy(tool.state())).toBe(true)
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
 
   it('hover, leave, drag and up do nothing in idle', () => {

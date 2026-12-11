@@ -1,7 +1,11 @@
 import { match } from 'ts-pattern'
 
+import { quantizeRect } from '@/lib/geometry/quantize'
 import type { Rect } from '@/lib/geometry/rect'
+import { scaleShape } from '@/lib/geometry/scale'
 import type { Vec2 } from '@/lib/geometry/vec2'
+import { bboxOf } from '@/lib/svg/bbox'
+import type { Shape } from '@/types/shapes'
 
 export type HandlePosition = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 
@@ -58,4 +62,34 @@ export function scaleFactors(
   }
 
   return { sx, sy }
+}
+
+type Modifiers = { shift: boolean; alt: boolean }
+
+export function computeResizeDraft(
+  handle: HandlePosition,
+  startPoint: Vec2,
+  currentPoint: Vec2,
+  startBbox: Rect,
+  cornerAnchor: Vec2,
+  shapes: readonly Shape[],
+  modifiers: Modifiers,
+): Record<string, Rect> {
+  const useCenter = modifiers.alt
+  const anchor = useCenter ? bboxCenter(startBbox) : cornerAnchor
+
+  let { sx, sy } = scaleFactors(handle, startPoint, currentPoint, startBbox, useCenter)
+
+  if (modifiers.shift && isCornerHandle(handle)) {
+    const absMax = Math.max(Math.abs(sx), Math.abs(sy))
+    sx = (sx >= 0 ? 1 : -1) * absMax
+    sy = (sy >= 0 ? 1 : -1) * absMax
+  }
+
+  const draft: Record<string, Rect> = {}
+  for (const shape of shapes) {
+    const scaled = scaleShape(shape, anchor, sx, sy)
+    draft[shape.id] = quantizeRect(bboxOf(scaled))
+  }
+  return draft
 }

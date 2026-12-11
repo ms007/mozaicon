@@ -1,12 +1,11 @@
 import { type Atom, atom } from 'jotai'
-import { match, P } from 'ts-pattern'
 
 import { getToolById, type ToolDescriptor } from '@/features/toolbar/registry'
 import type { JotaiStore } from '@/features/toolbar/tools/registry'
 import type { Read, ToolId } from '@/features/toolbar/tools/types'
 
 import { resetToolState, sendToolEvent, toolStateAtom } from './applyTransition'
-import type { CancelReason, CanvasEvent, Hit } from './events'
+import type { CancelReason, CanvasEvent } from './events'
 
 // Private to the dispatcher module (I10): everything else calls switchTool.
 const writableActiveToolAtom = atom<ToolId>('select')
@@ -16,15 +15,6 @@ export const activeToolAtom: Atom<ToolId> = atom((get) => get(writableActiveTool
 
 export function activeToolDescriptor(read: Read): ToolDescriptor | undefined {
   return getToolById(read(activeToolAtom))
-}
-
-// Migration seam (spec §5.11): a press the dispatcher owns never reaches the
-// old pointer hooks. Each Select slice widens it; the resize slice deletes it.
-export function owns(toolId: ToolId, hit: Hit): boolean {
-  return match(hit)
-    .with({ kind: P.union('empty', 'shape') }, () => true)
-    .with({ kind: 'handle' }, () => toolId === 'rect')
-    .exhaustive()
 }
 
 export function isDescriptorBusy(read: Read, descriptor: ToolDescriptor): boolean {

@@ -16,8 +16,8 @@ types). No lint rule enforces them yet.
 
 - **I1** Only the dispatcher registers pointer handlers on the canvas.
   `ShapeRenderer`, overlays and handles have no `onPointer*` props.
-- **I2** No `stopPropagation` for routing on the canvas. The dispatcher's own
-  stop for owned presses is a migration seam and goes with `owns()`.
+- **I2** No `stopPropagation` for routing on the canvas, the dispatcher's own
+  listeners included.
 - **I3** Tool reducers read only through `read` and change the store only
   through returned commits. No DOM, no store, no module variables.
 - **I4** A tool in `idle` leaves every draft it derives `null`. Drafts are

@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
+import { seedResize } from '@/test/fixtures/resize'
 import type { RectShape } from '@/types/shapes'
 
 import { draftShapeAtom } from './draft'
 import { isGestureActiveAtom } from './gesture'
-import { resizeDraftAtom } from './resize-draft'
 
 const draftRect: RectShape = {
   type: 'rect',
@@ -38,29 +38,29 @@ describe('isGestureActiveAtom', () => {
 
   it('returns true when resizeDraftAtom is set', () => {
     const store = createStore()
-    store.set(resizeDraftAtom, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
+    seedResize(store, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
     expect(store.get(isGestureActiveAtom)).toBe(true)
   })
 
   it('returns true when both draftShape and resizeDraft are set', () => {
     const store = createStore()
     store.set(draftShapeAtom, draftRect)
-    store.set(resizeDraftAtom, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
+    seedResize(store, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
     expect(store.get(isGestureActiveAtom)).toBe(true)
   })
 
   it('remains true when draftShape is cleared but resizeDraft is active', () => {
     const store = createStore()
     store.set(draftShapeAtom, draftRect)
-    store.set(resizeDraftAtom, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
+    seedResize(store, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
     store.set(draftShapeAtom, null)
     expect(store.get(isGestureActiveAtom)).toBe(true)
   })
 
   it('returns false after resizeDraft is cleared', () => {
     const store = createStore()
-    store.set(resizeDraftAtom, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
-    store.set(resizeDraftAtom, null)
+    seedResize(store, { shape1: { x: 0, y: 0, width: 10, height: 10 } })
+    seedResize(store, null)
     expect(store.get(isGestureActiveAtom)).toBe(false)
   })
 

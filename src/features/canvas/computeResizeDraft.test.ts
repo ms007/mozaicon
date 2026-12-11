@@ -4,8 +4,7 @@ import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import type { Rect } from '@/lib/geometry/rect'
 import type { RectShape } from '@/types/shapes'
 
-import { anchorForHandle, type HandlePosition } from './resizeGeometry'
-import { computeResizeDraft } from './useResizeGesture'
+import { anchorForHandle, computeResizeDraft, type HandlePosition } from './resizeGeometry'
 
 const rect: RectShape = {
   id: 'r1',

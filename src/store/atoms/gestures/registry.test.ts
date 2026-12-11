@@ -7,6 +7,7 @@ import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
+import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
 import { draftShapeAtom } from './draw'
@@ -394,11 +395,11 @@ const sampleMarquee: MarqueeDraft = {
 }
 
 describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
-  it('resize draft wins over move draft', () => {
+  it('resize draft wins over nudge draft', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    seedMove(store, { ids: ['r1'], dx: 100, dy: 100 })
+    seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
+    store.set(nudgeDraftAtom, { ids: ['r1'], dx: 100, dy: 100 })
 
     expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
       x: 0,
@@ -408,18 +409,23 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     })
   })
 
-  it('marquee draft wins over resize draft', () => {
+  it('marquee, resize and move are states of the Select tool, so one replaces the other', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    seedMarquee(store, {
-      ...sampleMarquee,
-      startViewBox: { x: 1, y: 1 },
-      current: { x: 8, y: 8 },
-    })
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 99, height: 99 } })
+    seedMarquee(store, sampleMarquee)
+    seedResize(store, { r1: { x: 0, y: 0, width: 99, height: 99 } })
 
-    const bbox = store.get(displayedSelectionBboxFromRegistryAtom)
-    expect(bbox).toEqual({ x: 2, y: 2, width: 4, height: 4 })
+    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
+      x: 0,
+      y: 0,
+      width: 99,
+      height: 99,
+    })
+
+    seedMove(store, { ids: ['r1'], dx: 1, dy: 1 })
+
+    expect(store.get(resizeDraftAtom)).toBeNull()
   })
 
   it('move draft wins over draw draft', () => {
@@ -451,14 +457,12 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
   it('cancelGesturesAtom clears all written adapter drafts, not the derived ones', () => {
     const store = makeStore()
     seedMarquee(store, sampleMarquee)
-    store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 10, height: 10 } })
     store.set(nudgeDraftAtom, { ids: ['r1'], dx: 2, dy: 2 })
     store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 0, y: 0, width: 1, height: 1 }))
 
     store.set(cancelGesturesAtom)
 
     expect(store.get(marqueeDraftAtom)).toEqual(sampleMarquee)
-    expect(store.get(resizeDraftAtom)).toBeNull()
     expect(store.get(nudgeDraftAtom)).toBeNull()
     expect(store.get(draftShapeAtom)).toBeNull()
     expect(store.get(isAnyGestureActiveAtom)).toBe(false)

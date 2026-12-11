@@ -642,16 +642,23 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
     expect(peekUndo(h.store).icon.shapes[0]).toMatchObject({ fill: '#ff5500' })
   })
 
-  // Same cause as above: the handle's pointerdown handler stops propagation.
-  it('S-08: a press on a handle leaves the color picker open today', async () => {
+  // Flipped with the resize slice: nothing stops a press on a handle any more,
+  // so Radix's document listener sees it and the picker dismisses first.
+  it('S-08: the color picker dismiss commits as its own entry before a press on a handle', async () => {
     const h = setupWithPanel(['a'])
     await openPickerWithTypedHex(h)
     const se = handleHit(h, 'se')
 
     h.fire(se, 'pointerdown', [8, 8])
+
+    expect(screen.queryByLabelText('Hex color')).toBeNull()
+
     h.fire(se, 'pointerup', [8, 8], { buttons: 0 })
 
-    expect(screen.getByLabelText('Hex color')).toBeInTheDocument()
-    expect(h.store.get(activeIconAtom).shapes[0]).toMatchObject({ fill: '#000000' })
+    expect(h.store.get(paintPreviewDraftAtom)).toBeNull()
+    expect(h.store.get(activeIconAtom).shapes[0]).toMatchObject({ fill: '#ff5500' })
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(1)
+    expect(peekUndo(h.store).icon.shapes[0]).toMatchObject({ fill: '#000000' })
   })
 })

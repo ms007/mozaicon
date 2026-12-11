@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { switchTool } from '@/features/canvas/input/activeTool'
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { resizeDraftAtom } from '@/store/atoms/gestures/resize'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -13,8 +13,8 @@ import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
 
 // Client px map to viewBox units at CTM_SCALE 2: client (24, 24) is viewBox (12, 12).
-// Today the handle's hit circle owns the press and listens on window for the rest,
-// so later pointer events fire on the handle and bubble to window.
+// The dispatcher captures the pointer on the Artboard; later pointer events fire on
+// the handle and reach the Artboard's capture-phase listeners.
 
 const a = makeRect({ id: 'a', x: 4, y: 4, width: 8, height: 8, fill: '#000000' })
 const b = makeRect({ id: 'b', x: 16, y: 16, width: 4, height: 4, fill: '#000000' })
@@ -145,37 +145,77 @@ describe('Artboard: the resize handles', () => {
     expect(hitArea(h, 'se')).toHaveAttribute('pointer-events', 'none')
   })
 
-  it('S-30: the press on a handle captures the pointer on the handle, not the Artboard', () => {
+  it('S-30: the press on a handle captures the pointer on the Artboard, not the handle', () => {
     const h = setup()
     const se = handle(h, 'se')
 
     se.down(SE)
 
-    expect(se.capture.setCapture).toHaveBeenCalledWith(1)
-    expect(h.capture.setCapture).not.toHaveBeenCalled()
+    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
+    expect(se.capture.setCapture).not.toHaveBeenCalled()
+  })
+
+  it('S-30: the handle hit area has no pointer handler of its own (I1)', () => {
+    const h = setup()
+    const se = hitArea(h, 'se')
+    const event = h.fire(se, 'pointerdown', SE)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(se).toHaveAttribute('data-hit', 'handle')
   })
 })
 
 describe('Artboard: the resize threshold', () => {
-  // Change (§5.10, O6): the target starts a resize past about 5 screen px.
-  it('S-31: the first move resizes today, even below 5 screen px', () => {
+  // Flipped with the resize slice (§5.10, O6): a resize starts past about 5 screen px.
+  it('S-31: a move below 5 screen px shows no draft, and the resize starts past it', () => {
     const h = setup()
     const se = handle(h, 'se')
 
     se.down(SE)
+    se.move([28, 24])
 
     expect(h.store.get(resizeDraftAtom)).toBeNull()
 
-    se.move([26, 24])
+    se.move([30, 24])
 
-    expect(draft(h)).toEqual([4, 4, 9, 8])
+    expect(draft(h)).toEqual([4, 4, 11, 8])
     expect(h.store.get(canUndoAtom)).toBe(false)
 
-    se.up([26, 24])
+    se.up([30, 24])
 
     expect(h.store.get(resizeDraftAtom)).toBeNull()
-    expect(geometry(h)).toEqual([4, 4, 9, 8])
+    expect(geometry(h)).toEqual([4, 4, 11, 8])
     expect(countUndoSteps(h.store)).toBe(1)
+  })
+
+  it('S-31: a release below 5 screen px commits nothing', () => {
+    const h = setup()
+    const se = handle(h, 'se')
+
+    se.down(SE)
+    se.move([28, 24])
+    se.up([28, 24])
+
+    expect(geometry(h)).toEqual([4, 4, 8, 8])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
+  })
+
+  it('G-03: pointer moves reach the resize at most once per animation frame', () => {
+    const h = setup()
+    const se = handle(h, 'se')
+
+    se.down(SE)
+    se.move([32, 28])
+    h.fire(se.el, 'pointermove', [36, 30])
+    h.fire(se.el, 'pointermove', [40, 40])
+
+    expect(h.frames.pending()).toBe(1)
+    expect(draft(h)).toEqual([4, 4, 12, 10])
+
+    h.frames.flush()
+
+    expect(draft(h)).toEqual([4, 4, 16, 16])
   })
 
   it('S-31: a release without a move commits nothing', () => {
@@ -378,8 +418,8 @@ describe('Artboard: cancelling a resize', () => {
     expect(countUndoSteps(h.store)).toBe(1)
   })
 
-  // Change (§5.10): blur, a hidden tab and a tool switch cancel the resize in the target.
-  it('S-34: window blur during a resize keeps it today, and the up commits', () => {
+  // Flipped with the resize slice (§5.10): blur, a hidden tab and a tool switch cancel.
+  it('S-34: window blur during a resize cancels it, and the up commits nothing', () => {
     const h = setup()
     const se = handle(h, 'se')
 
@@ -389,15 +429,18 @@ describe('Artboard: cancelling a resize', () => {
       window.dispatchEvent(new Event('blur'))
     })
 
-    expect(draft(h)).toEqual([4, 4, 12, 10])
+    expect(h.store.get(resizeDraftAtom)).toBeNull()
 
-    se.up([32, 28])
+    se.move([40, 40])
+    se.up([40, 40])
 
-    expect(geometry(h)).toEqual([4, 4, 12, 10])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(h.store.get(resizeDraftAtom)).toBeNull()
+    expect(geometry(h)).toEqual([4, 4, 8, 8])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-34: a hidden tab during a resize keeps it today, and the up commits', () => {
+  it('S-34: a hidden tab during a resize cancels it, and the up commits nothing', () => {
     const h = setup()
     const se = handle(h, 'se')
 
@@ -405,15 +448,16 @@ describe('Artboard: cancelling a resize', () => {
     se.move([32, 28])
     setVisibility('hidden')
 
-    expect(draft(h)).toEqual([4, 4, 12, 10])
+    expect(h.store.get(resizeDraftAtom)).toBeNull()
 
     se.up([32, 28])
 
-    expect(geometry(h)).toEqual([4, 4, 12, 10])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(geometry(h)).toEqual([4, 4, 8, 8])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-34: a tool switch during a resize keeps it today, and the up commits', () => {
+  it('S-34: a tool switch during a resize cancels it, then switches', () => {
     const h = setup()
     const se = handle(h, 'se')
 
@@ -423,39 +467,39 @@ describe('Artboard: cancelling a resize', () => {
       switchTool(h.store, 'rect')
     })
 
-    expect(draft(h)).toEqual([4, 4, 12, 10])
+    expect(h.store.get(resizeDraftAtom)).toBeNull()
 
     se.up([32, 28])
 
-    expect(geometry(h)).toEqual([4, 4, 12, 10])
+    expect(geometry(h)).toEqual([4, 4, 8, 8])
+    expect(h.store.get(activeToolAtom)).toBe('rect')
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 })
 
 describe('Artboard: cancelling a pressed handle below the threshold', () => {
-  // Change (§5.10): the target cancels the press, keeps the selection, and ignores the rest.
-  it('S-36: Escape with a handle pressed clears the selection today, which unmounts the handles and drops the press', () => {
+  // Flipped with the resize slice (§5.10): every cancel ends the press, keeps the
+  // selection, and the rest of the pointer is ignored.
+  it('S-36: Escape with a handle pressed cancels the press and keeps the selection', () => {
     const h = setup()
     const se = handle(h, 'se')
 
     se.down(SE)
     pressKey('Escape')
 
-    expect(h.store.get(selectedIdsAtom)).toEqual([])
-    expect(h.container.querySelectorAll('[data-handle-hit]')).toHaveLength(0)
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(h.container.querySelectorAll('[data-handle-hit]')).toHaveLength(8)
 
-    h.move([32, 28])
-    h.frames.flush()
+    se.move([32, 28])
 
     expect(h.store.get(resizeDraftAtom)).toBeNull()
 
-    h.up([32, 28])
+    se.up([32, 28])
 
     expect(geometry(h)).toEqual([4, 4, 8, 8])
-    expect(h.store.get(selectedIdsAtom)).toEqual([])
-    expect(countUndoSteps(h.store)).toBe(1)
-    expect(peekUndo(h.store).selection).toEqual(['a'])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
   it('S-36: pointercancel with a handle pressed commits nothing, and ignores later moves and the up', () => {
@@ -475,7 +519,7 @@ describe('Artboard: cancelling a pressed handle below the threshold', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-36: window blur with a handle pressed keeps the press today, and a later drag resizes', () => {
+  it('S-36: window blur with a handle pressed cancels the press, and a later drag does nothing', () => {
     const h = setup()
     const se = handle(h, 'se')
 
@@ -486,12 +530,13 @@ describe('Artboard: cancelling a pressed handle below the threshold', () => {
     se.move([32, 28])
     se.up([32, 28])
 
-    expect(geometry(h)).toEqual([4, 4, 12, 10])
+    expect(h.store.get(resizeDraftAtom)).toBeNull()
+    expect(geometry(h)).toEqual([4, 4, 8, 8])
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-36: a hidden tab with a handle pressed keeps the press today, and a later drag resizes', () => {
+  it('S-36: a hidden tab with a handle pressed cancels the press, and a later drag does nothing', () => {
     const h = setup()
     const se = handle(h, 'se')
 
@@ -500,8 +545,10 @@ describe('Artboard: cancelling a pressed handle below the threshold', () => {
     se.move([32, 28])
     se.up([32, 28])
 
-    expect(geometry(h)).toEqual([4, 4, 12, 10])
-    expect(countUndoSteps(h.store)).toBe(1)
+    expect(h.store.get(resizeDraftAtom)).toBeNull()
+    expect(geometry(h)).toEqual([4, 4, 8, 8])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 })
 
@@ -539,23 +586,34 @@ describe('Artboard: the cursor with Select', () => {
     }
   })
 
-  // Today the handle holds the pointer capture, so its own CSS cursor shows while
-  // pressed and resizing. The target sets it on the Artboard from cursor(state).
-  it('S-37: with a handle pressed and while resizing, the Artboard keeps the default cursor today', () => {
-    const h = setup()
-    const se = handle(h, 'se')
+  // Flipped with the resize slice: the Artboard holds the pointer capture, so the
+  // handle's CSS cursor no longer shows; the Artboard takes it from cursor(state).
+  it.each(HANDLES)(
+    "S-37: with the %s handle pressed and while resizing, the Artboard shows the handle's cursor",
+    (pos) => {
+      const h = setup()
+      const el = hitArea(h, pos)
+      mockCapture(el)
+      const at: [number, number] = [
+        2 * Number(el.getAttribute('cx')),
+        2 * Number(el.getAttribute('cy')),
+      ]
 
-    se.down(SE)
+      h.fire(el, 'pointerdown', at)
 
-    expect(hasCursorClass(h.artboard)).toBe(false)
-    expect(h.artboard.style.cursor).toBe('default')
+      expect(h.artboard.style.cursor).toBe(RESIZE_CURSORS[pos])
 
-    se.move([32, 28])
+      h.fire(el, 'pointermove', [at[0] + 8, at[1] + 8])
+      h.frames.flush()
 
-    expect(hasCursorClass(h.artboard)).toBe(false)
-    expect(h.artboard.style.cursor).toBe('default')
-    expect((hitArea(h, 'se') as SVGElement).style.cursor).toBe('nwse-resize')
-  })
+      expect(h.store.get(resizeDraftAtom)).not.toBeNull()
+      expect(h.artboard.style.cursor).toBe(RESIZE_CURSORS[pos])
+
+      h.fire(el, 'pointerup', [at[0] + 8, at[1] + 8], { buttons: 0 })
+
+      expect(h.artboard.style.cursor).toBe('default')
+    },
+  )
 
   it('S-37: the Artboard keeps the default cursor while moving', () => {
     const h = setup()

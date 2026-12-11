@@ -12,7 +12,6 @@ import {
   activeToolDescriptor,
   cancelActiveTool,
   isDescriptorBusy,
-  owns,
   sendToTool,
 } from './activeTool'
 import { toolStateAtom } from './applyTransition'
@@ -96,20 +95,12 @@ export function attachCanvasDispatcher({
 
   const onPointerDown = (e: PointerEvent) => {
     if (!isCanvasTarget(e.target, artboard, svg)) return
-    if (press && livePress(press.pointerId)) {
-      e.stopPropagation()
-      return
-    }
+    if (press && livePress(press.pointerId)) return
     if (e.button !== 0) return
     const descriptor = activeToolDescriptor(store.get)
     if (!descriptor) return
-    const hit = hitTest(e.target)
-    if (!owns(descriptor.id, hit)) return
-    // Keeps the old resize hook away from an owned press on a handle. Shapes and
-    // empty canvas have no old handler, and their press must reach document
-    // listeners such as the color picker's dismiss (S-08).
-    if (hit.kind === 'handle') e.stopPropagation()
     if (isDescriptorBusy(store.get, descriptor)) return
+    const hit = hitTest(e.target)
 
     const sampler = createGestureSampler(svg, scheduler)
     const origin = pointerInfoOf(e, sampler)
@@ -132,7 +123,6 @@ export function attachCanvasDispatcher({
   const onPointerMove = (e: PointerEvent) => {
     const p = livePress(e.pointerId)
     if (!p) return
-    e.stopPropagation()
     const screen = { x: e.clientX, y: e.clientY }
     p.sampler.schedule(screen, { shift: e.shiftKey, alt: e.altKey }, () => {
       if (livePress(p.pointerId) !== p) return
@@ -148,7 +138,6 @@ export function attachCanvasDispatcher({
   const onPointerUp = (e: PointerEvent) => {
     const p = livePress(e.pointerId)
     if (!p) return
-    e.stopPropagation()
     p.sampler.stop()
     const info = pointerInfoOf(e, p.sampler)
     if (!p.started && screenDistance(p.origin.screen, info.screen) >= p.threshold) {
@@ -161,7 +150,6 @@ export function attachCanvasDispatcher({
   const onPointerCancel = (e: PointerEvent) => {
     const p = livePress(e.pointerId)
     if (!p) return
-    e.stopPropagation()
     send(p, { type: 'cancel', reason: 'pointercancel' })
     endPress()
   }

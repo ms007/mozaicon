@@ -13,6 +13,7 @@ import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
+import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
@@ -90,6 +91,20 @@ describe("the dispatcher's Escape ladder", () => {
       expect(countUndoSteps(store)).toBe(1)
     })
 
+    it('S-34: cancels a resize, keeps the geometry and the selection, writes no entry', () => {
+      const { store, escape } = setup()
+      seedSelection(store, ['s1', 's2'])
+      seedResize(store, { s1: { x: 0, y: 0, width: 10, height: 10 } })
+
+      escape.run()
+
+      expect(store.get(resizeDraftAtom)).toBeNull()
+      expect(store.get(activeIconAtom)).toBe(testDoc)
+      expect(store.get(selectedIdsAtom)).toEqual(['s1', 's2'])
+      expect(store.get(activeToolAtom)).toBe('select')
+      expect(countUndoSteps(store)).toBe(0)
+    })
+
     it('S-19: cancels a move of the selection and keeps the selection', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1'])
@@ -118,19 +133,6 @@ describe("the dispatcher's Escape ladder", () => {
   })
 
   describe('interim rung: a draft of an old hook → cancelGesturesAtom', () => {
-    it('clears resize draft without clearing selection or tool', () => {
-      const { store, escape } = setup()
-      store.set(selectShapesCommand, ['s1', 's2'])
-      switchTool(store, 'rect')
-      store.set(resizeDraftAtom, { s1: { x: 0, y: 0, width: 10, height: 10 } })
-
-      escape.run()
-
-      expect(store.get(resizeDraftAtom)).toBeNull()
-      expect(store.get(selectedIdsAtom)).toEqual(['s1', 's2'])
-      expect(store.get(activeToolAtom)).toBe('rect')
-    })
-
     it('clears marquee draft without clearing selection', () => {
       const { store, escape } = setup()
       store.set(selectShapesCommand, ['s1'])

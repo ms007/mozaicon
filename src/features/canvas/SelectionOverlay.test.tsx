@@ -1,4 +1,3 @@
-import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { SelectionOverlay } from '@/features/canvas/SelectionOverlay'
@@ -20,12 +19,10 @@ const testDoc: Icon = {
   ],
 }
 
-const svgRef = createRef<SVGSVGElement>()
-
 function renderOverlay(seed?: (store: TestStore) => void) {
   return renderWithStore(
     <svg>
-      <SelectionOverlay svgRef={svgRef} />
+      <SelectionOverlay />
     </svg>,
     seed,
   )

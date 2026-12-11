@@ -4,16 +4,21 @@ import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 
 import { type ClickMoveState, reduceClickMove, startShapePress } from './clickMoveFragment'
 import { type MarqueeState, reduceMarquee, startMarqueePress } from './marqueeFragment'
+import {
+  reduceResize,
+  RESIZE_THRESHOLD_PX,
+  resizeCursorOf,
+  type ResizeState,
+  startHandlePress,
+} from './resizeFragment'
 import { stay, to, type Tool } from './types'
 
-export type SelectState = { s: 'idle' } | ClickMoveState | MarqueeState
+export type SelectState = { s: 'idle' } | ClickMoveState | MarqueeState | ResizeState
 
 // Local, not the fragments' idle: selection → move draft → this module is an
 // import cycle, and an imported constant may still be undefined here.
 const SELECT_IDLE: SelectState = { s: 'idle' }
 
-// Presses on a handle stay with the old resize hook until its slice migrates
-// (owns() in the dispatcher never hands them to Select).
 export const selectTool: Tool<SelectState> = {
   id: 'select',
   initial: SELECT_IDLE,
@@ -27,14 +32,19 @@ export const selectTool: Tool<SelectState> = {
           .with({ type: 'down', hit: { kind: 'shape' } }, (e) =>
             to<SelectState>(startShapePress(e, e.hit.id)),
           )
+          .with({ type: 'down', hit: { kind: 'handle' } }, (e) =>
+            to<SelectState>(startHandlePress(e, e.hit.position)),
+          )
           .otherwise(() => stay<SelectState>(st)),
       )
       .with({ s: 'pressing-shape' }, { s: 'moving' }, (st) => reduceClickMove(st, ev, read))
       .with({ s: 'pressing-empty' }, { s: 'marquee' }, (st) => reduceMarquee(st, ev, read))
+      .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => reduceResize(st, ev, read))
       .exhaustive()
   },
   isBusy: (state) => state.s !== 'idle',
   capturesKey: () => false,
-  dragThreshold: () => DRAG_THRESHOLD_PX,
-  cursor: () => 'default',
+  dragThreshold: (state) =>
+    state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,
+  cursor: (state) => resizeCursorOf(state) ?? 'default',
 }

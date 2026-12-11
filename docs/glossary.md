@@ -54,7 +54,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Tools
 
-**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and the Select tool's marquee, click and move; Select's resize still runs on the old hook. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
+**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and every pointer gesture of the Select tool: marquee, click and move, resize. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
 
 **Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, cancel an old hook's gesture draft (interim), switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
@@ -86,7 +86,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Resize Anchor** — The point diametrically opposite the dragged _Resize Handle_; stays fixed during the resize.
 
-**Resize Draft** — Transient per-shape geometry (`Record<id, Rect> | null`) in `resizeDraftAtom`; one `resizeShapeCommand` commits on pointerup. See [`gestures.md`](./gestures.md).
+**Resize Draft** — Transient per-shape geometry (`Record<id, Rect> | null`) in `resizeDraftAtom`, derived from the Select tool's `resizing` state; one `resizeShapeCommand` commits on the `up`, any cancel commits nothing. See [`gestures.md`](./gestures.md).
 
 **Move Set** — The subset of the selection (or of the pending selection) that actually translates in a _Drag-to-Move_: selected ∩ _Selectable Shapes_, frozen at `drag-start`. An empty Move Set keeps the press a press.
 
