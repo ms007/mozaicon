@@ -1,7 +1,7 @@
 import { useSetAtom, useStore } from 'jotai'
 import { useCallback, useRef } from 'react'
 
-import type { DrawTool, ToolCtx, ToolEvent } from '@/features/toolbar/tools/registry'
+import { isCanvasTarget } from '@/features/canvas/input/hitTest'
 import { DRAG_THRESHOLD_PX, screenDistance } from '@/lib/geometry/distance'
 import type { FrameScheduler, GestureSampler } from '@/lib/svg/gestureSampler'
 import { createGestureSampler, rafScheduler } from '@/lib/svg/gestureSampler'
@@ -13,41 +13,19 @@ import {
   previewSelectedIdsAtom,
 } from '@/store/atoms/marquee-draft'
 import { selectedIdsAtom } from '@/store/atoms/selection'
-import { activeToolAtom } from '@/store/atoms/tool'
 import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
-
-function makeToolEvent(
-  svg: SVGSVGElement,
-  e: React.PointerEvent,
-  sampler?: GestureSampler | null,
-): ToolEvent {
-  const point = sampler
-    ? sampler.toViewBox({ x: e.clientX, y: e.clientY })
-    : screenToViewBox(svg, e.clientX, e.clientY)
-  return {
-    point,
-    screenPoint: { x: e.clientX, y: e.clientY },
-    modifiers: {
-      shift: e.shiftKey,
-      alt: e.altKey,
-      meta: e.metaKey,
-      ctrl: e.ctrlKey,
-    },
-    pointerId: e.pointerId,
-    buttons: e.buttons,
-  }
-}
 
 export type PointerHandlers<E extends Element = Element> = {
   onPointerDown: (e: React.PointerEvent<E>) => void
   onPointerMove: (e: React.PointerEvent<E>) => void
   onPointerUp: (e: React.PointerEvent<E>) => void
   onPointerCancel: (e: React.PointerEvent<E>) => void
-  onContextMenu: (e: React.MouseEvent) => void
 }
 
+// The marquee of the Select tool until it moves into the dispatcher. Draw
+// tools run through the dispatcher (input/dispatcher.ts).
 export function useToolPointerBridge(
-  tool: DrawTool | undefined,
+  marqueeEnabled: boolean,
   svgRef: React.RefObject<SVGSVGElement | null>,
   scheduler: FrameScheduler = rafScheduler,
 ): PointerHandlers {
@@ -55,116 +33,53 @@ export function useToolPointerBridge(
   const cancelDraft = useSetAtom(cancelDraftAtom)
   const samplerRef = useRef<GestureSampler | null>(null)
 
-  const makeCtx = useCallback(
-    (): ToolCtx => ({
-      store,
-      completeTool: () => {
-        store.set(activeToolAtom, null)
-      },
-    }),
-    [store],
-  )
-
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (e.button !== 0) return
+      if (!marqueeEnabled || e.button !== 0) return
       const svg = svgRef.current
-      if (!svg) return
+      if (!svg || !isCanvasTarget(e.target, e.currentTarget, svg)) return
 
       samplerRef.current?.stop()
       const sampler = createGestureSampler(svg, scheduler)
       samplerRef.current = sampler
 
-      if (!tool) {
-        const vb = sampler.toViewBox({ x: e.clientX, y: e.clientY })
-        const draft: MarqueeDraft = {
-          pointerId: e.pointerId,
-          startScreen: { x: e.clientX, y: e.clientY },
-          startViewBox: vb,
-          current: vb,
-          additive: e.shiftKey,
-          baseSelection: e.shiftKey ? store.get(selectedIdsAtom) : [],
-        }
-        store.set(marqueeDraftAtom, draft)
-        e.currentTarget.setPointerCapture(e.pointerId)
-        return
+      const vb = sampler.toViewBox({ x: e.clientX, y: e.clientY })
+      const draft: MarqueeDraft = {
+        pointerId: e.pointerId,
+        startScreen: { x: e.clientX, y: e.clientY },
+        startViewBox: vb,
+        current: vb,
+        additive: e.shiftKey,
+        baseSelection: e.shiftKey ? store.get(selectedIdsAtom) : [],
       }
-
+      store.set(marqueeDraftAtom, draft)
       e.currentTarget.setPointerCapture(e.pointerId)
-      tool.onPointerDown(makeCtx(), makeToolEvent(svg, e, sampler))
     },
-    [tool, store, svgRef, scheduler, makeCtx],
+    [marqueeEnabled, store, svgRef, scheduler],
   )
-
-  const latestMoveRef = useRef<{
-    meta: boolean
-    ctrl: boolean
-    pointerId: number
-    buttons: number
-    screenX: number
-    screenY: number
-  } | null>(null)
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       const sampler = samplerRef.current
-      if (!tool) {
-        const draft = store.get(marqueeDraftAtom)
-        if (!draft || !sampler) return
-        sampler.schedule(
-          { x: e.clientX, y: e.clientY },
-          { shift: e.shiftKey, alt: e.altKey },
-          (sample) => {
-            const currentDraft = store.get(marqueeDraftAtom)
-            if (!currentDraft) return
-            if (
-              sample.point.x === currentDraft.current.x &&
-              sample.point.y === currentDraft.current.y
-            )
-              return
-            store.set(marqueeDraftAtom, { ...currentDraft, current: sample.point })
-          },
-        )
-        return
-      }
-      if (tool.shouldHandlePointerMove && !tool.shouldHandlePointerMove(makeCtx())) return
-      if (!sampler) {
-        const svg = svgRef.current
-        if (!svg) return
-        tool.onPointerMove(makeCtx(), makeToolEvent(svg, e))
-        return
-      }
-      latestMoveRef.current = {
-        meta: e.metaKey,
-        ctrl: e.ctrlKey,
-        pointerId: e.pointerId,
-        buttons: e.buttons,
-        screenX: e.clientX,
-        screenY: e.clientY,
-      }
+      if (!marqueeEnabled) return
+      const draft = store.get(marqueeDraftAtom)
+      if (!draft || !sampler) return
       sampler.schedule(
         { x: e.clientX, y: e.clientY },
         { shift: e.shiftKey, alt: e.altKey },
         (sample) => {
-          const extra = latestMoveRef.current
-          if (!extra) return
-          const event: ToolEvent = {
-            point: sample.point,
-            screenPoint: { x: extra.screenX, y: extra.screenY },
-            modifiers: {
-              shift: sample.modifiers.shift,
-              alt: sample.modifiers.alt,
-              meta: extra.meta,
-              ctrl: extra.ctrl,
-            },
-            pointerId: extra.pointerId,
-            buttons: extra.buttons,
-          }
-          tool.onPointerMove(makeCtx(), event)
+          const currentDraft = store.get(marqueeDraftAtom)
+          if (!currentDraft) return
+          if (
+            sample.point.x === currentDraft.current.x &&
+            sample.point.y === currentDraft.current.y
+          )
+            return
+          store.set(marqueeDraftAtom, { ...currentDraft, current: sample.point })
         },
       )
     },
-    [tool, store, svgRef, makeCtx],
+    [marqueeEnabled, store],
   )
 
   const handlePointerUp = useCallback(
@@ -175,28 +90,25 @@ export function useToolPointerBridge(
       try {
         if (!svg) return
         if (sampler) sampler.stop()
+        if (!marqueeEnabled) return
 
-        if (!tool) {
-          const draft = store.get(marqueeDraftAtom)
-          if (!draft) return
-          const dist = screenDistance(draft.startScreen, { x: e.clientX, y: e.clientY })
-          if (dist < DRAG_THRESHOLD_PX) {
-            store.set(marqueeDraftAtom, null)
-            if (!draft.additive) {
-              store.set(clearSelectionCommand, undefined)
-            }
-          } else {
-            const releasePoint = sampler
-              ? sampler.toViewBox({ x: e.clientX, y: e.clientY })
-              : screenToViewBox(svg, e.clientX, e.clientY)
-            store.set(marqueeDraftAtom, { ...draft, current: releasePoint })
-            const ids = store.get(previewSelectedIdsAtom)
-            store.set(marqueeDraftAtom, null)
-            store.set(selectShapesCommand, ids)
+        const draft = store.get(marqueeDraftAtom)
+        if (!draft) return
+        const dist = screenDistance(draft.startScreen, { x: e.clientX, y: e.clientY })
+        if (dist < DRAG_THRESHOLD_PX) {
+          store.set(marqueeDraftAtom, null)
+          if (!draft.additive) {
+            store.set(clearSelectionCommand, undefined)
           }
-          return
+        } else {
+          const releasePoint = sampler
+            ? sampler.toViewBox({ x: e.clientX, y: e.clientY })
+            : screenToViewBox(svg, e.clientX, e.clientY)
+          store.set(marqueeDraftAtom, { ...draft, current: releasePoint })
+          const ids = store.get(previewSelectedIdsAtom)
+          store.set(marqueeDraftAtom, null)
+          store.set(selectShapesCommand, ids)
         }
-        tool.onPointerUp(makeCtx(), makeToolEvent(svg, e, sampler))
       } finally {
         samplerRef.current = null
         if (target.hasPointerCapture(e.pointerId)) {
@@ -204,7 +116,7 @@ export function useToolPointerBridge(
         }
       }
     },
-    [tool, store, svgRef, makeCtx],
+    [marqueeEnabled, store, svgRef],
   )
 
   const handlePointerCancel = useCallback(
@@ -222,20 +134,10 @@ export function useToolPointerBridge(
     [cancelDraft],
   )
 
-  const handleContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (tool?.shouldHandlePointerMove?.(makeCtx())) {
-        e.preventDefault()
-      }
-    },
-    [tool, makeCtx],
-  )
-
   return {
     onPointerDown: handlePointerDown,
     onPointerMove: handlePointerMove,
     onPointerUp: handlePointerUp,
     onPointerCancel: handlePointerCancel,
-    onContextMenu: handleContextMenu,
   }
 }

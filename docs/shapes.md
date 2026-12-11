@@ -187,7 +187,6 @@ Tools live in `src/features/toolbar/tools/<name>.ts` and produce new shapes on t
 Any tool whose interaction model is "press → drag → release to commit a shape" uses the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. It returns a tool **reducer** (`Tool<DrawState>` plus a derived `draftAtom`) built around the draw fragment: states, thresholds, the derived draft, the commit and the cancel rule are documented in [`tools.md`](./tools.md) § Draw. New tools only provide a `DragToolConfig` with:
 
 - **`toolId`** — the tool's `ToolId` (e.g. `'rect'`, `'ellipse'`)
-- **`cursorClass`** — CSS cursor class the old pointer bridge applies while the tool is active
 - **`geometryFromDrag`** — pure function mapping `(start, end, modifiers)` to shape geometry
 - **`clickFallbackGeometry`** — default geometry for a click (no drag)
 - **`geometryEquals`** — equality check that keeps the derived draft stable while the geometry does not change
@@ -195,17 +194,17 @@ Any tool whose interaction model is "press → drag → release to commit a shap
 
 See `src/features/toolbar/tools/rect.ts` for a reference consumer (`rectConfig`, `rectTool`). The reducer's tests (`createDragTool.test.ts`) cover every edge of the draw fragment.
 
-**Migration seam.** The app still draws through the closure version, `createClosureDragTool` in `closureDragTool.ts` (`rectDrawTool`), which implements the old `DrawTool`/`ToolCtx` interface for `useToolPointerBridge` and writes `draftShapeAtom`. It takes the same config and goes when the Canvas Input Dispatcher drives the reducer. The event model, the tool contract and the cancel triggers of the target are in [`tools.md`](./tools.md).
+The Canvas Input Dispatcher feeds the reducer from the DOM: it hit-tests, applies the drag threshold, throttles moves and sends the cancels; the tool sets its cursor through `cursor(state)` and never learns whether it is one-shot (its `ToolDescriptor.mode` decides). The event model, the tool contract, the dispatcher and the cancel sources are in [`tools.md`](./tools.md).
 
 ### Modifiers
 
-Drag-to-Draw tools observe modifiers on every `pointermove`:
+Drag-to-Draw tools read the modifiers of every pointer frame (`drag`) and of the release (`up`):
 
 - **Shift** — constrain proportions (rect → square, line → 0/45/90).
 - **Alt** — anchor at the center: down-point becomes the center, drag distance is the half-extent on each axis.
 - **Shift + Alt** — combine (square from center).
 
-Modifiers are re-evaluated each move; toggling mid-drag updates the draft live. Click-fallback ignores modifiers.
+Modifiers are re-evaluated on the next pointer frame; a modifier change without pointer motion does nothing. Click-fallback ignores modifiers.
 
 ### `geometryFromDrag`
 
@@ -248,7 +247,7 @@ export function geometryFromDrag(
 
 ### Draft rendering
 
-`<DraftLayer>` in `src/features/canvas/` reads `draftShapeAtom` and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
+`<DraftLayer>` in `src/features/canvas/` reads the draw tool's derived draft (`drawToolDraftAtom`, over `rectTool.draftAtom`) and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
 
 ### Tools that aren't drag-based
 

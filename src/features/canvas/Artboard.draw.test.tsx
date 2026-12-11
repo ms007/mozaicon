@@ -1,7 +1,9 @@
 import { act } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { draftShapeAtom } from '@/store/atoms/draft'
+import { switchTool } from '@/features/canvas/input/activeTool'
+import { drawToolDraftAtom as draftShapeAtom } from '@/store/atoms/gestures/drawTool'
+import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
@@ -206,19 +208,27 @@ describe('Artboard: drawing with the Rect tool', () => {
     expect(h.store.get(activeToolAtom)).toBeNull()
   })
 
-  // Change (§5.10): the target cancels the press and keeps the tool active.
-  it('R-09: Escape while pressing switches to Select today and commits nothing', () => {
+  // Changed (§5.10): Escape cancels the press below the threshold and keeps the tool.
+  it('R-09: Escape while pressing cancels the press and keeps the tool, a second Escape switches to Select', () => {
     const h = setup()
 
     h.down([20, 20])
     pressKey('Escape')
 
-    expect(h.store.get(activeToolAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('rect')
 
-    h.up([20, 20])
+    h.move([80, 60])
+    h.frames.flush()
+    h.up([80, 60])
 
+    expect(h.store.get(draftShapeAtom)).toBeNull()
     expect(addedShapes(h)).toEqual([])
     expect(countUndoSteps(h.store)).toBe(0)
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+
+    pressKey('Escape')
+
+    expect(h.store.get(activeToolAtom)).toBeNull()
   })
 
   it('R-10: pointercancel while drawing drops the draft and commits nothing', () => {
@@ -271,7 +281,7 @@ describe('Artboard: drawing with the Rect tool', () => {
     h.move([80, 60])
     h.frames.flush()
     act(() => {
-      h.store.set(activeToolAtom, null)
+      switchTool(h.store, null)
     })
 
     expect(h.store.get(draftShapeAtom)).toBeNull()
@@ -288,7 +298,7 @@ describe('Artboard: drawing with the Rect tool', () => {
 
     h.down([20, 20])
     act(() => {
-      h.store.set(activeToolAtom, null)
+      switchTool(h.store, null)
     })
     h.up([20, 20])
 
@@ -363,25 +373,71 @@ describe('Artboard: drawing with the Rect tool', () => {
     expect(h.fire(h.artboard, 'contextmenu', [80, 60]).defaultPrevented).toBe(false)
   })
 
-  // Change (§5.10, O1): the target draws on a press over a shape.
-  it('R-14: with Rect active, a press on a shape selects it today instead of drawing', () => {
+  // Changed (§5.10, O1): a press over a shape draws like a press on empty canvas.
+  it('R-14: with Rect active, a press on a shape draws', () => {
     const h = setup('rect', [existing])
     const shapeEl = h.shapeElements().at(0)
     if (!shapeEl) throw new Error('shape element not rendered')
 
     h.fire(shapeEl, 'pointerdown', [4, 4])
 
-    expect(h.capture.setCapture).not.toHaveBeenCalled()
+    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
 
     h.fire(shapeEl, 'pointerup', [4, 4], { buttons: 0 })
 
-    expect(addedShapes(h, [existing])).toEqual([])
-    expect(h.store.get(selectedIdsAtom)).toEqual(['r1'])
-    expect(h.store.get(activeToolAtom)).toBe('rect')
+    const added = addedShapes(h, [existing])
+    expect(added).toEqual([
+      expect.objectContaining({ type: 'rect', x: 2, y: 2, width: 4, height: 4 }),
+    ])
+    expect(h.store.get(selectedIdsAtom)).toEqual([added[0]?.id])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
+
+  it('R-14: with Rect active, a drag that starts on a shape draws and moves nothing', () => {
+    const h = setup('rect', [existing])
+    const shapeEl = h.shapeElements().at(0)
+    if (!shapeEl) throw new Error('shape element not rendered')
+
+    h.fire(shapeEl, 'pointerdown', [4, 4])
+    h.move([44, 24])
+    h.frames.flush()
+
+    expect(h.store.get(moveDraftAtom)).toBeNull()
+    expect(h.store.get(draftShapeAtom)).toMatchObject({ x: 2, y: 2, width: 20, height: 10 })
+
+    h.up([44, 24])
+
+    expect(h.store.get(activeIconAtom).shapes[0]).toEqual(existing)
+    expect(addedShapes(h, [existing])).toEqual([
+      expect.objectContaining({ x: 2, y: 2, width: 20, height: 10 }),
+    ])
   })
 })
 
 describe('Artboard: cross-cutting rules for drawing', () => {
+  it('G-07: a press on chrome inside the Artboard gets no capture, no event and no stop', () => {
+    const h = setup()
+    const chrome = document.createElement('button')
+    h.artboard.appendChild(chrome)
+    const reachedDocument = vi.fn()
+    document.addEventListener('pointerdown', reachedDocument)
+    onTestFinished(() => {
+      document.removeEventListener('pointerdown', reachedDocument)
+      chrome.remove()
+    })
+
+    h.fire(chrome, 'pointerdown', [20, 20])
+    h.move([80, 60])
+    h.frames.flush()
+    h.fire(chrome, 'pointerup', [80, 60], { buttons: 0 })
+
+    expect(h.capture.setCapture).not.toHaveBeenCalled()
+    expect(reachedDocument).toHaveBeenCalledOnce()
+    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(addedShapes(h)).toEqual([])
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+  })
+
   it('G-03: drag reaches the tool at most once per animation frame', () => {
     const h = setup()
 
@@ -415,13 +471,13 @@ describe('Artboard: cross-cutting rules for drawing', () => {
   it('G-04: the canvas cursor is the crosshair with Rect active', () => {
     const h = setup()
 
-    expect(h.artboard).toHaveClass('cursor-crosshair')
+    expect(h.artboard).toHaveStyle({ cursor: 'crosshair' })
   })
 
   it('G-04: the canvas has no tool cursor with Select active', () => {
     const h = setup(null)
 
-    expect(h.artboard).not.toHaveClass('cursor-crosshair')
+    expect(h.artboard.style.cursor).toBe('')
   })
 
   it('G-06: a second pointer does not end or restart a draw', () => {
@@ -440,9 +496,9 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     expect(addedShapes(h)).toEqual([])
   })
 
-  // Not listed in §5.10: the bridge's pointercancel does not check the pointerId,
-  // so a second pointer's cancel ends the draw today. The dispatcher (G-06) ignores it.
-  it("G-06: a second pointer's pointercancel cancels the draw today", () => {
+  // Changed: the old bridge's pointercancel did not check the pointerId, so a
+  // second pointer's cancel ended the draw. The dispatcher filters it (G-06).
+  it("G-06: a second pointer's pointercancel does not cancel the draw", () => {
     const h = setup()
 
     h.down([20, 20])
@@ -451,11 +507,11 @@ describe('Artboard: cross-cutting rules for drawing', () => {
     h.down([100, 100], { pointerId: 7 })
     h.cancel({ pointerId: 7 })
 
-    expect(h.store.get(draftShapeAtom)).toBeNull()
+    expect(h.store.get(draftShapeAtom)).not.toBeNull()
 
     h.up([80, 60])
 
-    expect(addedShapes(h)).toEqual([])
+    expect(addedShapes(h)).toEqual([expect.objectContaining({ width: 30, height: 20 })])
   })
 
   // Change (§5.10): blur and a hidden tab cancel the draw in the target.

@@ -1,5 +1,6 @@
 import type { createStore } from 'jotai'
 
+import { cancelActiveTool, switchTool } from '@/features/canvas/input/activeTool'
 import type { ShortcutBinding } from '@/features/shortcuts/registry'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import {
@@ -25,6 +26,7 @@ export function createCanvasBindings(store: ReturnType<typeof createStore>): Sho
       label: 'Cancel / deselect',
       hint: 'Esc',
       run: () => {
+        if (cancelActiveTool(store, 'escape')) return
         if (store.get(anyGestureDraftActiveAtom)) {
           const pendingSelection = store.get(moveDraftAtom)?.selection
           store.set(cancelDraftAtom)
@@ -32,7 +34,7 @@ export function createCanvasBindings(store: ReturnType<typeof createStore>): Sho
           return
         }
         if (store.get(activeToolAtom) !== null) {
-          store.set(activeToolAtom, null)
+          switchTool(store, null)
           return
         }
         if (store.get(selectedIdsAtom).length > 0) {

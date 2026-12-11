@@ -29,7 +29,7 @@ Implement the new shape type following every step in `docs/shapes.md`. Each capa
 4. Translate handler in `src/lib/geometry/translate.ts`
 5. Scale handler in `src/lib/geometry/scale.ts`
 6. Properties UI in `src/features/properties/` (follow the existing flat Section + Control + `preview*`/`commit*` pattern, e.g. `CornersSection.tsx`)
-7. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `index.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. Full `DrawTool` contract → `docs/shapes.md` § Drawing Tools.
+7. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) with its `ToolId` added to `tools/types.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. The `Tool` contract (reducer, transitions, cursor, threshold) → `docs/tools.md`; the factory config → `docs/shapes.md` § Drawing Tools.
 8. Tests for: schema validation (`src/types/shapes.test.ts`), bbox correctness (`src/lib/svg/bbox/`), translate + scale invariants (`src/lib/geometry/`), element-tree output (`src/lib/svg/shapeElement.test.ts`)
 
 ## Rules

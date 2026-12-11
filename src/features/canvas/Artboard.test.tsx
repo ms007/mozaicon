@@ -58,7 +58,7 @@ describe('Artboard', () => {
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper.classList.contains('cursor-crosshair')).toBe(false)
+    expect(wrapper.style.cursor).toBe('')
   })
 
   it('applies crosshair cursor when a draw tool is active', () => {
@@ -68,7 +68,7 @@ describe('Artboard', () => {
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper.classList.contains('cursor-crosshair')).toBe(true)
+    expect(wrapper).toHaveStyle({ cursor: 'crosshair' })
   })
 
   it('keeps the default cursor during a move', () => {
@@ -80,7 +80,7 @@ describe('Artboard', () => {
     expect(getArtboardDiv(container)).not.toHaveClass('cursor-move')
   })
 
-  it('keeps the tool cursorClass during a move', () => {
+  it('keeps the tool cursor during a move', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
       store.set(activeToolAtom, 'rect')
@@ -88,7 +88,7 @@ describe('Artboard', () => {
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper).toHaveClass('cursor-crosshair')
+    expect(wrapper).toHaveStyle({ cursor: 'crosshair' })
     expect(wrapper).not.toHaveClass('cursor-move')
   })
 

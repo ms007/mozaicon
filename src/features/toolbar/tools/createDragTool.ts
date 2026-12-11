@@ -17,7 +17,6 @@ import { stay, to, type Tool, type ToolId, type Transition } from './types'
 
 export type DragToolConfig<G> = {
   toolId: ToolId
-  cursorClass: string
   geometryFromDrag: (start: Vec2, end: Vec2, modifiers: Modifiers) => G
   clickFallbackGeometry: (point: Vec2) => G
   geometryEquals: (a: G, b: G) => boolean

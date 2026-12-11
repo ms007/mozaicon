@@ -2,7 +2,7 @@
 
 How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
 
-**Status.** The contract, the transition applier and the draw fragment exist (`createDragTool` builds the Rect reducer). The app still runs on the old path: `useToolPointerBridge` drives the closure version `createClosureDragTool` (`closureDragTool.ts`) through `DrawTool`/`ToolCtx` (see [`shapes.md`](./shapes.md) § Drawing Tools). The Canvas Input Dispatcher, which will feed the reducers from the DOM, lands with the next slice and deletes the closure version.
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer). Select is not a tool yet (`activeToolAtom === null`): its marquee runs on `useToolPointerBridge`, click/move on `useShapeInteraction` and resize on `useResizeGesture`, and `owns()` keeps the two paths apart.
 
 The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
 
@@ -38,6 +38,37 @@ type CanvasEvent =
 - A modifier change without pointer motion produces no event: Shift and Alt take effect on the next pointer frame.
 - Escape never arrives as a key, only as `cancel('escape')`. Every cancel reason means the same thing: leave the busy state. The reason is for logs and tests.
 
+## Canvas Input Dispatcher (`src/features/canvas/input/`)
+
+`attachCanvasDispatcher` (`dispatcher.ts`), mounted by `useCanvasDispatcher` in the Artboard, is the entry for pointer input on the canvas. It turns DOM events into `CanvasEvent`s for the active tool and applies the returned transitions through `sendToTool` (`activeTool.ts`).
+
+- **What is canvas.** A press counts only when `isCanvasTarget(target)` holds (`hitTest.ts`): the target is the Artboard `div` itself (the padding ring) or lies inside the `<svg>`. Any other press inside the Artboard is chrome: no capture, no event, no stop (G-07). See [`canvas-chrome.md`](./canvas-chrome.md).
+- **Pointer.** `pointerdown`, `pointermove`, `pointerup` and `pointercancel` are listened for in the capture phase on the Artboard. A press takes pointer capture on the Artboard and tracks one `pointerId` and the primary button; other pointers are ignored until it ends (R-12, G-06).
+- **Hit-test.** At the `down`, `target.closest('[data-hit]')`: `data-hit="shape"` + `data-id` on each shape's `<g>` (`ShapeRenderer`), `data-hit="handle"` + `data-handle-hit` on the handle hit area (`ResizeHandles`), nothing means `empty`. Paint order gives the priority handle > shape > empty.
+- **Threshold.** After the `down` transition the dispatcher reads `dragThreshold(state)` and sends `drag-start` once the pointer is that far (screen px, Euclidean) from the `down`. A release past it before any frame sends `drag-start` at the release point, then `up`. `up.wasDrag` tells click from drag.
+- **Sampler.** `pointermove` goes through a Gesture Sampler on the injected `FrameScheduler` (`requestAnimationFrame` in the app): at most one `drag-start`/`drag` per frame, with the latest point and modifiers, and the CTM cached at the `down`. The `up` uses the exact release point.
+- **Cancel sources.** `pointercancel` sends `cancel('pointercancel')`; `switchTool` sends `cancel('deactivate')`; Escape sends `cancel('escape')` (below). After any cancel the rest of that pointer's events are dropped and the capture is released: before each event the dispatcher checks that the tool that took the press is still active and busy. Window blur, a hidden tab and `lostpointercapture` are not cancel sources yet; they come with the second half of the dispatcher ticket.
+- **`contextmenu`** on the Artboard is prevented while the active tool is busy (R-13).
+- **Cursor.** `canvasCursorAtom` is `cursor(state)` of the active tool, set inline on the Artboard (G-04). Unset while Select is active.
+- **One-shot.** `sendToTool` passes `oneShot` from the `ToolDescriptor`; when the applier reports `completed` (the active icon changed), it calls `switchTool(store, null)` (R-07, R-08).
+
+### Ownership seam (`owns`)
+
+While Select's gestures still run on the old hooks, `owns(toolId, hit)` decides which path takes a press: Rect owns every hit, Select owns none. For an owned press the dispatcher calls `stopPropagation()` in the capture phase, so no React handler of a shape, a handle or the bridge sees it (R-14: a press on a shape draws). An unowned press passes through untouched. Each Select slice widens the predicate; the resize slice deletes it together with the stop.
+
+### Switching tools
+
+`switchTool(store, id)` (`activeTool.ts`) sends `cancel('deactivate')` to a busy tool, then writes `activeToolAtom`. The toolbar, the tool hotkeys, one-shot and the Escape ladder call only `switchTool` (I10). `null` is Select until Select becomes a tool.
+
+### Escape Ladder
+
+`canvas.escape` (`canvas/bindings.ts`) walks the rungs and stops at the first match:
+
+1. The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A Rect press below the threshold included: the press ends, the tool stays active (R-09).
+2. Interim: a written draft of an old hook is live → `cancelGesturesAtom` (plus the move's pending selection).
+3. A tool other than Select is active → `switchTool(store, null)`.
+4. The selection is not empty → `clearSelectionCommand`.
+
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
 
 ```ts
@@ -72,7 +103,7 @@ Each tool owns one typed state atom, created lazily per tool object: `toolStateA
 - `applyTransition(store, tool, transition, { oneShot })` writes the state **first**, then applies the commits **in list order**, then runs the **one-shot compare**: it returns `{ completed: true }` when `oneShot` is set and `activeIconAtom` holds a different reference than before the transition. Writing the state first means a transition into `idle` has already cleared its derived draft, and with it the command freeze, before its own commit runs. A `stay` with the same object stores nothing.
 - `sendToolEvent(store, tool, ev, options)` reduces from the stored state with `read = store.get` and applies the result.
 
-The one-shot compare is the predicate `createCommand` already computes, lifted to a transition: a no-op, frozen or redo-protected commit keeps the reference, so a one-shot tool stays active (R-08). Until the dispatcher lands nobody acts on `completed`.
+The one-shot compare is the predicate `createCommand` already computes, lifted to a transition: a no-op, frozen or redo-protected commit keeps the reference, so a one-shot tool stays active (R-08). The dispatcher acts on `completed` by switching to Select.
 
 ## Derived Drafts
 

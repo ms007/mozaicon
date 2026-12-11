@@ -1,0 +1,177 @@
+import type { ToolDescriptor } from '@/features/toolbar/registry'
+import type { JotaiStore } from '@/features/toolbar/tools/registry'
+import { screenDistance } from '@/lib/geometry/distance'
+import {
+  createGestureSampler,
+  type FrameScheduler,
+  type GestureSampler,
+} from '@/lib/svg/gestureSampler'
+import { activeToolAtom } from '@/store/atoms/tool'
+
+import { activeToolDescriptor, isDescriptorBusy, owns, sendToTool } from './activeTool'
+import { toolStateAtom } from './applyTransition'
+import type { CanvasEvent, Hit, PointerInfo } from './events'
+import { hitTest, isCanvasTarget } from './hitTest'
+
+export type CanvasDispatcherOptions = {
+  store: JotaiStore
+  artboard: HTMLElement
+  svg: SVGSVGElement
+  scheduler: FrameScheduler
+}
+
+type Press = {
+  descriptor: ToolDescriptor
+  pointerId: number
+  origin: PointerInfo
+  hit: Hit
+  threshold: number
+  started: boolean
+  sampler: GestureSampler
+}
+
+function pointerInfoOf(e: PointerEvent, sampler: GestureSampler): PointerInfo {
+  const screen = { x: e.clientX, y: e.clientY }
+  return {
+    point: sampler.toViewBox(screen),
+    screen,
+    mods: { shift: e.shiftKey, alt: e.altKey, meta: e.metaKey, ctrl: e.ctrlKey },
+    pointerId: e.pointerId,
+  }
+}
+
+// The Canvas Input Dispatcher (docs/tools.md): the one entry for pointer input
+// on the canvas. Returns the function that detaches its listeners.
+export function attachCanvasDispatcher({
+  store,
+  artboard,
+  svg,
+  scheduler,
+}: CanvasDispatcherOptions): () => void {
+  let press: Press | null = null
+
+  const send = (p: Press, ev: CanvasEvent) => {
+    sendToTool(store, p.descriptor, ev)
+  }
+
+  const endPress = () => {
+    if (!press) return
+    press.sampler.stop()
+    if (artboard.hasPointerCapture(press.pointerId)) {
+      artboard.releasePointerCapture(press.pointerId)
+    }
+    press = null
+  }
+
+  // A cancel from outside (Escape, switchTool) leaves the tool idle or
+  // switches it; the rest of that pointer's events are dropped.
+  const livePress = (pointerId: number): Press | null => {
+    const p = press
+    if (p?.pointerId !== pointerId) return null
+    const alive =
+      store.get(activeToolAtom) === p.descriptor.id && isDescriptorBusy(store.get, p.descriptor)
+    if (!alive) {
+      endPress()
+      return null
+    }
+    return p
+  }
+
+  const startDrag = (p: Press, info: PointerInfo) => {
+    p.started = true
+    send(p, { type: 'drag-start', origin: p.origin, hit: p.hit, ...info })
+  }
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (!isCanvasTarget(e.target, artboard, svg)) return
+    if (press && livePress(press.pointerId)) {
+      e.stopPropagation()
+      return
+    }
+    if (e.button !== 0) return
+    const descriptor = activeToolDescriptor(store.get)
+    if (!descriptor) return
+    const hit = hitTest(e.target)
+    if (!owns(descriptor.id, hit)) return
+    e.stopPropagation()
+    if (isDescriptorBusy(store.get, descriptor)) return
+
+    const sampler = createGestureSampler(svg, scheduler)
+    const origin = pointerInfoOf(e, sampler)
+    artboard.setPointerCapture(e.pointerId)
+    const p: Press = {
+      descriptor,
+      pointerId: e.pointerId,
+      origin,
+      hit,
+      threshold: 0,
+      started: false,
+      sampler,
+    }
+    press = p
+    send(p, { type: 'down', hit, ...origin })
+    if (!livePress(e.pointerId)) return
+    p.threshold = descriptor.tool.dragThreshold(store.get(toolStateAtom(descriptor.tool)))
+  }
+
+  const onPointerMove = (e: PointerEvent) => {
+    const p = livePress(e.pointerId)
+    if (!p) return
+    e.stopPropagation()
+    const screen = { x: e.clientX, y: e.clientY }
+    p.sampler.schedule(screen, { shift: e.shiftKey, alt: e.altKey }, () => {
+      if (livePress(p.pointerId) !== p) return
+      const info = pointerInfoOf(e, p.sampler)
+      if (p.started) {
+        send(p, { type: 'drag', ...info })
+      } else if (screenDistance(p.origin.screen, info.screen) >= p.threshold) {
+        startDrag(p, info)
+      }
+    })
+  }
+
+  const onPointerUp = (e: PointerEvent) => {
+    const p = livePress(e.pointerId)
+    if (!p) return
+    e.stopPropagation()
+    p.sampler.stop()
+    const info = pointerInfoOf(e, p.sampler)
+    if (!p.started && screenDistance(p.origin.screen, info.screen) >= p.threshold) {
+      startDrag(p, info)
+    }
+    if (livePress(p.pointerId) === p) send(p, { type: 'up', wasDrag: p.started, ...info })
+    endPress()
+  }
+
+  const onPointerCancel = (e: PointerEvent) => {
+    const p = livePress(e.pointerId)
+    if (!p) return
+    e.stopPropagation()
+    send(p, { type: 'cancel', reason: 'pointercancel' })
+    endPress()
+  }
+
+  const onContextMenu = (e: MouseEvent) => {
+    const descriptor = activeToolDescriptor(store.get)
+    if (descriptor && isDescriptorBusy(store.get, descriptor)) e.preventDefault()
+  }
+
+  const listeners = [
+    ['pointerdown', onPointerDown],
+    ['pointermove', onPointerMove],
+    ['pointerup', onPointerUp],
+    ['pointercancel', onPointerCancel],
+  ] as const
+  for (const [type, listener] of listeners) {
+    artboard.addEventListener(type, listener, { capture: true })
+  }
+  artboard.addEventListener('contextmenu', onContextMenu)
+
+  return () => {
+    endPress()
+    for (const [type, listener] of listeners) {
+      artboard.removeEventListener(type, listener, { capture: true })
+    }
+    artboard.removeEventListener('contextmenu', onContextMenu)
+  }
+}

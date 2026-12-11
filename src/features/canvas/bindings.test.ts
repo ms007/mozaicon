@@ -1,6 +1,8 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { sendToolEvent, toolStateAtom } from '@/features/canvas/input/applyTransition'
+import { rectTool } from '@/features/toolbar/tools/rect'
 import { draftShapeAtom } from '@/store/atoms/draft'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
@@ -13,6 +15,7 @@ import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
+import { down, dragStart } from '@/test/toolEvents'
 
 import { createCanvasBindings } from './bindings'
 
@@ -31,6 +34,36 @@ function setup() {
 }
 
 describe('canvas Escape priority ladder', () => {
+  describe('rung 1: a busy tool → cancel(escape), nothing else', () => {
+    it('cancels a Rect press below the threshold and keeps the tool and the selection', () => {
+      const { store, escape } = setup()
+      store.set(selectShapesCommand, ['s1'])
+      store.set(activeToolAtom, 'rect')
+      sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
+      const steps = countUndoSteps(store)
+
+      escape.run()
+
+      expect(store.get(toolStateAtom(rectTool))).toEqual({ s: 'idle' })
+      expect(store.get(activeToolAtom)).toBe('rect')
+      expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+      expect(countUndoSteps(store)).toBe(steps)
+    })
+
+    it('cancels a Rect draw and leaves the shapes as they were', () => {
+      const { store, escape } = setup()
+      store.set(activeToolAtom, 'rect')
+      sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
+      sendToolEvent(store, rectTool, dragStart([1, 1], [8, 8]), { oneShot: true })
+
+      escape.run()
+
+      expect(store.get(toolStateAtom(rectTool))).toEqual({ s: 'idle' })
+      expect(store.get(activeIconAtom)).toEqual(testDoc)
+      expect(store.get(activeToolAtom)).toBe('rect')
+    })
+  })
+
   describe('tier 1: active gesture → cancelDraftAtom', () => {
     it('clears resize draft without clearing selection or tool', () => {
       const { store, escape } = setup()

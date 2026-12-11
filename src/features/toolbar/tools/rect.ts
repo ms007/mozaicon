@@ -1,7 +1,6 @@
 import type { Rect } from '@/lib/geometry/rect'
 import type { Vec2 } from '@/lib/geometry/vec2'
 
-import { createClosureDragTool } from './closureDragTool'
 import { createDragTool, type DragToolConfig } from './createDragTool'
 import type { Modifiers } from './registry'
 
@@ -36,7 +35,6 @@ export function geometryFromDrag(start: Vec2, end: Vec2, modifiers: Modifiers): 
 
 export const rectConfig: DragToolConfig<Rect> = {
   toolId: 'rect',
-  cursorClass: 'cursor-crosshair',
   geometryFromDrag,
   clickFallbackGeometry: (point) => ({
     x: point.x,
@@ -54,5 +52,3 @@ export const rectConfig: DragToolConfig<Rect> = {
 }
 
 export const rectTool = createDragTool(rectConfig)
-
-export const rectDrawTool = createClosureDragTool(rectConfig)

@@ -89,9 +89,10 @@ What a sub-threshold pointer down/up does instead of the gesture:
 
 `Escape` is a priority ladder, evaluated in `bindings.ts` (`canvas.escape`) with **early return after the first matching tier**:
 
-1. Active gesture → `cancelDraftAtom`, return. The pending change is not a _History Entry_ yet, so there is nothing to undo — only transient drafts to clear. One exception: a select-and-move's pending selection is committed as a selection step after the cancel, so cancelling the move doesn't also lose the click.
-2. Active tool → deactivate (`activeToolAtom → null`), return.
-3. Non-empty selection → `clearSelectionCommand`, return.
+1. Busy tool → `cancel('escape')` to the active tool (`cancelActiveTool`, [`tools.md`](./tools.md) § Escape Ladder), return. Today the Rect tool, from its press below the threshold on; the tool stays active.
+2. Active gesture of an old hook → `cancelDraftAtom`, return (interim rung until Select's gestures are fragments). The pending change is not a _History Entry_ yet, so there is nothing to undo — only transient drafts to clear. One exception: a select-and-move's pending selection is committed as a selection step after the cancel, so cancelling the move doesn't also lose the click.
+3. Active tool → `switchTool(store, null)` (Select), return.
+4. Non-empty selection → `clearSelectionCommand`, return.
 
 The ladder is "one step up" — Escape never reaches past the first tier that applies. Combining tiers in a single press (cancel _and_ clear selection together) is a regression: cancel means "return to the state before the gesture started", not "throw away gesture and selection in one stroke".
 

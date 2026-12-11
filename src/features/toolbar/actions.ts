@@ -1,11 +1,11 @@
 import type { createStore } from 'jotai'
 
-import { activeToolAtom } from '@/store/atoms/tool'
+import { switchTool } from '@/features/canvas/input/activeTool'
 
 export function createToolbarActions(store: ReturnType<typeof createStore>) {
   return {
     handleChange: (value: string) => {
-      store.set(activeToolAtom, value)
+      switchTool(store, value)
     },
   }
 }

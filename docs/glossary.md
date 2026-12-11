@@ -16,7 +16,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Canvas** — The `<svg>` element rendered by `CanvasStage`, 1:1 with the icon coordinate system. Boundary: the _Artboard_ frames it; the _Icon_ is the data it projects. See [`canvas-chrome.md`](./canvas-chrome.md).
 
-**Artboard** — The gesture-origin surface: a `<div>` wrapper that frames the Canvas and owns the tool lifecycle, pointer bridge, and pointer capture; a press anywhere inside (including the padding ring) begins a background gesture. Boundary: _Canvas_ (the `<svg>` it wraps) and _Page_ (the surrounding app chrome). See [`canvas-chrome.md`](./canvas-chrome.md).
+**Artboard** — The gesture-origin surface: a `<div>` wrapper that frames the Canvas. A press on the Artboard itself, the padding ring included, or on the Canvas begins a gesture; a press on chrome inside the Artboard never does. It owns no tool lifecycle or pointer bridge: the _Canvas Input Dispatcher_ listens on it. Boundary: _Canvas_ (the `<svg>` it wraps) and _Page_ (the surrounding app chrome). See [`canvas-chrome.md`](./canvas-chrome.md).
 
 **Pixel Grid** — The integer-position dot overlay rendered as the deepest layer inside the Canvas; a spatial reference only — not part of the document model, never exported. See [`canvas-chrome.md`](./canvas-chrome.md).
 
@@ -53,6 +53,10 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 **Gesture Sampler** — The per-gesture helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and frame-throttles draft writes to ≤1 per animation frame. See [`gestures.md`](./gestures.md).
 
 ## Tools
+
+**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool` and the first rung of the _Escape Ladder_. Today it drives the Rect tool; Select still runs on the old hooks. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
+
+**Escape Ladder** — The rungs Escape walks, first match wins: cancel a busy tool, cancel an old hook's gesture draft (interim), switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
 **CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
 

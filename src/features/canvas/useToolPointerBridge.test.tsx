@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DrawTool } from '@/features/toolbar/tools/registry'
 import type { FrameScheduler } from '@/lib/svg/gestureSampler'
 import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -39,17 +38,6 @@ function makeManualScheduler(): FrameScheduler & { flush(): void; hasPending: bo
   }
 }
 
-function makeTool(overrides: Partial<DrawTool> = {}): DrawTool {
-  return {
-    id: 'test-tool',
-    cursorClass: 'cursor-crosshair',
-    onPointerDown: vi.fn(),
-    onPointerMove: vi.fn(),
-    onPointerUp: vi.fn(),
-    ...overrides,
-  }
-}
-
 function makeSvgRef(): React.RefObject<SVGSVGElement | null> & { svg: SVGSVGElement } {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.getScreenCTM = vi.fn().mockReturnValue({
@@ -60,10 +48,12 @@ function makeSvgRef(): React.RefObject<SVGSVGElement | null> & { svg: SVGSVGElem
   return ref
 }
 
-function setup(tool: DrawTool | undefined) {
+function setup(marqueeEnabled = true) {
   const svgRef = makeSvgRef()
   const scheduler = makeManualScheduler()
-  const { result, store } = renderHookWithStore(() => useToolPointerBridge(tool, svgRef, scheduler))
+  const { result, store } = renderHookWithStore(() =>
+    useToolPointerBridge(marqueeEnabled, svgRef, scheduler),
+  )
   store.set(activeIconAtom, testDoc)
   return { store, result, scheduler }
 }
@@ -89,54 +79,25 @@ function makePointerEvent(overrides: Record<string, unknown> = {}) {
     ctrlKey: false,
     preventDefault: vi.fn(),
     currentTarget,
+    target: currentTarget,
     ...overrides,
   } as unknown as React.PointerEvent
 
   return { event, setCapture, releaseCapture, hasCapture }
 }
 
-function mouseEvent() {
-  const preventDefault = vi.fn()
-  return { event: { preventDefault } as unknown as React.MouseEvent, preventDefault }
-}
-
 describe('useToolPointerBridge', () => {
   it('returns handler functions', () => {
     const svgRef = makeSvgRef()
-    const { result } = renderHookWithStore(() => useToolPointerBridge(makeTool(), svgRef))
+    const { result } = renderHookWithStore(() => useToolPointerBridge(true, svgRef))
     expect(result.current.onPointerDown).toBeInstanceOf(Function)
     expect(result.current.onPointerMove).toBeInstanceOf(Function)
     expect(result.current.onPointerUp).toBeInstanceOf(Function)
     expect(result.current.onPointerCancel).toBeInstanceOf(Function)
-    expect(result.current.onContextMenu).toBeInstanceOf(Function)
-  })
-
-  it('sets pointer capture on currentTarget on pointerdown', () => {
-    const tool = makeTool()
-    const { result } = setup(tool)
-    const { event, setCapture } = makePointerEvent({ pointerId: 42 })
-
-    result.current.onPointerDown(event)
-
-    expect(setCapture).toHaveBeenCalledWith(42)
-    expect(tool.onPointerDown).toHaveBeenCalled()
-  })
-
-  it('releases pointer capture on currentTarget on pointerup', () => {
-    const tool = makeTool()
-    const { result } = setup(tool)
-    const { event, releaseCapture } = makePointerEvent({ pointerId: 42 })
-
-    result.current.onPointerDown(makePointerEvent().event)
-    result.current.onPointerUp(event)
-
-    expect(releaseCapture).toHaveBeenCalledWith(42)
-    expect(tool.onPointerUp).toHaveBeenCalled()
   })
 
   it('releases pointer capture on currentTarget on pointercancel', () => {
-    const tool = makeTool()
-    const { result } = setup(tool)
+    const { result } = setup()
     const { event, releaseCapture } = makePointerEvent({ pointerId: 42 })
 
     result.current.onPointerCancel(event)
@@ -144,52 +105,8 @@ describe('useToolPointerBridge', () => {
     expect(releaseCapture).toHaveBeenCalledWith(42)
   })
 
-  it('short-circuits pointermove when shouldHandlePointerMove returns false', () => {
-    const tool = makeTool({ shouldHandlePointerMove: vi.fn().mockReturnValue(false) })
-    const { result } = setup(tool)
-
-    result.current.onPointerDown(makePointerEvent().event)
-    result.current.onPointerMove(makePointerEvent().event)
-
-    expect(tool.shouldHandlePointerMove).toHaveBeenCalled()
-    expect(tool.onPointerMove).not.toHaveBeenCalled()
-  })
-
-  it('forwards pointermove when shouldHandlePointerMove returns true', () => {
-    const tool = makeTool({ shouldHandlePointerMove: vi.fn().mockReturnValue(true) })
-    const { result, scheduler } = setup(tool)
-
-    result.current.onPointerDown(makePointerEvent().event)
-    result.current.onPointerMove(makePointerEvent().event)
-    scheduler.flush()
-
-    expect(tool.onPointerMove).toHaveBeenCalled()
-  })
-
-  it('forwards pointermove when shouldHandlePointerMove is not defined', () => {
-    const tool = makeTool()
-    const { result, scheduler } = setup(tool)
-
-    result.current.onPointerDown(makePointerEvent().event)
-    result.current.onPointerMove(makePointerEvent().event)
-    scheduler.flush()
-
-    expect(tool.onPointerMove).toHaveBeenCalled()
-  })
-
-  it('ignores pointerdown for non-primary button', () => {
-    const tool = makeTool()
-    const { result } = setup(tool)
-    const { event, setCapture } = makePointerEvent({ button: 2 })
-
-    result.current.onPointerDown(event)
-
-    expect(setCapture).not.toHaveBeenCalled()
-    expect(tool.onPointerDown).not.toHaveBeenCalled()
-  })
-
-  it('pointerdown arms marquee and captures pointer on currentTarget when tool is undefined', () => {
-    const { result } = setup(undefined)
+  it('pointerdown arms marquee and captures pointer on currentTarget when the marquee is enabled', () => {
+    const { result } = setup()
     const { event, setCapture } = makePointerEvent({ pointerId: 7 })
 
     result.current.onPointerDown(event)
@@ -197,8 +114,32 @@ describe('useToolPointerBridge', () => {
     expect(setCapture).toHaveBeenCalledWith(7)
   })
 
+  it('ignores the press while a draw tool is active', () => {
+    const { result, store } = setup(false)
+    seedSelection(store, ['s1'])
+    const { event, setCapture } = makePointerEvent()
+
+    result.current.onPointerDown(event)
+    result.current.onPointerUp(makePointerEvent().event)
+
+    expect(setCapture).not.toHaveBeenCalled()
+    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+  })
+
+  it('G-07: ignores a press on chrome inside the Artboard', () => {
+    const { result, store } = setup()
+    const chrome = document.createElement('button')
+    const { event, setCapture } = makePointerEvent({ target: chrome })
+
+    result.current.onPointerDown(event)
+
+    expect(setCapture).not.toHaveBeenCalled()
+    expect(store.get(marqueeDraftAtom)).toBeNull()
+  })
+
   it('sub-threshold pointerup on canvas background clears the selection when no tool is active', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
     seedSelection(store, ['s1', 's2'])
 
     result.current.onPointerDown(makePointerEvent({ clientX: 100, clientY: 100 }).event)
@@ -208,7 +149,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('sub-threshold pointerup on canvas background is a no-op when selection is already empty', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
 
     result.current.onPointerDown(makePointerEvent({ clientX: 100, clientY: 100 }).event)
     result.current.onPointerUp(makePointerEvent({ clientX: 101, clientY: 101 }).event)
@@ -218,7 +159,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('sub-threshold pointerup pushes a history entry when selection is non-empty', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
     seedSelection(store, ['s1', 's2'])
 
     result.current.onPointerDown(makePointerEvent({ clientX: 100, clientY: 100 }).event)
@@ -229,7 +170,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('Cmd+Z after sub-threshold pointerup restores previous selection', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
     seedSelection(store, ['s1', 's2'])
 
     result.current.onPointerDown(makePointerEvent({ clientX: 100, clientY: 100 }).event)
@@ -241,7 +182,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('pointerdown with non-primary button does not clear the selection', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
     seedSelection(store, ['s1'])
 
     result.current.onPointerDown(makePointerEvent({ button: 2 }).event)
@@ -249,19 +190,8 @@ describe('useToolPointerBridge', () => {
     expect(store.get(selectedIdsAtom)).toEqual(['s1'])
   })
 
-  it('pointerdown with active tool does not auto-clear the selection', () => {
-    const tool = makeTool()
-    const { result, store } = setup(tool)
-    seedSelection(store, ['s1'])
-
-    result.current.onPointerDown(makePointerEvent().event)
-
-    expect(store.get(selectedIdsAtom)).toEqual(['s1'])
-    expect(tool.onPointerDown).toHaveBeenCalled()
-  })
-
   it('pointermove updates marqueeDraftAtom.current during active marquee after frame flush', () => {
-    const { result, store, scheduler } = setup(undefined)
+    const { result, store, scheduler } = setup()
 
     result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
     result.current.onPointerMove(makePointerEvent({ clientX: 15, clientY: 15 }).event)
@@ -271,8 +201,8 @@ describe('useToolPointerBridge', () => {
     expect(draft?.current).toEqual({ x: 15, y: 15 })
   })
 
-  it('pointermove is a no-op when tool is undefined and no marquee is active', () => {
-    const { result } = setup(undefined)
+  it('pointermove is a no-op when no marquee is active', () => {
+    const { result } = setup()
 
     expect(() => {
       result.current.onPointerMove(makePointerEvent().event)
@@ -280,7 +210,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('past-threshold pointerup commits selection via selectShapesCommand', () => {
-    const { result, store, scheduler } = setup(undefined)
+    const { result, store, scheduler } = setup()
 
     result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
     result.current.onPointerMove(makePointerEvent({ clientX: 12, clientY: 12 }).event)
@@ -294,7 +224,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('Shift+pointerdown arms additive marquee with baseSelection', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
     seedSelection(store, ['s1'])
 
     result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0, shiftKey: true }).event)
@@ -305,7 +235,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('sub-threshold Shift+pointerup preserves selection (no command dispatched)', () => {
-    const { result, store } = setup(undefined)
+    const { result, store } = setup()
     seedSelection(store, ['s1'])
 
     result.current.onPointerDown(
@@ -317,8 +247,8 @@ describe('useToolPointerBridge', () => {
     expect(countUndoSteps(store)).toBe(0)
   })
 
-  it('pointerup releases pointer capture on currentTarget even when tool is undefined', () => {
-    const { result } = setup(undefined)
+  it('pointerup releases pointer capture on currentTarget even when no marquee is active', () => {
+    const { result } = setup()
     const { event, releaseCapture } = makePointerEvent({ pointerId: 42 })
 
     result.current.onPointerDown(makePointerEvent().event)
@@ -328,7 +258,7 @@ describe('useToolPointerBridge', () => {
   })
 
   it('pointerup does not release pointer capture when capture is not held', () => {
-    const { result } = setup(undefined)
+    const { result } = setup()
     const { event, releaseCapture, hasCapture } = makePointerEvent({ pointerId: 42 })
     hasCapture.mockReturnValue(false)
 
@@ -338,69 +268,9 @@ describe('useToolPointerBridge', () => {
     expect(releaseCapture).not.toHaveBeenCalled()
   })
 
-  it('pointerup releases capture on currentTarget even when tool.onPointerUp throws', () => {
-    const tool = makeTool({
-      onPointerUp: vi.fn(() => {
-        throw new Error('tool exploded')
-      }),
-    })
-    const { result } = setup(tool)
-    const { event, releaseCapture } = makePointerEvent({ pointerId: 7 })
-
-    result.current.onPointerDown(makePointerEvent().event)
-
-    expect(() => {
-      result.current.onPointerUp(event)
-    }).toThrow('tool exploded')
-    expect(releaseCapture).toHaveBeenCalledWith(7)
-  })
-
-  it('contextMenu prevents default when shouldHandlePointerMove returns true', () => {
-    const tool = makeTool({ shouldHandlePointerMove: vi.fn().mockReturnValue(true) })
-    const svgRef = makeSvgRef()
-    const { result } = renderHookWithStore(() => useToolPointerBridge(tool, svgRef))
-    const { event, preventDefault } = mouseEvent()
-
-    result.current.onContextMenu(event)
-
-    expect(preventDefault).toHaveBeenCalled()
-  })
-
-  it('contextMenu does not prevent default when tool is undefined', () => {
-    const svgRef = makeSvgRef()
-    const { result } = renderHookWithStore(() => useToolPointerBridge(undefined, svgRef))
-    const { event, preventDefault } = mouseEvent()
-
-    result.current.onContextMenu(event)
-
-    expect(preventDefault).not.toHaveBeenCalled()
-  })
-
-  it('contextMenu does not prevent default when shouldHandlePointerMove returns false', () => {
-    const tool = makeTool({ shouldHandlePointerMove: vi.fn().mockReturnValue(false) })
-    const svgRef = makeSvgRef()
-    const { result } = renderHookWithStore(() => useToolPointerBridge(tool, svgRef))
-    const { event, preventDefault } = mouseEvent()
-
-    result.current.onContextMenu(event)
-
-    expect(preventDefault).not.toHaveBeenCalled()
-  })
-
-  it('contextMenu does not prevent default when shouldHandlePointerMove is not defined', () => {
-    const tool = makeTool()
-    const svgRef = makeSvgRef()
-    const { result } = renderHookWithStore(() => useToolPointerBridge(tool, svgRef))
-    const { event, preventDefault } = mouseEvent()
-
-    result.current.onContextMenu(event)
-
-    expect(preventDefault).not.toHaveBeenCalled()
-  })
-
   describe('Gesture Sampler integration', () => {
     it('marquee draft write is frame-throttled (not immediate on pointermove)', () => {
-      const { result, store } = setup(undefined)
+      const { result, store } = setup()
 
       result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
       result.current.onPointerMove(makePointerEvent({ clientX: 15, clientY: 15 }).event)
@@ -410,7 +280,7 @@ describe('useToolPointerBridge', () => {
     })
 
     it('marquee coalesces multiple pointermoves into one draft write per frame', () => {
-      const { result, store, scheduler } = setup(undefined)
+      const { result, store, scheduler } = setup()
 
       result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
       result.current.onPointerMove(makePointerEvent({ clientX: 5, clientY: 5 }).event)
@@ -423,7 +293,7 @@ describe('useToolPointerBridge', () => {
     })
 
     it('pointerup recomputes selection from release coordinate, not last frame draft', () => {
-      const { result, store } = setup(undefined)
+      const { result, store } = setup()
 
       result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
       result.current.onPointerMove(makePointerEvent({ clientX: 5, clientY: 5 }).event)
@@ -436,7 +306,7 @@ describe('useToolPointerBridge', () => {
     })
 
     it('sampler is discarded on pointercancel', () => {
-      const { result, store, scheduler } = setup(undefined)
+      const { result, store, scheduler } = setup()
 
       result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
       result.current.onPointerMove(makePointerEvent({ clientX: 15, clientY: 15 }).event)
@@ -447,38 +317,8 @@ describe('useToolPointerBridge', () => {
       expect(store.get(marqueeDraftAtom)).toBe(null)
     })
 
-    it('tool pointermove uses sampler for coordinate conversion (no repeated getScreenCTM)', () => {
-      const tool = makeTool({ shouldHandlePointerMove: vi.fn().mockReturnValue(true) })
-      const svgRef = makeSvgRef()
-      const scheduler = makeManualScheduler()
-      const { result } = renderHookWithStore(() => useToolPointerBridge(tool, svgRef, scheduler))
-
-      result.current.onPointerDown(makePointerEvent().event)
-      const callsBefore = (svgRef.svg.getScreenCTM as ReturnType<typeof vi.fn>).mock.calls.length
-      result.current.onPointerMove(makePointerEvent({ clientX: 50, clientY: 50 }).event)
-      scheduler.flush()
-      const callsAfter = (svgRef.svg.getScreenCTM as ReturnType<typeof vi.fn>).mock.calls.length
-
-      expect(callsAfter - callsBefore).toBe(0)
-      expect(tool.onPointerMove).toHaveBeenCalled()
-    })
-
-    it('makeToolEvent passes sampler-converted point to tool on pointerdown', () => {
-      const tool = makeTool()
-      const svgRef = makeSvgRef()
-      const scheduler = makeManualScheduler()
-      const { result } = renderHookWithStore(() => useToolPointerBridge(tool, svgRef, scheduler))
-
-      result.current.onPointerDown(makePointerEvent({ clientX: 42, clientY: 99 }).event)
-
-      expect(tool.onPointerDown).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ point: { x: 42, y: 99 } }),
-      )
-    })
-
     it('second pointerdown stops the previous sampler so stale rAF does not fire', () => {
-      const { result, store, scheduler } = setup(undefined)
+      const { result, store, scheduler } = setup()
 
       result.current.onPointerDown(makePointerEvent({ clientX: 0, clientY: 0 }).event)
       result.current.onPointerMove(makePointerEvent({ clientX: 50, clientY: 50 }).event)

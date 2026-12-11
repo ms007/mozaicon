@@ -16,7 +16,7 @@ paths:
   rejects the listener anywhere else. Component-local `onKeyDown`/`onKeyUp`
   props are fine. See @docs/gestures.md § Nudge.
 - **Escape is a priority ladder** with early return after the first matching
-  tier (active gesture → active tool → selection). Never combine tiers in
+  tier (busy tool → old-hook gesture draft → active tool → selection). Never combine tiers in
   one press. See @docs/gestures.md § Cancellation & Escape Priority.
 - **Overlay primitives intercept Escape locally** (e.g. the Color Picker
   popover) and must `stopPropagation()` so the `window`-level ladder is never

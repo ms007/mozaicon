@@ -66,6 +66,7 @@ export function ResizeHandles({ svgRef }: { svgRef: React.RefObject<SVGSVGElemen
             pointerEvents="none"
           />
           <circle
+            data-hit="handle"
             data-handle-hit={pos}
             cx={cx}
             cy={cy}
