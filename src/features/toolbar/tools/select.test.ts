@@ -9,17 +9,7 @@ import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps } from '@/test/history'
-import {
-  cancel,
-  down,
-  drag,
-  dragStart,
-  drive,
-  hover,
-  NO_MODS,
-  pointer,
-  up,
-} from '@/test/toolEvents'
+import { cancel, down, drag, dragStart, drive, NO_MODS, pointer, up } from '@/test/toolEvents'
 
 import { selectTool } from './select'
 
@@ -85,12 +75,10 @@ describe('Select tool: idle', () => {
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
 
-  it('hover, leave, drag and up do nothing in idle', () => {
+  it('drag, up and cancel do nothing in idle', () => {
     const { tool, newEntries } = setup(['a'])
     const idle = tool.state()
 
-    tool.send(hover([1, 1], { kind: 'shape', id: 'a' }))
-    tool.send({ type: 'leave' })
     tool.send(drag([5, 5]))
     tool.send(up([5, 5]))
     tool.send(cancel())

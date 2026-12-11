@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern'
 
+import type { Hit } from '@/features/canvas/input/events'
 import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 
 import { type ClickMoveState, reduceClickMove, startShapePress } from './clickMoveFragment'
@@ -12,13 +13,23 @@ import {
   type ResizeState,
   startHandlePress,
 } from './resizeFragment'
-import { stay, to, type Tool } from './types'
+import { stay, to, type Tool, type Transition } from './types'
 
-export type SelectState = { s: 'idle' } | ClickMoveState | MarqueeState | ResizeState | NudgeState
+export type SelectIdle = { s: 'idle'; hover?: string }
+
+export type SelectState = SelectIdle | ClickMoveState | MarqueeState | ResizeState | NudgeState
 
 // Local, not the fragments' idle: selection → move draft → this module is an
 // import cycle, and an imported constant may still be undefined here.
 const SELECT_IDLE = { s: 'idle' } as const
+
+// Hover is not a gesture: an unchanged value keeps the state object, so a move
+// across one shape stores and renders nothing.
+function withHover(st: SelectIdle, hit: Hit | null): Transition<SelectState> {
+  const hover = hit?.kind === 'shape' ? hit.id : undefined
+  if (st.hover === hover) return stay<SelectState>(st)
+  return to<SelectState>(hover === undefined ? SELECT_IDLE : { s: 'idle', hover })
+}
 
 export const selectTool: Tool<SelectState> = {
   id: 'select',
@@ -36,6 +47,8 @@ export const selectTool: Tool<SelectState> = {
           .with({ type: 'down', hit: { kind: 'handle' } }, (e) =>
             to<SelectState>(startHandlePress(e, e.hit.position)),
           )
+          .with({ type: 'hover' }, (e) => withHover(st, e.hit))
+          .with({ type: 'leave' }, () => withHover(st, null))
           .with({ type: 'key-down' }, (e) => {
             const nudging = startNudge(e, read)
             return nudging ? to<SelectState>(nudging) : stay<SelectState>(st)

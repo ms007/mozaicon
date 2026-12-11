@@ -525,3 +525,111 @@ describe('Canvas Input Dispatcher: a throwing transition', () => {
     expect(h.types()).toEqual(['down', 'down', 'up'])
   })
 })
+
+describe('Canvas Input Dispatcher: hover', () => {
+  function hoverHarness() {
+    const h = harness('select')
+    const reduce = vi.spyOn(selectTool, 'reduce')
+    const sent = () => reduce.mock.calls.map(([, ev]) => ev)
+    const over = (target: Element, [x, y]: [number, number]) =>
+      firePointer(target, 'pointermove', { clientX: x, clientY: y, buttons: 0 })
+    return { ...h, sent, over }
+  }
+
+  it('G-03: hover reaches the tool at most once per frame, with the latest point and hit', () => {
+    const h = hoverHarness()
+
+    h.over(h.artboard, [2, 2])
+    h.over(h.shape, [4, 4])
+    h.over(h.shape, [6, 6])
+    expect(h.sent()).toEqual([])
+    expect(h.scheduler.pending()).toBe(1)
+
+    h.scheduler.flush()
+
+    expect(h.sent()).toEqual([
+      expect.objectContaining({
+        type: 'hover',
+        hit: { kind: 'shape', id: 's1' },
+        point: { x: 3, y: 3 },
+        screen: { x: 6, y: 6 },
+      }),
+    ])
+  })
+
+  it('H-01: a hover over a shape sets the hover of an idle Select', () => {
+    const h = hoverHarness()
+
+    h.over(h.shape, [2, 2])
+    h.scheduler.flush()
+
+    expect(h.store.get(toolStateAtom(selectTool))).toEqual({ s: 'idle', hover: 's1' })
+  })
+
+  it('moves while a pointer is pressed produce no hover, below the threshold included', () => {
+    const h = hoverHarness()
+    h.down([10, 10])
+
+    h.move([11, 10])
+    h.scheduler.flush()
+    h.move([40, 40])
+    h.scheduler.flush()
+    h.up([40, 40])
+
+    expect(ofType(h.sent(), 'hover')).toEqual([])
+  })
+
+  it('a button still held after a cancel produces no hover', () => {
+    const h = hoverHarness()
+    h.down([10, 10])
+    window.dispatchEvent(new Event('blur'))
+
+    h.move([40, 40])
+    h.scheduler.flush()
+
+    expect(ofType(h.sent(), 'hover')).toEqual([])
+  })
+
+  it('a press drops a hover still waiting for its frame', () => {
+    const h = hoverHarness()
+    h.over(h.shape, [2, 2])
+
+    h.down([2, 2], {}, h.shape)
+    h.scheduler.flush()
+
+    expect(ofType(h.sent(), 'hover')).toEqual([])
+  })
+
+  it('H-05: pointerleave sends leave at once and drops a pending hover', () => {
+    const h = hoverHarness()
+    h.over(h.shape, [2, 2])
+    h.scheduler.flush()
+    h.over(h.shape, [3, 3])
+
+    firePointer(h.artboard, 'pointerleave', { buttons: 0 })
+    h.scheduler.flush()
+
+    expect(h.sent().map((ev) => ev.type)).toEqual(['hover', 'leave'])
+    expect(h.store.get(toolStateAtom(selectTool))).toEqual({ s: 'idle' })
+  })
+
+  it('H-05: a move onto chrome inside the Artboard sends leave', () => {
+    const h = hoverHarness()
+    h.over(h.shape, [2, 2])
+    h.scheduler.flush()
+
+    h.over(h.chrome, [5, 5])
+    h.scheduler.flush()
+
+    expect(h.sent().map((ev) => ev.type)).toEqual(['hover', 'leave'])
+  })
+
+  it('pointerleave during a press sends nothing', () => {
+    const h = hoverHarness()
+    h.down([10, 10])
+
+    firePointer(h.artboard, 'pointerleave')
+
+    expect(ofType(h.sent(), 'leave')).toEqual([])
+  })
+})

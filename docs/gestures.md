@@ -11,7 +11,7 @@ A **gesture** is a transient, draft-sourced interaction on the canvas with a `nu
 
 Both kinds share the same contract: one draft atom, one _Gesture Adapter_ in the _Gesture Registry_, the same `isAnyGestureActiveAtom` freeze.
 
-**Non-gestures:** tool-mode switches (e.g. choosing the rect tool), hover affordances (cursor changes, handle highlights), and overlays that contribute additional visuals during a gesture (snap guides, smart-distance indicators). These may read gesture state but do not own a draft atom and are not entries in the registry. _Layer Reorder_ is also not a gesture — it is a standalone panel interaction that commits via ordinary commands and does not trigger the command freeze (see [`commands.md`](./commands.md) § Layer Reorder).
+**Non-gestures:** tool-mode switches (e.g. choosing the rect tool), hover affordances (cursor changes, handle highlights, the Hover Highlight — see [`tools.md`](./tools.md) § Canvas Hover), and overlays that contribute additional visuals during a gesture (snap guides, smart-distance indicators). These may read gesture state but do not own a draft atom and are not entries in the registry. _Layer Reorder_ is also not a gesture — it is a standalone panel interaction that commits via ordinary commands and does not trigger the command freeze (see [`commands.md`](./commands.md) § Layer Reorder).
 
 ## Draft-then-Commit
 

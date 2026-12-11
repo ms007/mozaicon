@@ -2,7 +2,7 @@
 
 How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
 
-**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2). Select and every drag tool carry the nudge fragment, which the Keyboard Router feeds with arrow keys. Every canvas draft is derived from tool state.
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and every pointer gesture of the Select tool: marquee, click and move, resize. Select is the default tool (`activeToolAtom === 'select'`). No old pointer path remains, so the dispatcher stops no event (I2). Select and every drag tool carry the nudge fragment, which the Keyboard Router feeds with arrow keys. Every canvas draft is derived from tool state, and so is the canvas half of the Hover Highlight.
 
 The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
 
@@ -34,7 +34,7 @@ type CanvasEvent =
 
 - Primary button only, one pointer at a time. A second `pointerId` never reaches the tool.
 - `down` once per press. `drag-start` at most once, when the pointer is `dragThreshold(state)` screen px (Euclidean) away from the `down`; tools never see sub-threshold moves. `drag` only after `drag-start`, at most once per frame. `up` exactly once, unless a `cancel` came first; after a `cancel` nothing more of that pointer arrives.
-- `hover` only while no pointer is pressed, `leave` when the pointer leaves the canvas.
+- `hover` only while no pointer is pressed, at most once per frame. `leave` when the pointer leaves the Artboard or moves onto chrome inside it.
 - A modifier change without pointer motion produces no event: Shift and Alt take effect on the next pointer frame.
 - Escape never arrives as a key, only as `cancel('escape')`. Every cancel reason means the same thing: leave the busy state. The reason is for logs and tests.
 
@@ -46,6 +46,7 @@ type CanvasEvent =
 - **Pointer.** `pointerdown`, `pointermove`, `pointerup` and `pointercancel` are listened for in the capture phase on the Artboard. A press takes pointer capture on the Artboard and tracks one `pointerId` and the primary button; other pointers are ignored until it ends (R-12, G-06). The dispatcher never calls `stopPropagation()`: a canvas press still reaches document listeners such as the color picker's dismiss (S-08).
 - **Hit-test.** At the `down`, `target.closest('[data-hit]')`: `data-hit="shape"` + `data-id` on each shape's `<g>` (`ShapeRenderer`), `data-hit="handle"` + `data-handle-hit` on the handle hit area (`ResizeHandles`), nothing means `empty`. Paint order gives the priority handle > shape > empty. Hidden shapes render nothing; locked shapes render `pointer-events="none"`, so a press on one hits the shape below it or the empty canvas (S-21). A locked shape is never hit. `ShapeRenderer` has no pointer props (I1).
 - **Threshold.** After the `down` transition the dispatcher reads `dragThreshold(state)` and sends `drag-start` once the pointer is that far (screen px, Euclidean) from the `down`. A release past it before any frame sends `drag-start` at the release point, then `up`. `up.wasDrag` tells click from drag.
+- **Hover.** A `pointermove` with no press and no button held goes through its own Gesture Sampler: at most one `hover` per frame, with the latest point, modifiers and the hit of its target (same `[data-hit]` lookup as the `down`, G-03). A move onto a target that fails `isCanvasTarget` and `pointerleave` from the Artboard send `leave` at once and drop a pending `hover` (H-05). A `down` drops a pending `hover` too, so moves while a pointer is pressed never produce one, before `drag-start` included. `pointerleave` during a press sends nothing.
 - **Sampler.** `pointermove` goes through a Gesture Sampler on the injected `FrameScheduler` (`requestAnimationFrame` in the app): at most one `drag-start`/`drag` per frame, with the latest point and modifiers, and the CTM cached at the `down`. The `up` uses the exact release point.
 - **Cancel sources.** The dispatcher sends `cancel` to a busy tool only:
 
@@ -66,7 +67,7 @@ type CanvasEvent =
 
 ### Switching tools
 
-`switchTool(store, id)` (`activeTool.ts`) sends `cancel('deactivate')` to a busy tool, then writes the active tool. `activeToolAtom` (`ToolId`, default `'select'`) is a read-only view; its writable atom is private to `activeTool.ts`, so the module's exports enforce I10. The toolbar (one button per `TOOL_REGISTRY` entry), the tool hotkeys (`V`, `R`), one-shot and the Escape ladder call only `switchTool`.
+`switchTool(store, id)` (`activeTool.ts`) sends `cancel('deactivate')` to a busy tool, resets the outgoing tool to its `initial` state (it is idle by then, so this only drops a stale hover), then writes the active tool. `activeToolAtom` (`ToolId`, default `'select'`) is a read-only view; its writable atom is private to `activeTool.ts`, so the module's exports enforce I10. The toolbar (one button per `TOOL_REGISTRY` entry), the tool hotkeys (`V`, `R`), one-shot and the Escape ladder call only `switchTool`.
 
 ### Escape Ladder
 
@@ -281,7 +282,22 @@ nudging ──down, drag, hover, …─► stay                                 
 
 ### Select (`select.ts`)
 
-`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle' } | ClickMoveState | MarqueeState | ResizeState | NudgeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, a nudge on an arrow `key-down`, and stays on everything else. `capturesKey` is the nudge fragment's. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere.
+`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle'; hover?: string } | ClickMoveState | MarqueeState | ResizeState | NudgeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, a nudge on an arrow `key-down`, sets or clears its hover on `hover` and `leave`, and stays on everything else. `capturesKey` is the nudge fragment's. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere.
+
+## Canvas Hover
+
+Hover is not a gesture: no fragment, no draft, no freeze. It lives in `idle`.
+
+```
+idle ──hover(shape)─────────► idle { hover: id }    H-01
+idle ──hover(empty, handle)─► idle                  H-02
+idle ──leave────────────────► idle                  H-05
+```
+
+- An unchanged value returns the same state object, so a move across one shape stores and renders nothing. Every transition into `idle` from a busy state clears the hover (the fragments return a plain `{ s: 'idle' }`); the next `hover` sets it again. Busy states drop `hover` and `leave` (H-04).
+- `canvasHoverAtom` (`input/activeTool.ts`) reads `hover` from the active tool's `idle` state, whatever the tool. A drag tool's `idle` holds no hover and its reducer drops `hover` through `.otherwise`, so a draw tool shows no highlight (H-03) without any code naming a tool.
+- `effectiveHoveredShapeIdAtom` (`src/store/atoms/hover.ts`) merges the canvas hover with the layers-panel hover (`hoveredShapeIdAtom`, written by `LayerItem` on pointer enter and leave) and filters frozen, selected, hidden and locked shapes (H-02, H-04, H-06). `HoverHighlightOverlay` draws it on the canvas as an outline without handles; `LayerItem` reads it through `isShapeHoveredAtom(id)` and shows its hover style, without scrolling the row into view.
+- No `ShapeRenderer` reads hover, so a hover change re-renders none of them (`ShapeRenderer.test.tsx`).
 
 ## Add a Tool
 

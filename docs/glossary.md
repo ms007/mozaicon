@@ -54,13 +54,15 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 ## Tools
 
-**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and every pointer gesture of the Select tool: marquee, click and move, resize. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
+**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down` and for `hover`, applies the drag threshold, throttles `drag` and `hover` per frame, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and every pointer gesture of the Select tool: marquee, click and move, resize. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
 
 **Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
 **CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
 
-**Select Tool** — The default tool (`ToolId` `'select'`, hotkey `V`, a toolbar button) in `TOOL_REGISTRY`. A sticky tool whose reducer composes gesture fragments: today the marquee (_Drag-to-Select_) and click and move (_Drag-to-Move_); resize follows. Its canvas cursor is `default`. See [`tools.md`](./tools.md) § Select.
+**Select Tool** — The default tool (`ToolId` `'select'`, hotkey `V`, a toolbar button) in `TOOL_REGISTRY`. A sticky tool whose reducer composes gesture fragments: the marquee (_Drag-to-Select_), click and move (_Drag-to-Move_), resize and nudge, plus the canvas half of the _Hover Highlight_ in `idle`. Its canvas cursor is `default`. See [`tools.md`](./tools.md) § Select.
+
+**Hover Highlight** — The outline on the shape under the pointer, shown on the canvas (`HoverHighlightOverlay`, no handles) and as the hover style on its layer row. Its source is either the canvas hover, kept by the Select tool in `idle` from `hover` and `leave` events, or the layers-panel hover of a row; `effectiveHoveredShapeIdAtom` merges both and shows nothing for a selected, hidden or locked shape or while a draft freezes. A draw tool keeps no hover. Not a gesture. See [`tools.md`](./tools.md) § Canvas Hover.
 
 **Hit** — What lies under the pointer at `down` or `hover`: empty canvas, a shape or a resize handle. A locked shape is never hit: it renders `pointer-events="none"`, so a press on it hits what lies below.
 

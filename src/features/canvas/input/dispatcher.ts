@@ -54,6 +54,38 @@ export function attachCanvasDispatcher({
   scheduler,
 }: CanvasDispatcherOptions): () => void {
   let press: Press | null = null
+  let hoverSampler: GestureSampler | null = null
+
+  const stopHover = () => {
+    hoverSampler?.stop()
+    hoverSampler = null
+  }
+
+  const sendHover = (ev: CanvasEvent) => {
+    const descriptor = activeToolDescriptor(store.get)
+    if (descriptor) sendToTool(store, descriptor, ev)
+  }
+
+  const onHoverMove = (e: PointerEvent) => {
+    if (!isCanvasTarget(e.target, artboard, svg)) {
+      stopHover()
+      sendHover({ type: 'leave' })
+      return
+    }
+    const target = e.target
+    hoverSampler ??= createGestureSampler(svg, scheduler)
+    const sampler = hoverSampler
+    sampler.schedule({ x: e.clientX, y: e.clientY }, { shift: e.shiftKey, alt: e.altKey }, () => {
+      if (press) return
+      sendHover({ type: 'hover', hit: hitTest(target), ...pointerInfoOf(e, sampler) })
+    })
+  }
+
+  const onPointerLeave = () => {
+    if (press) return
+    stopHover()
+    sendHover({ type: 'leave' })
+  }
 
   // Cleared before the release, so the lostpointercapture it fires is ignored.
   const endPress = () => {
@@ -100,6 +132,7 @@ export function attachCanvasDispatcher({
     const descriptor = activeToolDescriptor(store.get)
     if (!descriptor) return
     if (isDescriptorBusy(store.get, descriptor)) return
+    stopHover()
     const hit = hitTest(e.target)
 
     const sampler = createGestureSampler(svg, scheduler)
@@ -121,6 +154,11 @@ export function attachCanvasDispatcher({
   }
 
   const onPointerMove = (e: PointerEvent) => {
+    // A button still held after its press ended (a cancel) is no hover either.
+    if (!press) {
+      if (e.buttons === 0) onHoverMove(e)
+      return
+    }
     const p = livePress(e.pointerId)
     if (!p) return
     const screen = { x: e.clientX, y: e.clientY }
@@ -187,6 +225,7 @@ export function attachCanvasDispatcher({
     ['pointerup', onPointerUp],
     ['pointercancel', onPointerCancel],
     ['lostpointercapture', onLostPointerCapture],
+    ['pointerleave', onPointerLeave],
   ] as const
   for (const [type, listener] of listeners) {
     artboard.addEventListener(type, listener, { capture: true })
@@ -197,6 +236,7 @@ export function attachCanvasDispatcher({
 
   return () => {
     endPress()
+    stopHover()
     for (const [type, listener] of listeners) {
       artboard.removeEventListener(type, listener, { capture: true })
     }

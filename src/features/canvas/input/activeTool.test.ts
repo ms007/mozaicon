@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { activeToolAtom } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
+import { selectTool } from '@/features/toolbar/tools/select'
 import type { ToolId } from '@/features/toolbar/tools/types'
 import { activeIconAtom } from '@/store/atoms/project'
 import { makeIcon } from '@/test/fixtures/shapes'
-import { down } from '@/test/toolEvents'
+import { down, hover } from '@/test/toolEvents'
 
 import { cancelActiveTool, canvasCursorAtom, isActiveToolBusy, switchTool } from './activeTool'
 import { sendToolEvent, toolStateAtom } from './applyTransition'
@@ -52,6 +53,20 @@ describe('switchTool', () => {
 
     expect(reduce).not.toHaveBeenCalled()
     expect(store.get(activeToolAtom)).toBe('rect')
+  })
+})
+
+describe('switchTool and hover', () => {
+  it('drops the hover of the tool it switches away from, so no stale hover returns', () => {
+    const store = storeWith('select')
+    sendToolEvent(store, selectTool, hover([1, 1], { kind: 'shape', id: 's1' }), {
+      oneShot: false,
+    })
+
+    switchTool(store, 'rect')
+    switchTool(store, 'select')
+
+    expect(store.get(toolStateAtom(selectTool))).toEqual({ s: 'idle' })
   })
 })
 

@@ -64,10 +64,24 @@ export function sendKeyToActiveTool(store: JotaiStore, ev: KeyEvent): boolean {
 
 export function switchTool(store: JotaiStore, id: ToolId): void {
   cancelActiveTool(store, 'deactivate')
+  // The outgoing tool is idle now; its initial state drops what idle still
+  // holds (a hover), so switching back shows no stale highlight.
+  const outgoing = activeToolDescriptor(store.get)
+  if (outgoing && outgoing.id !== id) resetToolState(store, outgoing.tool)
   store.set(writableActiveToolAtom, id)
 }
 
 export const canvasCursorAtom = atom((get) => {
   const descriptor = activeToolDescriptor(get)
   return descriptor ? descriptor.tool.cursor(get(toolStateAtom(descriptor.tool))) : undefined
+})
+
+// The Hover Highlight's canvas half: the hovered shape a tool keeps in `idle`.
+// A tool without hover in its idle state (every drag tool) yields none.
+export const canvasHoverAtom = atom((get) => {
+  const descriptor = activeToolDescriptor(get)
+  if (!descriptor) return null
+  const state = get(toolStateAtom(descriptor.tool))
+  if (state.s !== 'idle' || !('hover' in state)) return null
+  return typeof state.hover === 'string' ? state.hover : null
 })

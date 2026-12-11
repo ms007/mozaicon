@@ -4,11 +4,12 @@ import { Profiler } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { selectTool } from '@/features/toolbar/tools/select'
+import { effectiveHoveredShapeIdAtom } from '@/store/atoms/hover'
 import { activeIconAtom, shapeAtomsAtom } from '@/store/atoms/project'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
-import { down, drag, dragStart, drive, up } from '@/test/toolEvents'
+import { down, drag, dragStart, drive, hover, up } from '@/test/toolEvents'
 
 import { ShapeRenderer } from './ShapeRenderer'
 
@@ -46,7 +47,7 @@ function setup(selection: string[]) {
       tool.send(ev)
     })
   }
-  return { renders, send }
+  return { renders, send, hovered: () => store.get(effectiveHoveredShapeIdAtom) }
 }
 
 describe('ShapeRenderer', () => {
@@ -78,5 +79,17 @@ describe('ShapeRenderer', () => {
     expect(renders.get('a')).toBe(2)
     expect(renders.get('b')).toBe(2)
     expect(renders.get('c')).toBeUndefined()
+  })
+
+  it('a hover change re-renders no ShapeRenderer', () => {
+    const { renders, send, hovered } = setup([])
+
+    send(hover([1, 1], { kind: 'shape', id: 'a' }))
+    expect(hovered()).toBe('a')
+    send(hover([11, 1], { kind: 'shape', id: 'b' }))
+    send(hover([30, 30]))
+    send({ type: 'leave' })
+
+    expect(renders.size).toBe(0)
   })
 })
