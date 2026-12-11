@@ -1,4 +1,5 @@
-import { assertNever } from '@/lib/util/assertNever'
+import { match } from 'ts-pattern'
+
 import { quantize } from '@/lib/util/number'
 import type { Shape } from '@/types/shapes'
 
@@ -14,18 +15,14 @@ export function quantizeRect(rect: Rect): Rect {
 }
 
 export function quantizeShape(shape: Shape): Shape {
-  /* eslint-disable @typescript-eslint/no-unnecessary-condition -- exhaustive guard for future Shape variants */
-  switch (shape.type) {
-    case 'rect':
-      return {
-        ...shape,
-        x: quantize(shape.x),
-        y: quantize(shape.y),
-        width: quantize(shape.width),
-        height: quantize(shape.height),
-      }
-    default:
-      return assertNever(shape.type)
-  }
-  /* eslint-enable @typescript-eslint/no-unnecessary-condition */
+  return match(shape)
+    .returnType<Shape>()
+    .with({ type: 'rect' }, (rect) => ({
+      ...rect,
+      x: quantize(rect.x),
+      y: quantize(rect.y),
+      width: quantize(rect.width),
+      height: quantize(rect.height),
+    }))
+    .exhaustive()
 }

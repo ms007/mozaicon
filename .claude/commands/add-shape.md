@@ -24,8 +24,8 @@ Read these files in order:
 Implement the new shape type following every step in `docs/shapes.md`. Each capability has an entry in the doc's "Where each capability lives" table:
 
 1. Zod schema in `src/types/shapes.ts` (extend the discriminated union)
-2. Element-tree case in `src/lib/svg/shapeElement.ts` (`shapeToElement`); add a `src/lib/svg/<name>Element.ts` seam if rendering needs branching (as `rect` does)
-3. Bounding box handler in `src/lib/svg/bbox/` (add a case to `bboxOf.ts` + a per-shape file)
+2. Element-tree branch in `src/lib/svg/shapeElement.ts` (`shapeToElement`); add a `src/lib/svg/<name>Element.ts` seam if rendering needs branching (as `rect` does)
+3. Bounding box handler in `src/lib/svg/bbox/` (add a `.with({ type: … })` branch to `bboxOf` in `index.ts` + a per-shape file)
 4. Translate handler in `src/lib/geometry/translate.ts`
 5. Scale handler in `src/lib/geometry/scale.ts`
 6. Properties UI in `src/features/properties/` (follow the existing flat Section + Control + `preview*`/`commit*` pattern, e.g. `CornersSection.tsx`)
@@ -34,7 +34,7 @@ Implement the new shape type following every step in `docs/shapes.md`. Each capa
 
 ## Rules
 
-- **Do not suppress TypeScript errors.** After step 1, TS will flag every missing case via `assertNever`. Those errors are your checklist — work through them one by one.
+- **Do not suppress TypeScript errors.** After step 1, `tsc` fails at every `match(shape)` whose `.exhaustive()` lacks a branch for the new type. Those errors are your checklist. Work through them one by one, adding a `.with({ type: '<name>' }, …)` branch to each. Never add a catch-all (`P._`, `.otherwise`) to silence one, and never write a `switch` (ESLint bans it in `src/**`).
 - **Do not skip tests.** Each pure-function addition (`lib/`) needs a unit test.
 - **Run `pnpm check` after the exhaustiveness errors are resolved (≈ step 5) and again at the end.** Stop and report if it fails.
 - **Follow existing patterns.** Look at how `rect` is implemented for reference.

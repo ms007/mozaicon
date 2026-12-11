@@ -1,4 +1,5 @@
-import { assertNever } from '@/lib/util/assertNever'
+import { match } from 'ts-pattern'
+
 import type { Icon, Shape, ShapeBase } from '@/types/shapes'
 
 import { chooseRectElement } from './rectElement'
@@ -43,20 +44,17 @@ export type ShapeElement =
   | { tag: 'path'; attrs: PathElementAttrs }
 
 export function shapeToElement(shape: Shape): ShapeElement {
-  /* eslint-disable @typescript-eslint/no-unnecessary-condition -- exhaustive guard for future Shape variants */
-  switch (shape.type) {
-    case 'rect': {
-      const el = chooseRectElement(shape)
-      const paint = shapePaintAttrs(shape)
+  return match(shape)
+    .returnType<ShapeElement>()
+    .with({ type: 'rect' }, (rect) => {
+      const el = chooseRectElement(rect)
+      const paint = shapePaintAttrs(rect)
       if (el.tag === 'path') {
         return { tag: 'path', attrs: { ...el.attrs, ...paint } }
       }
       return { tag: 'rect', attrs: { ...el.attrs, ...paint } }
-    }
-    default:
-      return assertNever(shape.type)
-  }
-  /* eslint-enable @typescript-eslint/no-unnecessary-condition */
+    })
+    .exhaustive()
 }
 
 export function iconElements(doc: Icon): ShapeElement[] {

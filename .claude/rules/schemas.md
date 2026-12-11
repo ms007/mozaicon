@@ -13,9 +13,10 @@ changing schemas.
 - **Schemas first.** Every runtime data shape gets a Zod schema in
   `src/types/`; derive TS types via `z.infer<>`. No hand-written parallel
   types.
-- **`Shape` is a discriminated union on `type`.** Adding a member makes
-  every `assertNever` switch a compile error — walk through each one
-  following the walkthrough in @docs/shapes.md. Never cast away a `never`
-  error.
+- **`Shape` is a discriminated union on `type`.** Dispatch on it with
+  ts-pattern's `match(shape)...exhaustive()`, never `switch` or a
+  catch-all. Adding a member makes every such `match` a compile error.
+  Walk through each one following the walkthrough in @docs/shapes.md.
+  Never cast away an exhaustiveness error.
 - **No type-specific fields on `ShapeBase`.** If only one shape needs it,
   it lives on that shape.

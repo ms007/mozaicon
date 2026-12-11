@@ -1,3 +1,5 @@
+import { match } from 'ts-pattern'
+
 export type ArrowKey = 'ArrowUp' | 'ArrowDown'
 
 type Anchor = { value: number | undefined; precision: number | undefined }
@@ -108,47 +110,43 @@ export function numberInputReducer(
   action: NumberInputAction,
 ): NumberInputState {
   const core = coreOf(state)
-  switch (action.type) {
-    case 'sync':
-      return sync(state, action.value, action.precision, action.disabled)
-    case 'focus':
-      return update(state, { ...core, focused: true })
-    case 'blur':
-      return settle({ ...core, focused: false })
-    case 'edit':
-      return update(state, { ...core, buffer: action.buffer })
-    case 'commit': {
-      if (action.value === state.anchor.value) {
-        return update(state, { ...core, buffer: formatDisplay(action.value, action.precision) })
+  return match(action)
+    .returnType<NumberInputState>()
+    .with({ type: 'sync' }, (a) => sync(state, a.value, a.precision, a.disabled))
+    .with({ type: 'focus' }, () => update(state, { ...core, focused: true }))
+    .with({ type: 'blur' }, () => settle({ ...core, focused: false }))
+    .with({ type: 'edit' }, (a) => update(state, { ...core, buffer: a.buffer }))
+    .with({ type: 'commit' }, (a) => {
+      if (a.value === state.anchor.value) {
+        return update(state, { ...core, buffer: formatDisplay(a.value, a.precision) })
       }
-      const next = reanchor(core, action.value, action.precision)
+      const next = reanchor(core, a.value, a.precision)
       return update(state, { ...next, followOwner: true })
-    }
-    case 'restore':
-      return update(state, reanchor(core, action.value, action.precision))
-    case 'escape': {
-      const next = reanchor(core, action.value, action.precision)
+    })
+    .with({ type: 'restore' }, (a) => update(state, reanchor(core, a.value, a.precision)))
+    .with({ type: 'escape' }, (a) => {
+      const next = reanchor(core, a.value, a.precision)
       if (state.status === 'stepping') return { ...state, ...next, ignoreRepeats: true }
       return settle(next)
-    }
-    case 'step': {
-      const next = { ...core, buffer: formatDisplay(action.value, action.precision) }
-      if (!action.run) return settle({ ...next, followOwner: true })
+    })
+    .with({ type: 'step' }, (a) => {
+      const next = { ...core, buffer: formatDisplay(a.value, a.precision) }
+      if (!a.run) return settle({ ...next, followOwner: true })
       const held = state.status === 'stepping' ? state.heldKeys : new Set<ArrowKey>()
       return {
         ...next,
         followOwner: true,
         status: 'stepping',
-        heldKeys: new Set([...held, action.key]),
+        heldKeys: new Set([...held, a.key]),
         ignoreRepeats: false,
       }
-    }
-    case 'keyUp': {
+    })
+    .with({ type: 'keyUp' }, (a) => {
       if (state.status !== 'stepping') return state
       const heldKeys = new Set(state.heldKeys)
-      heldKeys.delete(action.key)
+      heldKeys.delete(a.key)
       if (heldKeys.size > 0) return { ...state, heldKeys }
       return settle(core)
-    }
-  }
+    })
+    .exhaustive()
 }
