@@ -10,7 +10,7 @@ import { selectedIdsAtom } from '@/store/atoms/selection'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import type { Icon } from '@/types/shapes'
 
-import { createDragTool } from './createDragTool'
+import { createClosureDragTool } from './closureDragTool'
 import { geometryFromDrag } from './rect'
 import type { Modifiers, ToolCtx, ToolEvent } from './registry'
 
@@ -138,7 +138,7 @@ function event(point: Vec2, screenPoint: Vec2, overrides: Partial<ToolEvent> = {
 const DEFAULT_SIZE = 4
 
 function createRectTool() {
-  return createDragTool<Rect>({
+  return createClosureDragTool<Rect>({
     toolId: 'rect',
     cursorClass: 'cursor-crosshair',
     geometryFromDrag,

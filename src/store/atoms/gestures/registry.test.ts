@@ -44,14 +44,15 @@ function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void)
 }
 
 describe('gestureRegistry', () => {
-  it('registers six adapters in Marquee > Resize > Move > Nudge > Draw > PaintPreview order', () => {
-    expect(gestureRegistry).toHaveLength(6)
+  it('registers seven adapters in Marquee > Resize > Move > Nudge > Draw > DrawTool > PaintPreview order', () => {
+    expect(gestureRegistry).toHaveLength(7)
     expect(gestureRegistry.map((a) => a.name)).toEqual([
       'marquee',
       'resize',
       'move',
       'nudge',
       'draw',
+      'drawTool',
       'paintPreview',
     ])
   })
@@ -262,6 +263,24 @@ describe('displayedSelectionBboxFromRegistryAtom precedence', () => {
 })
 
 describe('cancelGesturesAtom', () => {
+  it('leaves a read-only derived draft alone and nulls the written ones', () => {
+    const source = atom<string | null>('live')
+    const derived: GestureAdapter<string> = {
+      name: 'derived',
+      draftAtom: atom((get) => get(source)),
+    }
+    const { adapter: written, draftAtom: writtenDraft } = makeAdapter('written')
+    withAdapters([derived, written], () => {
+      const store = createStore()
+      store.set(writtenDraft, 'active')
+
+      store.set(cancelGesturesAtom)
+
+      expect(store.get(writtenDraft)).toBeNull()
+      expect(store.get(derived.draftAtom)).toBe('live')
+    })
+  })
+
   it('sets every adapter draft to null', () => {
     const { adapter: a, draftAtom: draftA } = makeAdapter('a')
     const { adapter: b, draftAtom: draftB } = makeAdapter('b')

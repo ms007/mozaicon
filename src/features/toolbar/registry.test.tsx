@@ -37,6 +37,12 @@ describe('tool registry', () => {
     }
   })
 
+  it('every descriptor carries the reducer tool of the same id', () => {
+    for (const t of getToolDescriptors()) {
+      expect(t.tool.id).toBe(t.id)
+    }
+  })
+
   it('draw tool map has no extra entries', () => {
     const descriptors = getToolDescriptors()
     expect(Object.keys(DRAW_TOOL_MAP)).toHaveLength(descriptors.length)

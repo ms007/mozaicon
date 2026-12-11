@@ -1,7 +1,8 @@
 import type { Rect } from '@/lib/geometry/rect'
 import type { Vec2 } from '@/lib/geometry/vec2'
 
-import { createDragTool } from './createDragTool'
+import { createClosureDragTool } from './closureDragTool'
+import { createDragTool, type DragToolConfig } from './createDragTool'
 import type { Modifiers } from './registry'
 
 const DEFAULT_SIZE = 4
@@ -33,7 +34,7 @@ export function geometryFromDrag(start: Vec2, end: Vec2, modifiers: Modifiers): 
   }
 }
 
-export const rectTool = createDragTool<Rect>({
+export const rectConfig: DragToolConfig<Rect> = {
   toolId: 'rect',
   cursorClass: 'cursor-crosshair',
   geometryFromDrag,
@@ -50,4 +51,8 @@ export const rectTool = createDragTool<Rect>({
     ...styles,
     ...geo,
   }),
-})
+}
+
+export const rectTool = createDragTool(rectConfig)
+
+export const rectDrawTool = createClosureDragTool(rectConfig)

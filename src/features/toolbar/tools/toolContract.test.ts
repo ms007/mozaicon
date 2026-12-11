@@ -1,0 +1,244 @@
+import fc from 'fast-check'
+import { createStore } from 'jotai'
+import { describe, expect, it } from 'vitest'
+
+import { sendToolEvent, toolStateAtom } from '@/features/canvas/input/applyTransition'
+import type { CancelReason, CanvasEvent, Hit, PointerInfo } from '@/features/canvas/input/events'
+import type { HandlePosition } from '@/features/canvas/resizeGeometry'
+import { TOOL_REGISTRY } from '@/features/toolbar/registry'
+import { screenDistance } from '@/lib/geometry/distance'
+import { anyGestureDraftActiveAtom } from '@/store/atoms/gestures/registry'
+import { activeHistoryAtom } from '@/store/atoms/history'
+import { activeIconAtom } from '@/store/atoms/project'
+import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { cancel, down, drag, dragStart, NO_MODS, up } from '@/test/toolEvents'
+import type { Shape } from '@/types/shapes'
+
+import type { Modifiers } from './registry'
+import type { AnyTool } from './types'
+
+type Store = ReturnType<typeof createStore>
+
+const SHAPE_IDS = ['a', 'b', 'c']
+const HANDLES: HandlePosition[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
+const REASONS: CancelReason[] = ['escape', 'pointercancel', 'deactivate', 'blur']
+
+function seededStore(): Store {
+  const store = createStore()
+  store.set(
+    activeIconAtom,
+    makeIcon([
+      makeRect({ id: 'a', x: 0, y: 0 }),
+      makeRect({ id: 'b', x: 12, y: 0 }),
+      makeRect({ id: 'c', x: 0, y: 12, locked: true }),
+    ]),
+  )
+  store.set(selectShapesCommand, ['a'])
+  return store
+}
+
+function entries(store: Store) {
+  return store.get(activeHistoryAtom).undo
+}
+
+function shapes(store: Store): Shape[] {
+  return store.get(activeIconAtom).shapes
+}
+
+type Gesture = { shapes: Shape[]; entries: number }
+
+// Checks I4 to I6 around every event the tool receives.
+function contractProbe(tool: AnyTool, store: Store) {
+  let gesture: Gesture | null = null
+  return (ev: CanvasEvent) => {
+    const wasBusy = tool.isBusy(store.get(toolStateAtom(tool)))
+    if (!wasBusy) gesture = { shapes: shapes(store), entries: entries(store).length }
+
+    sendToolEvent(store, tool, ev, { oneShot: false })
+
+    const busy = tool.isBusy(store.get(toolStateAtom(tool)))
+    if (!busy) expect(store.get(anyGestureDraftActiveAtom), 'I4: idle leaves no draft').toBe(false)
+    if (busy || !gesture) return
+
+    const written = entries(store).slice(gesture.entries)
+    expect(written.length, 'I5: one gesture writes at most one entry').toBeLessThanOrEqual(1)
+    if (ev.type === 'cancel') {
+      expect(shapes(store), 'I6: cancel leaves the shapes unchanged').toEqual(gesture.shapes)
+      for (const entry of written) {
+        expect(entry.after.shapes, 'I6: a cancel entry changes only the selection').toEqual(
+          entry.before.shapes,
+        )
+      }
+    }
+    gesture = null
+  }
+}
+
+const shapeHit = (id: string): Hit => ({ kind: 'shape', id })
+const handleHit = (position: HandlePosition): Hit => ({ kind: 'handle', position })
+const HAND_HITS: Hit[] = [{ kind: 'empty' }, shapeHit('a'), shapeHit('b'), handleHit('se')]
+
+describe.each(TOOL_REGISTRY.map((d) => [d.id, d.tool] as const))(
+  'tool contract: %s',
+  (_id, tool) => {
+    it('I4: a tool starts in idle with no draft', () => {
+      const store = seededStore()
+      expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+      expect(store.get(anyGestureDraftActiveAtom)).toBe(false)
+    })
+
+    describe.each(
+      HAND_HITS.map((hit) => [hit.kind === 'shape' ? `shape ${hit.id}` : hit.kind, hit] as const),
+    )('press on %s', (_name, hit) => {
+      it('I4, I5: a click returns to idle with at most one entry', () => {
+        const store = seededStore()
+        const send = contractProbe(tool, store)
+        send(down([2, 2], { hit }))
+        send(up([2, 2]))
+        expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+      })
+
+      it('I4, I5: a drag returns to idle with at most one entry', () => {
+        const store = seededStore()
+        const send = contractProbe(tool, store)
+        send(down([2, 2], { hit }))
+        send(dragStart([2, 2], [6, 5], { hit }))
+        send(drag([9, 8]))
+        send(up([9, 8], { wasDrag: true }))
+        expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+      })
+
+      it.each(REASONS)(
+        'I4, I6: cancel (%s) below the threshold leaves the shapes as they were',
+        (reason) => {
+          const store = seededStore()
+          const send = contractProbe(tool, store)
+          send(down([2, 2], { hit }))
+          send(cancel(reason))
+          expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+        },
+      )
+
+      it.each(REASONS)(
+        'I4, I6: cancel (%s) past the threshold leaves the shapes as they were',
+        (reason) => {
+          const store = seededStore()
+          const send = contractProbe(tool, store)
+          send(down([2, 2], { hit }))
+          send(dragStart([2, 2], [6, 5], { hit }))
+          send(drag([9, 8]))
+          send(cancel(reason))
+          expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+        },
+      )
+    })
+
+    it('I4 to I6 hold for random event sequences', () => {
+      fc.assert(
+        fc.property(fc.array(actionArb, { maxLength: 40 }), (actions) => {
+          const store = seededStore()
+          const send = contractProbe(tool, store)
+          const dispatch = dispatcherModel(tool, store, send)
+          for (const action of actions) dispatch(action)
+        }),
+        { numRuns: 200 },
+      )
+    })
+  },
+)
+
+type Action =
+  | { kind: 'press'; screen: [number, number]; hit: Hit; mods: Modifiers; pointerId: number }
+  | { kind: 'move'; screen: [number, number]; mods: Modifiers }
+  | { kind: 'release'; screen: [number, number]; mods: Modifiers }
+  | { kind: 'hover'; screen: [number, number]; hit: Hit }
+  | { kind: 'leave' }
+  | { kind: 'cancel'; reason: CancelReason }
+  | { kind: 'key'; key: string; up: boolean; mods: Modifiers }
+
+const screenArb = fc.tuple(fc.integer({ min: 0, max: 300 }), fc.integer({ min: 0, max: 300 }))
+const modsArb = fc.record({
+  shift: fc.boolean(),
+  alt: fc.boolean(),
+  meta: fc.boolean(),
+  ctrl: fc.boolean(),
+})
+const hitArb: fc.Arbitrary<Hit> = fc.oneof(
+  fc.constant<Hit>({ kind: 'empty' }),
+  fc.constantFrom(...SHAPE_IDS).map(shapeHit),
+  fc.constantFrom(...HANDLES).map(handleHit),
+)
+
+const actionArb: fc.Arbitrary<Action> = fc.oneof(
+  fc.record({
+    kind: fc.constant('press' as const),
+    screen: screenArb,
+    hit: hitArb,
+    mods: modsArb,
+    pointerId: fc.constantFrom(1, 2),
+  }),
+  fc.record({ kind: fc.constant('move' as const), screen: screenArb, mods: modsArb }),
+  fc.record({ kind: fc.constant('release' as const), screen: screenArb, mods: modsArb }),
+  fc.record({ kind: fc.constant('hover' as const), screen: screenArb, hit: hitArb }),
+  fc.constant<Action>({ kind: 'leave' }),
+  fc.record({ kind: fc.constant('cancel' as const), reason: fc.constantFrom(...REASONS) }),
+  fc.record({
+    kind: fc.constant('key' as const),
+    key: fc.constantFrom('ArrowLeft', 'ArrowUp', 'Enter', 'Backspace', 'a'),
+    up: fc.boolean(),
+    mods: modsArb,
+  }),
+)
+
+function info(screen: [number, number], mods: Modifiers, pointerId = 1): PointerInfo {
+  const [x, y] = screen
+  return { point: { x: x / 10, y: y / 10 }, screen: { x, y }, mods, pointerId }
+}
+
+// The event protocol of spec §5.2, so sequences only hold what the dispatcher can deliver.
+function dispatcherModel(tool: AnyTool, store: Store, send: (ev: CanvasEvent) => void) {
+  let press: { origin: PointerInfo; hit: Hit; dragging: boolean; dropped: boolean } | null = null
+  const busy = () => tool.isBusy(store.get(toolStateAtom(tool)))
+  const state = () => store.get(toolStateAtom(tool))
+
+  return (action: Action) => {
+    if (action.kind === 'press') {
+      if (press || busy()) return
+      const origin = info(action.screen, action.mods, action.pointerId)
+      press = { origin, hit: action.hit, dragging: false, dropped: false }
+      send({ type: 'down', hit: action.hit, ...origin })
+    } else if (action.kind === 'move') {
+      if (!press || press.dropped) return
+      const at = info(action.screen, action.mods, press.origin.pointerId)
+      if (press.dragging) {
+        send({ type: 'drag', ...at })
+      } else if (screenDistance(press.origin.screen, at.screen) >= tool.dragThreshold(state())) {
+        press.dragging = true
+        send({ type: 'drag-start', origin: press.origin, hit: press.hit, ...at })
+      }
+    } else if (action.kind === 'release') {
+      if (!press) return
+      const { dropped, dragging, origin } = press
+      press = null
+      if (!dropped)
+        send({
+          type: 'up',
+          wasDrag: dragging,
+          ...info(action.screen, action.mods, origin.pointerId),
+        })
+    } else if (action.kind === 'hover') {
+      if (!press) send({ type: 'hover', hit: action.hit, ...info(action.screen, NO_MODS) })
+    } else if (action.kind === 'leave') {
+      if (!press) send({ type: 'leave' })
+    } else if (action.kind === 'cancel') {
+      if (!busy()) return
+      if (press) press.dropped = true
+      send({ type: 'cancel', reason: action.reason })
+    } else {
+      const input = { key: action.key, mods: action.mods }
+      if (!tool.capturesKey(state(), input)) return
+      send(action.up ? { type: 'key-up', ...input } : { type: 'key-down', repeat: false, ...input })
+    }
+  }
+}

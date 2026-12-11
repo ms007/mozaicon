@@ -16,6 +16,7 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 - **`docs/ui-primitives.md`** — shadcn vendoring and the `primitives/` wrapper seam
 - **`docs/design-tokens.md`** — token storage in `src/index.css`, the DS ↔ shadcn ↔ Tailwind mapping, theme mechanics
 - **`docs/export.md`** — export pipeline, Export Parity invariant, naming rules, Sticky Export Target
+- **`docs/tools.md`** — canvas input event model, tool contract (reducers, transitions, commits), tool state and derived drafts, gesture fragments
 
 ## Tech Stack
 
@@ -139,6 +140,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 | Add a shape type        | `docs/shapes.md`        | `src/types/shapes.ts`                                                          |
 | Add a command           | `docs/commands.md`      | `src/store/commands/` via `createCommand`                                      |
 | Add a gesture           | `docs/gestures.md`      | `src/store/atoms/gestures/registry.ts`                                         |
+| Add a tool              | `docs/tools.md`         | `src/features/toolbar/registry.tsx` (`TOOL_REGISTRY`)                          |
 | Add a shadcn primitive  | `docs/ui-primitives.md` | `pnpm dlx shadcn@latest add <name>`, then wrap in `src/components/primitives/` |
 | Add an export format    | `docs/export.md`        | `src/features/export/`                                                         |
 | Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (one-shot only, see below)                |

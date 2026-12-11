@@ -4,16 +4,18 @@ import type { ToolOption } from '@/components/ToolPalette'
 import type { DrawTool, DrawToolMap, ToolMode } from '@/features/toolbar/tools/registry'
 import { Rect } from '@/icons'
 
-import { rectTool } from './tools/rect'
+import { rectDrawTool, rectTool } from './tools/rect'
+import type { AnyTool, ToolId } from './tools/types'
 import { withMode } from './withMode'
 
 export type ToolDescriptor = {
-  id: string
+  id: ToolId
   label: string
   icon: ReactNode
   mode: ToolMode
   hotkey: string
   drawTool: DrawTool
+  tool: AnyTool
 }
 
 type ToolDescriptorInput = Omit<ToolDescriptor, 'drawTool'> & { drawTool: DrawTool }
@@ -29,7 +31,8 @@ export const TOOL_REGISTRY: readonly ToolDescriptor[] = [
     icon: <Rect />,
     mode: 'oneShot',
     hotkey: 'R',
-    drawTool: rectTool,
+    drawTool: rectDrawTool,
+    tool: rectTool,
   }),
 ]
 

@@ -9,7 +9,7 @@ export const DRAFT_SHAPE_ID = '__draft__'
 
 export const draftShapeAtom = atom<Shape | null>(null)
 
-function drawDisplayBbox(draft: Shape): DisplayContribution {
+export function drawDisplayBbox(draft: Shape): DisplayContribution {
   return { kind: 'rect', value: bboxOf(draft) }
 }
 

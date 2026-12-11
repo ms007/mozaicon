@@ -1,7 +1,7 @@
 import { createStore } from 'jotai'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { createDragTool } from '@/features/toolbar/tools/createDragTool'
+import { createClosureDragTool } from '@/features/toolbar/tools/closureDragTool'
 import {
   baseBoxConfig,
   type BoxGeometry,
@@ -19,7 +19,7 @@ import { undoCommand } from '@/store/commands/historyCommands'
 import { withMode } from './withMode'
 
 function createInnerTool() {
-  return createDragTool<BoxGeometry>({ ...baseBoxConfig, toolId: 'wrapped-box' })
+  return createClosureDragTool<BoxGeometry>({ ...baseBoxConfig, toolId: 'wrapped-box' })
 }
 
 describe('withMode — sticky', () => {

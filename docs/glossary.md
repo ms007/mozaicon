@@ -52,6 +52,22 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Gesture Sampler** — The per-gesture helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and frame-throttles draft writes to ≤1 per animation frame. See [`gestures.md`](./gestures.md).
 
+## Tools
+
+**CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
+
+**Hit** — What lies under the pointer at `down` or `hover`: empty canvas, a shape or a resize handle.
+
+**Tool Reducer** — A tool's transition function `(state, event, read) → Tool Transition` over an explicit state union keyed by `s`. Pure: it reads through `read` and changes the store only through the commits it returns. See [`tools.md`](./tools.md) § Tool Contract.
+
+**Tool Transition** — A new tool state plus the commits to apply after writing it (`to`, `stay`, `commit`). The transition applier writes the state first, then the commits in order, then runs the one-shot compare. Replaces _ToolCtx_.
+
+**Gesture Fragment** — The states, transitions, derived draft and cancel rule of one gesture, embedded in one or more tools; e.g. the draw fragment (`pressing`, `drawing`) of every drag tool. See [`tools.md`](./tools.md) § Gesture Fragments.
+
+**Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input. Distinct from _Frozen_: a press is busy but not frozen.
+
+**Frozen** — A freezing draft is live (move, resize, draw, nudge): commands, a new _Live Edit_, undo and redo do nothing. It starts with the draft at `drag-start` or the first arrow key, never at the `down`. Distinct from _Busy_.
+
 ## Geometry
 
 **Rect** — Axis-aligned rectangle `{ x, y, width, height }` in viewBox units (`src/lib/geometry/rect.ts`). Distinct from `RectShape`, which is a _Rect_ plus style and identity.
@@ -128,4 +144,4 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Step Run** — The keyboard trigger of a _Live Edit_ in a numeric property field, from the first arrow-key press until no arrow key is held. Blur commits it, Escape while a key is held reverts it.
 
-**Active Gesture** — A _Gesture_ whose draft atom is non-null. While one runs, all commands and undo/redo freeze; Escape cancels (a separate mechanism from undo). See [`gestures.md`](./gestures.md).
+**Active Gesture** — A _Gesture_ whose draft atom is non-null. While a freezing one runs the canvas is _Frozen_; a marquee is an active gesture that does not freeze. Escape cancels (a separate mechanism from undo). See [`gestures.md`](./gestures.md).
