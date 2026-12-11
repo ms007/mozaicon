@@ -59,6 +59,33 @@ The click-and-move fragment of the Select tool ([`tools.md`](./tools.md) § Clic
 
 **Cancel.** The press decides the selection, the gesture decides the geometry. Any cancel — Escape, `pointercancel`, blur, a hidden tab, a tool switch — of a press on a shape or of a move commits the pending selection, if any, as one `selectShapesCommand` and nothing else (S-19, S-20). Below the threshold it is read at the cancel. The fragment owns this rule; the Escape ladder knows nothing about it.
 
+### Drag-to-Select (Marquee)
+
+A fragment of the Select tool: a press on empty canvas, dragged past the threshold. States, edges and cancel rule are in [`tools.md`](./tools.md) § Marquee. `marqueeDraftAtom` is derived from the tool's `marquee` state and holds `{ pointerId, startScreen, startViewBox, current, additive, baseSelection }`; it is `null` below the threshold. Hit-test is _Bbox_ intersection against the marquee rect, restricted to _Selectable Shapes_ (`marqueeSelection`). Without Shift the gesture replaces the selection on the `up`; with Shift held at the `down` it commits the symmetric difference against the _Base Selection_, read at `drag-start` — the modifier is captured once and stays fixed for the gesture's duration. A derived `previewSelectedIdsAtom` reads the draft to compute the hypothetical selection live; the resize handles are inert while the draft is non-null, and `MarqueeOverlay` renders the rect. The marquee adapter does not freeze commands (`blocksCommands: false`). `selectedIdsAtom` stays untouched for the gesture's duration; on the `up` a single `selectShapesCommand` commits the final set — one _History Entry_. Any cancel (Escape, `pointercancel`, blur, a hidden tab, a tool switch) returns the tool to `idle`, which clears the draft and leaves the selection at its pre-gesture value.
+
+### Drag-to-Draw
+
+Creating a new shape by press-drag-release; start and end point determine the geometry. The draw fragment (states, edges, derived draft, cancel rule) is in [`tools.md`](./tools.md) § Draw; the tool config (`geometryFromDrag`, modifiers) in [`shapes.md`](./shapes.md) § Drawing Tools.
+
+### Nudge
+
+The keyboard translation gesture. A key-down on an arrow key with a non-empty selection begins the gesture; subsequent arrow presses (including auto-repeat) accumulate into the running delta. The _Nudge Set_ is captured the same way as the _Move Set_: the current selection filtered to _Selectable Shapes_. On key-up (when all arrow keys are released) a single `moveSelectionCommand` commits the accumulated `{ ids, dx, dy }` — one _History Entry_ collapsing the entire arrow-key run. Escape clears the draft without committing. Suppressed when an editable element (input, textarea, contenteditable) has focus.
+
+Nudge needs key-up to end the gesture, which the one-shot shortcut registry can't express. So `useNudgeKeyboard.ts` owns its own `window` listeners for `keydown` and `keyup`. ESLint rejects such listeners everywhere except the files allowlisted in `eslint.config.js`. A new held-key Gesture adds its hook there.
+
+### Resize
+
+Eight **Resize Handles** render around the selection bbox: 4 at corners, 4 at edge midpoints, each with a transparent hit-area sibling at double the visual radius; visual radius is `4 / viewBoxScale` so handles stay the same screen size at every zoom level (rendered by `ResizeHandles` inside `SelectionOverlay`). The **Resize Anchor** — the point diametrically opposite the dragged handle — stays fixed while the dragged handle and adjacent edges follow the pointer: opposite corner for corner handles, opposite edge midpoint for edge handles. The **Resize Draft** is transient per-shape geometry (`Record<id, Rect> | null`) in `resizeDraftAtom`; `ShapeRenderer` reads draft entries with fallback to the document. On `pointerup` the draft clears and a single undoable `resizeShapeCommand` commits the final geometry. Escape and pointercancel clear the draft, leaving the document at its pre-gesture value. A pointerup after Escape commits nothing.
+
+### Click-Fallback
+
+What a sub-threshold pointer down/up does instead of the gesture. A press on a shape below the threshold is the click of the click-and-move fragment, see [`tools.md`](./tools.md) § Click and move.
+
+| Pending gesture | Sub-threshold pointerup                                              |
+| --------------- | -------------------------------------------------------------------- |
+| Drag-to-Draw    | Inserts a default-size shape with the click point as top-left corner |
+| Drag-to-Select  | `clearSelectionCommand` without Shift; no-op with Shift              |
+
 ## Cancellation & Escape Priority
 
 `Escape` is a priority ladder owned by the Canvas Input Dispatcher (`runEscapeLadder`, `src/features/canvas/input/escapeLadder.ts`). The `canvas.escape` binding in `bindings.ts` keeps only its hint and calls the ladder. **Early return after the first matching rung**:
