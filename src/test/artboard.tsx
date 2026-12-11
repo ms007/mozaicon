@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { onTestFinished, vi } from 'vitest'
 
 import { Artboard } from '@/features/canvas/Artboard'
+import type { ShortcutBinding } from '@/features/shortcuts/registry'
 
 import { renderWithStore, type RenderWithStoreResult, type TestStore } from './renderWithStore'
 import { ShortcutListener } from './ShortcutListener'
@@ -121,19 +122,37 @@ export type ArtboardHarness = RenderWithStoreResult & {
   cancel(init?: Record<string, unknown>): PointerEvent
 }
 
+export type ArtboardOptions = {
+  // Extra shortcut bindings next to the canvas and toolbar ones.
+  bindings?: ShortcutBinding[]
+  // Mount the shortcut listener around the Artboard, as App does, instead of
+  // before it. That flips which window keydown listener registers first.
+  shortcutsAround?: boolean
+}
+
 // Renders the Artboard with the canvas and toolbar shortcuts, a mocked CTM,
 // pointer capture and a manual animation-frame queue. Points are client px.
 export function renderArtboard(
   seed?: (store: TestStore) => void,
   beside?: ReactNode,
+  { bindings, shortcutsAround = false }: ArtboardOptions = {},
 ): ArtboardHarness {
   const frames = mockAnimationFrames()
   const utils = renderWithStore(
-    <>
-      <ShortcutListener />
-      <Artboard />
-      {beside}
-    </>,
+    shortcutsAround ? (
+      <>
+        <ShortcutListener extra={bindings}>
+          <Artboard />
+        </ShortcutListener>
+        {beside}
+      </>
+    ) : (
+      <>
+        <ShortcutListener extra={bindings} />
+        <Artboard />
+        {beside}
+      </>
+    ),
     seed,
   )
   const svg = utils.container.querySelector<SVGSVGElement>('svg[aria-label="Icon canvas"]')

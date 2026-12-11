@@ -1,17 +1,28 @@
 import { useStore } from 'jotai'
-import { useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 
 import { createCanvasBindings } from '@/features/canvas/bindings'
-import { buildBindings } from '@/features/shortcuts/registry'
+import { buildBindings, type ShortcutBinding } from '@/features/shortcuts/registry'
 import { useGlobalShortcuts } from '@/features/shortcuts/useGlobalShortcuts'
 import { createToolbarBindings } from '@/features/toolbar/bindings'
 
-export function ShortcutListener() {
+const NO_EXTRA: ShortcutBinding[] = []
+
+// With children, the listener wraps them like App wraps the Artboard: React runs
+// the children's effects first, so their window listeners register before this one.
+export function ShortcutListener({
+  extra = NO_EXTRA,
+  children,
+}: {
+  extra?: ShortcutBinding[]
+  children?: ReactNode
+}) {
   const store = useStore()
   const bindings = useMemo(
-    () => buildBindings([...createCanvasBindings(store), ...createToolbarBindings(store)]),
-    [store],
+    () =>
+      buildBindings([...createCanvasBindings(store), ...createToolbarBindings(store), ...extra]),
+    [store, extra],
   )
   useGlobalShortcuts(bindings)
-  return null
+  return children ?? null
 }
