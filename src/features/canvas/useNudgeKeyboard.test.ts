@@ -1,10 +1,10 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { renderHookWithStore } from '@/test/renderWithStore'
@@ -330,7 +330,7 @@ describe('useNudgeKeyboard', () => {
 
   it('does not start a nudge while a pointer gesture is active', () => {
     const store = setup()
-    store.set(moveDraftAtom, { ids: ['a'], dx: 5, dy: 5 })
+    seedMove(store, { ids: ['a'], dx: 5, dy: 5 })
 
     act(() => {
       fireKey('keydown', 'ArrowRight')
@@ -338,7 +338,7 @@ describe('useNudgeKeyboard', () => {
     })
 
     expect(store.get(nudgeDraftAtom)).toBeNull()
-    store.set(moveDraftAtom, null)
+    seedMove(store, null)
     expect(countUndoSteps(store)).toBe(0)
   })
 

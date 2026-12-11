@@ -1,18 +1,15 @@
 import type { JotaiStore } from '@/features/toolbar/tools/registry'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { anyGestureDraftActiveAtom, cancelGesturesAtom } from '@/store/atoms/gestures/registry'
 import { selectedIdsAtom } from '@/store/atoms/selection'
-import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
+import { clearSelectionCommand } from '@/store/commands/selectionCommands'
 
 import { activeToolAtom, cancelActiveTool, switchTool } from './activeTool'
 
-// Interim rung (spec §5.11): drafts written by the old Select hooks and Nudge.
+// Interim rung (spec §5.11): drafts written by the old resize hook and Nudge.
 // It goes once the keyboard router drives nudge.
 function cancelOldPathDrafts(store: JotaiStore): boolean {
   if (!store.get(anyGestureDraftActiveAtom)) return false
-  const pendingSelection = store.get(moveDraftAtom)?.selection
   store.set(cancelGesturesAtom)
-  if (pendingSelection) store.set(selectShapesCommand, pendingSelection)
   return true
 }
 

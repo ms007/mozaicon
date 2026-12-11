@@ -6,7 +6,6 @@ import { seedMarquee } from '@/test/fixtures/marquee'
 import type { RectShape } from '@/types/shapes'
 
 import { cancelDraftAtom, draftShapeAtom } from './draft'
-import { moveDraftAtom } from './gestures/move'
 import { marqueeDraftAtom } from './marquee-draft'
 import { resizeDraftAtom } from './resize-draft'
 
@@ -53,16 +52,14 @@ describe('cancelDraftAtom', () => {
       additive: false,
       baseSelection: [],
     })
-    store.set(moveDraftAtom, { ids: ['s1'], dx: 5, dy: 5 })
     store.set(resizeDraftAtom, { s1: { x: 0, y: 0, width: 20, height: 20 } })
 
     store.set(cancelDraftAtom)
 
-    // The marquee draft is derived from the Select tool, which a cancel event ends.
+    // The marquee and move drafts are derived from the Select tool, which a cancel event ends.
     expect(store.get(marqueeDraftAtom)).not.toBeNull()
 
     expect(store.get(draftShapeAtom)).toBeNull()
-    expect(store.get(moveDraftAtom)).toBeNull()
     expect(store.get(resizeDraftAtom)).toBeNull()
   })
 })

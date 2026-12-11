@@ -16,15 +16,24 @@ export type TranslationDraft = {
   selection?: string[]
 }
 
-export type TranslationGesture = {
-  draftAtom: PrimitiveAtom<TranslationDraft | null>
+export type TranslationGesture<A extends Atom<TranslationDraft | null>> = {
+  draftAtom: A
   isActiveAtom: Atom<boolean>
   draftForShapeAtom: AtomFamily<string, Atom<{ dx: number; dy: number } | null>>
   adapter: GestureAdapter<TranslationDraft>
 }
 
-export function createTranslationGesture(name: string): TranslationGesture {
-  const draftAtom = atom<TranslationDraft | null>(null)
+export function createTranslationGesture(
+  name: string,
+): TranslationGesture<PrimitiveAtom<TranslationDraft | null>> {
+  return translationGestureOver(name, atom<TranslationDraft | null>(null))
+}
+
+// The same views over a draft the caller owns, such as one derived from tool state.
+export function translationGestureOver<A extends Atom<TranslationDraft | null>>(
+  name: string,
+  draftAtom: A,
+): TranslationGesture<A> {
   draftAtom.debugLabel = `${name}DraftAtom`
 
   const isActiveAtom = atom((get) => get(draftAtom) !== null)

@@ -34,7 +34,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Drag-to-Select** — The marquee gesture from a press on empty canvas with the _Select tool_; commits replace (or Shift at the `down`: symmetric-difference) selection on the `up`. A cancel (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits nothing. See [`gestures.md`](./gestures.md).
 
-**Drag-to-Move** — Translating the selected shapes by dragging one of them; the _Move Set_ is captured at promotion, one `moveSelectionCommand` commits on pointerup. Dragging an unselected shape (with or without Shift) is _select-and-move_: the draft carries the pending selection until pointerup, then one `selectAndMoveCommand` moves and selects as a single _History Entry_ (ADR 0002); Escape still commits the selection as one selection step. See [`gestures.md`](./gestures.md).
+**Drag-to-Move** — Translating the selected shapes by dragging one of them, the click-and-move fragment of the _Select Tool_; the _Move Set_ is captured at `drag-start`, one `moveSelectionCommand` commits on the `up`. Dragging an unselected shape (with or without Shift) is _select-and-move_: the draft, derived from the tool state, carries the pending selection until the `up`, then one `selectAndMoveCommand` moves and selects as a single _History Entry_ (ADR 0002). A cancel (Escape, `pointercancel`, blur, a hidden tab, a tool switch), below the threshold included, still commits the pending selection as one selection step. See [`gestures.md`](./gestures.md).
 
 **Layer Reorder** — Changing z-order via the Layers panel: _Drag-to-Reorder_ plus the four Z-order shortcuts. Panel top = front = last array index; not a registry gesture. See [`commands.md`](./commands.md) § Layer Reorder.
 
@@ -44,25 +44,25 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` on key-up. Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
 
-**Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
+**Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` / `translationGestureOver` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
 **Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
-**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`).
+**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written.
 
 **Gesture Sampler** — The per-gesture helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and frame-throttles draft writes to ≤1 per animation frame. See [`gestures.md`](./gestures.md).
 
 ## Tools
 
-**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and the Select tool's marquee; Select's click, move and resize still run on the old hooks. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
+**Canvas Input Dispatcher** — The entry for pointer events on the canvas (`src/features/canvas/input/`). It decides what is canvas, captures the pointer, hit-tests at the `down`, applies the drag threshold, sends _CanvasEvents_ to the active tool and applies its transitions. It owns one-shot, `switchTool`, the cancel sources (Escape, `pointercancel`, `lostpointercapture`, window blur, a hidden tab, a tool switch) and the _Escape Ladder_. Today it drives the Rect tool and the Select tool's marquee, click and move; Select's resize still runs on the old hook. See [`tools.md`](./tools.md) § Canvas Input Dispatcher.
 
 **Escape Ladder** — The dispatcher's rungs for Escape (`runEscapeLadder`), first match wins: cancel a busy tool, cancel an old hook's gesture draft (interim), switch to Select, clear the selection. See [`gestures.md`](./gestures.md) § Cancellation & Escape Priority.
 
 **CanvasEvent** — A normalised canvas input event without DOM: `down`, `drag-start`, `drag`, `up`, `hover`, `leave`, `key-down`, `key-up`, `cancel`. The only input a tool sees. See [`tools.md`](./tools.md) § Event Model.
 
-**Select Tool** — The default tool (`ToolId` `'select'`, hotkey `V`, a toolbar button) in `TOOL_REGISTRY`. A sticky tool whose reducer composes gesture fragments: today the marquee (_Drag-to-Select_); click, move and resize follow. Its canvas cursor is `default`. See [`tools.md`](./tools.md) § Select.
+**Select Tool** — The default tool (`ToolId` `'select'`, hotkey `V`, a toolbar button) in `TOOL_REGISTRY`. A sticky tool whose reducer composes gesture fragments: today the marquee (_Drag-to-Select_) and click and move (_Drag-to-Move_); resize follows. Its canvas cursor is `default`. See [`tools.md`](./tools.md) § Select.
 
-**Hit** — What lies under the pointer at `down` or `hover`: empty canvas, a shape or a resize handle.
+**Hit** — What lies under the pointer at `down` or `hover`: empty canvas, a shape or a resize handle. A locked shape is never hit: it renders `pointer-events="none"`, so a press on it hits what lies below.
 
 **Tool Reducer** — A tool's transition function `(state, event, read) → Tool Transition` over an explicit state union keyed by `s`. Pure: it reads through `read` and changes the store only through the commits it returns. See [`tools.md`](./tools.md) § Tool Contract.
 
@@ -88,7 +88,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Resize Draft** — Transient per-shape geometry (`Record<id, Rect> | null`) in `resizeDraftAtom`; one `resizeShapeCommand` commits on pointerup. See [`gestures.md`](./gestures.md).
 
-**Move Set** — The subset of the selection that actually translates in a _Drag-to-Move_: selected ∩ _Selectable Shapes_, frozen at promotion. An empty Move Set blocks promotion.
+**Move Set** — The subset of the selection (or of the pending selection) that actually translates in a _Drag-to-Move_: selected ∩ _Selectable Shapes_, frozen at `drag-start`. An empty Move Set keeps the press a press.
 
 ## Fill
 

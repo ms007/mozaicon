@@ -105,10 +105,10 @@ export function attachCanvasDispatcher({
     if (!descriptor) return
     const hit = hitTest(e.target)
     if (!owns(descriptor.id, hit)) return
-    // Keeps the old shape and handle hooks away from an owned press. Empty canvas
-    // has no old handler, and its press must reach document listeners such as
-    // the color picker's dismiss (S-08).
-    if (hit.kind !== 'empty') e.stopPropagation()
+    // Keeps the old resize hook away from an owned press on a handle. Shapes and
+    // empty canvas have no old handler, and their press must reach document
+    // listeners such as the color picker's dismiss (S-08).
+    if (hit.kind === 'handle') e.stopPropagation()
     if (isDescriptorBusy(store.get, descriptor)) return
 
     const sampler = createGestureSampler(svg, scheduler)

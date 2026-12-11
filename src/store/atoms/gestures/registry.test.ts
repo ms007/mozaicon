@@ -6,11 +6,11 @@ import type { Rect } from '@/lib/geometry/rect'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMarquee } from '@/test/fixtures/marquee'
+import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
 import { draftShapeAtom } from './draw'
 import { type MarqueeDraft, marqueeDraftAtom } from './marquee'
-import { moveDraftAtom } from './move'
 import { nudgeDraftAtom } from './nudge'
 import {
   anyGestureDraftActiveAtom,
@@ -398,7 +398,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
     store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    store.set(moveDraftAtom, { ids: ['r1'], dx: 100, dy: 100 })
+    seedMove(store, { ids: ['r1'], dx: 100, dy: 100 })
 
     expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
       x: 0,
@@ -425,7 +425,7 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
   it('move draft wins over draw draft', () => {
     const store = makeStore()
     store.set(selectShapesCommand, ['r1'])
-    store.set(moveDraftAtom, { ids: ['r1'], dx: 5, dy: 3 })
+    seedMove(store, { ids: ['r1'], dx: 5, dy: 3 })
     store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 100, y: 100, width: 1, height: 1 }))
 
     expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
@@ -448,11 +448,10 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
     })
   })
 
-  it('cancelGesturesAtom clears all written adapter drafts, not the derived marquee', () => {
+  it('cancelGesturesAtom clears all written adapter drafts, not the derived ones', () => {
     const store = makeStore()
     seedMarquee(store, sampleMarquee)
     store.set(resizeDraftAtom, { r1: { x: 0, y: 0, width: 10, height: 10 } })
-    store.set(moveDraftAtom, { ids: ['r1'], dx: 1, dy: 1 })
     store.set(nudgeDraftAtom, { ids: ['r1'], dx: 2, dy: 2 })
     store.set(draftShapeAtom, makeRect({ id: '__draft__', x: 0, y: 0, width: 1, height: 1 }))
 
@@ -460,7 +459,6 @@ describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
 
     expect(store.get(marqueeDraftAtom)).toEqual(sampleMarquee)
     expect(store.get(resizeDraftAtom)).toBeNull()
-    expect(store.get(moveDraftAtom)).toBeNull()
     expect(store.get(nudgeDraftAtom)).toBeNull()
     expect(store.get(draftShapeAtom)).toBeNull()
     expect(store.get(isAnyGestureActiveAtom)).toBe(false)

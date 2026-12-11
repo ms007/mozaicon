@@ -621,20 +621,25 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
     expect(h.store.get(paintPreviewDraftAtom)).not.toBeNull()
   }
 
-  // Not listed in §5.10, but S-08 expects the dismiss: the shape's pointerdown
-  // handler stops propagation before Radix's document listener sees the press,
-  // so today the picker stays open. Flips once nothing stops a canvas press.
-  it('S-08: a press on a shape leaves the color picker open today', async () => {
+  // Flipped with the click-and-move slice: nothing stops a press on a shape any
+  // more, so Radix's document listener sees it and the picker dismisses first.
+  it('S-08: the color picker dismiss commits as its own entry before a click on a shape selects it', async () => {
     const h = setupWithPanel(['a'])
     await openPickerWithTypedHex(h)
     const target = shapeElement(h, 1)
 
     h.fire(target, 'pointerdown', [24, 24])
+
+    expect(screen.queryByLabelText('Hex color')).toBeNull()
+
     h.fire(target, 'pointerup', [24, 24], { buttons: 0 })
 
-    expect(screen.getByLabelText('Hex color')).toBeInTheDocument()
-    expect(h.store.get(paintPreviewDraftAtom)).not.toBeNull()
+    expect(h.store.get(paintPreviewDraftAtom)).toBeNull()
+    expect(h.store.get(activeIconAtom).shapes[0]).toMatchObject({ fill: '#ff5500' })
     expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(2)
+    expect(peekUndo(h.store)).toMatchObject({ selection: ['a'] })
+    expect(peekUndo(h.store).icon.shapes[0]).toMatchObject({ fill: '#ff5500' })
   })
 
   // Same cause as above: the handle's pointerdown handler stops propagation.

@@ -53,7 +53,10 @@ function setup(tool: ToolId = 'rect') {
   const shape = document.createElementNS(SVG_NS, 'g')
   shape.setAttribute('data-hit', 'shape')
   shape.setAttribute('data-id', 's1')
-  svg.appendChild(shape)
+  const handle = document.createElementNS(SVG_NS, 'circle')
+  handle.setAttribute('data-hit', 'handle')
+  handle.setAttribute('data-handle-hit', 'se')
+  svg.append(shape, handle)
   const chrome = document.createElement('button')
   artboard.append(svg, chrome)
   outer.appendChild(artboard)
@@ -79,6 +82,7 @@ function setup(tool: ToolId = 'rect') {
     artboard,
     svg,
     shape,
+    handle,
     chrome,
     capture,
     scheduler,
@@ -127,13 +131,12 @@ describe('Canvas Input Dispatcher', () => {
     expect(h.reachedOuter).toHaveBeenCalledOnce()
   })
 
-  it('a press on the Artboard sends down with the hit, captures the pointer and stops it', () => {
+  it('a press on the Artboard sends down with the hit and captures the pointer', () => {
     const h = harness()
 
     h.down([10, 10], {}, h.shape)
 
     expect(h.capture.setCapture).toHaveBeenCalledWith(1)
-    expect(h.reachedOuter).not.toHaveBeenCalled()
     expect(h.events()).toEqual([
       expect.objectContaining({
         type: 'down',
@@ -398,20 +401,40 @@ describe('Canvas Input Dispatcher', () => {
 })
 
 describe('Canvas Input Dispatcher: exactly one path per press while owns() exists', () => {
-  it('an owned press (Rect, on a shape) reaches the tool only', () => {
+  it('an owned press on a handle (Rect) reaches the tool only, stopped before the old resize hook', () => {
     const h = harness('rect')
 
-    h.down([4, 4], {}, h.shape)
+    h.down([4, 4], {}, h.handle)
 
     expect(h.types()).toEqual(['down'])
     expect(h.reachedOuter).not.toHaveBeenCalled()
   })
 
-  it('a press the dispatcher does not own (Select, on a shape) passes through untouched', () => {
+  it('an owned press on a shape (Rect or Select) reaches the tool and still bubbles to document listeners', () => {
+    const h = harness('rect')
+
+    h.down([4, 4], {}, h.shape)
+
+    expect(h.types()).toEqual(['down'])
+    expect(h.reachedOuter).toHaveBeenCalledOnce()
+  })
+
+  it('Select owns a press on a shape: pressing-shape, captured on the Artboard', () => {
     const h = harness('select')
     const selectReduce = vi.spyOn(selectTool, 'reduce')
 
     h.down([4, 4], {}, h.shape)
+
+    expect(selectReduce.mock.calls.map(([, ev]) => ev.type)).toEqual(['down'])
+    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
+    expect(h.store.get(toolStateAtom(selectTool))).toMatchObject({ s: 'pressing-shape', id: 's1' })
+  })
+
+  it('a press the dispatcher does not own (Select, on a handle) passes through untouched', () => {
+    const h = harness('select')
+    const selectReduce = vi.spyOn(selectTool, 'reduce')
+
+    h.down([4, 4], {}, h.handle)
     h.move([40, 40])
     h.scheduler.flush()
     h.up([40, 40])

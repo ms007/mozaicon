@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { seedMarquee } from '@/test/fixtures/marquee'
+import { seedMove } from '@/test/fixtures/move'
 import type { RectShape } from '@/types/shapes'
 
 import { draftShapeAtom } from './draft'
 import { isGestureActiveAtom } from './gesture'
-import { moveDraftAtom } from './gestures/move'
 import { resizeDraftAtom } from './resize-draft'
 
 const draftRect: RectShape = {
@@ -77,16 +77,16 @@ describe('isGestureActiveAtom', () => {
     expect(store.get(isGestureActiveAtom)).toBe(false)
   })
 
-  it('returns true when moveDraftAtom is set', () => {
+  it('returns true while the Select tool moves', () => {
     const store = createStore()
-    store.set(moveDraftAtom, { ids: ['s1'], dx: 5, dy: 5 })
+    seedMove(store, { ids: ['s1'], dx: 5, dy: 5 })
     expect(store.get(isGestureActiveAtom)).toBe(true)
   })
 
-  it('returns false after moveDraftAtom is cleared', () => {
+  it('returns false once the move ends', () => {
     const store = createStore()
-    store.set(moveDraftAtom, { ids: ['s1'], dx: 5, dy: 5 })
-    store.set(moveDraftAtom, null)
+    seedMove(store, { ids: ['s1'], dx: 5, dy: 5 })
+    seedMove(store, null)
     expect(store.get(isGestureActiveAtom)).toBe(false)
   })
 

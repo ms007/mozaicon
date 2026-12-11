@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { switchTool } from '@/features/canvas/input/activeTool'
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
 import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { canUndoAtom } from '@/store/atoms/history'
@@ -15,7 +15,8 @@ import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
 
 // Client px map to viewBox units at CTM_SCALE 2: client (20, 20) is viewBox (10, 10).
-// Today each shape's <g> owns its press, so pointer events fire on the shape element.
+// Pointer events fire on the shape element, the target a browser would hit; the
+// dispatcher takes them in the capture phase on the Artboard.
 
 const a = makeRect({ id: 'a', x: 0, y: 0, width: 4, height: 4, fill: '#000000' })
 const b = makeRect({ id: 'b', x: 10, y: 10, width: 4, height: 4, fill: '#000000' })
@@ -86,14 +87,16 @@ describe('Artboard: clicking a shape', () => {
     expect(peekUndo(h.store).selection).toEqual(['a'])
   })
 
-  it('S-10: the press does not reach the Artboard', () => {
+  it('S-10: the dispatcher captures the press on the Artboard and starts no marquee', () => {
     const h = setup()
     const p = pointer(h, 'b')
 
     p.down(ON_B)
+    p.move([44, 24])
 
-    expect(h.capture.setCapture).not.toHaveBeenCalled()
+    expect(h.capture.setCapture).toHaveBeenCalledWith(1)
     expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(moveDraftAtom)).toMatchObject({ ids: ['b'] })
   })
 
   it('S-11: a click on the only selected shape writes no entry', () => {
@@ -512,20 +515,36 @@ describe('Artboard: cancelling a press or a move on a shape', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  // Change (§5.10): the target cancels the press and commits its pending selection.
-  it('S-19: Escape below the threshold clears the selection today, and the up clicks', () => {
+  // Flipped (§5.10): Escape cancels the press and commits its pending selection.
+  it('S-19: Escape below the threshold commits the pending selection, and the up is ignored', () => {
     const h = setup(['a'])
     const p = pointer(h, 'b')
 
     p.down(ON_B)
     pressKey('Escape')
 
-    expect(h.store.get(selectedIdsAtom)).toEqual([])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
 
+    p.move([64, 24])
+    p.up([64, 24])
+
+    expect(h.store.get(moveDraftAtom)).toBeNull()
+    expect(positions(h)[1]).toEqual([10, 10])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(1)
+    expect(peekUndo(h.store).selection).toEqual(['a'])
+  })
+
+  it('S-19: Escape below the threshold on a selected shape keeps the selection', () => {
+    const h = setup(['a', 'b'])
+    const p = pointer(h, 'b')
+
+    p.down(ON_B)
+    pressKey('Escape')
     p.up(ON_B)
 
-    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(countUndoSteps(h.store)).toBe(2)
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a', 'b'])
+    expect(countUndoSteps(h.store)).toBe(0)
   })
 
   it('S-20: pointercancel during a select-and-move commits the pending selection only', () => {
@@ -562,7 +581,8 @@ describe('Artboard: cancelling a press or a move on a shape', () => {
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  it('S-20: pointercancel below the threshold commits nothing, and the up is ignored', () => {
+  // Flipped (§5.5): a cancel below the threshold commits the pending selection too.
+  it('S-20: pointercancel below the threshold commits the pending selection, and the up is ignored', () => {
     const h = setup(['a'])
     const p = pointer(h, 'b')
 
@@ -570,61 +590,85 @@ describe('Artboard: cancelling a press or a move on a shape', () => {
     p.cancel()
     p.up(ON_B)
 
-    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(1)
+    expect(peekUndo(h.store).selection).toEqual(['a'])
+  })
+
+  // Flipped (§5.10): blur, a hidden tab and a tool switch cancel the move.
+  const cancelSources = [
+    [
+      'window blur',
+      () => {
+        act(() => {
+          window.dispatchEvent(new Event('blur'))
+        })
+      },
+    ],
+    [
+      'a hidden tab',
+      () => {
+        setVisibility('hidden')
+      },
+    ],
+  ] as const
+
+  it.each(cancelSources)(
+    'S-20: %s during a select-and-move drops the draft and commits the pending selection',
+    (_name, fire) => {
+      const h = setup(['a'])
+      const p = pointer(h, 'b')
+
+      p.down(ON_B)
+      p.move([44, 24])
+      fire()
+
+      expect(h.store.get(moveDraftAtom)).toBeNull()
+      expect(translation(h, 'b')).toBeNull()
+
+      p.move([64, 24])
+      p.up([64, 24])
+
+      expect(positions(h)[1]).toEqual([10, 10])
+      expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+      expect(countUndoSteps(h.store)).toBe(1)
+      expect(peekUndo(h.store).selection).toEqual(['a'])
+    },
+  )
+
+  it.each(cancelSources)(
+    'S-20: %s during a press commits the pending selection, and the up is ignored',
+    (_name, fire) => {
+      const h = setup(['a'])
+      const p = pointer(h, 'b')
+
+      p.down(ON_B)
+      fire()
+      p.move([44, 24])
+      p.up([44, 24])
+
+      expect(positions(h)[1]).toEqual([10, 10])
+      expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+      expect(countUndoSteps(h.store)).toBe(1)
+    },
+  )
+
+  it('S-20: window blur during a move of the selection commits nothing', () => {
+    const h = setup(['b'])
+    const p = pointer(h, 'b')
+
+    p.down(ON_B)
+    p.move([44, 24])
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    p.up([44, 24])
+
+    expect(positions(h)[1]).toEqual([10, 10])
     expect(countUndoSteps(h.store)).toBe(0)
   })
 
-  // Change (§5.10): blur, a hidden tab and a tool switch cancel the move in the target.
-  it('S-20: window blur during a move keeps it today, and the up commits', () => {
-    const h = setup(['a'])
-    const p = pointer(h, 'b')
-
-    p.down(ON_B)
-    p.move([44, 24])
-    act(() => {
-      window.dispatchEvent(new Event('blur'))
-    })
-
-    expect(h.store.get(moveDraftAtom)).not.toBeNull()
-
-    p.up([44, 24])
-
-    expect(positions(h)[1]).toEqual([20, 10])
-    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(countUndoSteps(h.store)).toBe(1)
-  })
-
-  it('S-20: window blur during a press keeps it today, and the up clicks', () => {
-    const h = setup(['a'])
-    const p = pointer(h, 'b')
-
-    p.down(ON_B)
-    act(() => {
-      window.dispatchEvent(new Event('blur'))
-    })
-    p.up(ON_B)
-
-    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
-    expect(countUndoSteps(h.store)).toBe(1)
-  })
-
-  it('S-20: a hidden tab during a move keeps it today, and the up commits', () => {
-    const h = setup(['a'])
-    const p = pointer(h, 'b')
-
-    p.down(ON_B)
-    p.move([44, 24])
-    setVisibility('hidden')
-
-    expect(h.store.get(moveDraftAtom)).not.toBeNull()
-
-    p.up([44, 24])
-
-    expect(positions(h)[1]).toEqual([20, 10])
-    expect(countUndoSteps(h.store)).toBe(1)
-  })
-
-  it('S-20: a tool switch during a move keeps it today, and the up commits', () => {
+  it('S-20, K-13: a tool switch during a move cancels it, commits the pending selection, then switches', () => {
     const h = setup(['a'])
     const p = pointer(h, 'b')
 
@@ -634,11 +678,54 @@ describe('Artboard: cancelling a press or a move on a shape', () => {
       switchTool(h.store, 'rect')
     })
 
-    expect(h.store.get(moveDraftAtom)).not.toBeNull()
+    expect(h.store.get(moveDraftAtom)).toBeNull()
+    expect(h.store.get(activeToolAtom)).toBe('rect')
+
+    p.move([64, 24])
+    p.up([64, 24])
+
+    expect(positions(h)[1]).toEqual([10, 10])
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
+})
+
+describe('Artboard: a second pointer during a press or a move on a shape', () => {
+  // Flipped (§5.10, G-06): a second pointerId is ignored until the first one ends.
+  it('G-06: a second pointer neither restarts nor ends the move', () => {
+    const h = setup(['b'])
+    const p = pointer(h, 'b')
+
+    p.down(ON_B)
+    p.move([44, 24])
+    h.fire(shapeElement(h, 'a'), 'pointerdown', [2, 2], { pointerId: 2 })
+    h.fire(shapeElement(h, 'a'), 'pointerup', [2, 2], { pointerId: 2, buttons: 0 })
+
+    expect(h.store.get(moveDraftAtom)).toMatchObject({ ids: ['b'], dx: 10, dy: 0 })
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
 
     p.up([44, 24])
 
-    expect(positions(h)[1]).toEqual([20, 10])
+    expect(positions(h)).toEqual([
+      [0, 0],
+      [20, 10],
+      [16, 0],
+    ])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
+
+  it('G-06: a second pointer during a press below the threshold does not click', () => {
+    const h = setup(['a'])
+    const p = pointer(h, 'b')
+
+    p.down(ON_B)
+    h.fire(shapeElement(h, 'c'), 'pointerdown', [34, 2], { pointerId: 2 })
+    h.fire(shapeElement(h, 'c'), 'pointerup', [34, 2], { pointerId: 2, buttons: 0 })
+
+    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
+
+    p.up(ON_B)
+
     expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
     expect(countUndoSteps(h.store)).toBe(1)
   })
@@ -662,53 +749,68 @@ describe('Artboard: a press on a locked shape', () => {
     locked: true,
   })
 
-  // Change (§5.10, O5): the target clicks through to the shape below or the empty canvas.
-  it('S-21: a press on a locked shape over another shape does nothing today', () => {
+  // Flipped (§5.10, O5): a locked shape renders pointer-events="none", so a browser
+  // hits what lies below it. jsdom does no hit-testing, so these tests check the
+  // attribute and fire on the element a browser would hit.
+  it('S-21: a locked shape renders pointer-events="none", a selectable one does not', () => {
     const h = setup(['a'], [a, b, lockedOverB, lockedAlone])
-    const p = pointer(h, 'lockedOverB')
 
-    p.down(ON_B)
-    p.up(ON_B)
-
-    expect(h.capture.setCapture).not.toHaveBeenCalled()
-    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(countUndoSteps(h.store)).toBe(0)
+    expect(shapeElement(h, 'lockedOverB').parentElement).toHaveAttribute('pointer-events', 'none')
+    expect(shapeElement(h, 'lockedAlone').parentElement).toHaveAttribute('pointer-events', 'none')
+    expect(shapeElement(h, 'b').parentElement).not.toHaveAttribute('pointer-events')
   })
 
-  it('S-21: a drag on a locked shape over another shape moves nothing today', () => {
+  it('S-21: a click on a locked shape over another shape selects the shape below', () => {
     const h = setup(['a'], [a, b, lockedOverB, lockedAlone])
-    const p = pointer(h, 'lockedOverB')
+    const below = pointer(h, 'b')
 
-    p.down(ON_B)
-    p.move([44, 24])
+    below.down(ON_B)
+    below.up(ON_B)
 
-    expect(h.store.get(moveDraftAtom)).toBeNull()
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
 
-    p.up([44, 24])
+  it('S-21: a drag on a locked shape over another shape moves the shape below, not the locked one', () => {
+    const h = setup(['a'], [a, b, lockedOverB, lockedAlone])
+    const below = pointer(h, 'b')
+
+    below.down(ON_B)
+    below.move([44, 24])
+    below.up([44, 24])
 
     expect(positions(h)).toEqual([
       [0, 0],
-      [10, 10],
+      [20, 10],
       [10, 10],
       [16, 16],
     ])
-    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(countUndoSteps(h.store)).toBe(0)
+    expect(h.store.get(selectedIdsAtom)).toEqual(['b'])
+    expect(countUndoSteps(h.store)).toBe(1)
   })
 
-  it('S-21: a press on a locked shape over empty canvas neither clears nor starts a marquee today', () => {
+  it('S-21: a press on a locked shape over empty canvas acts as empty canvas', () => {
     const h = setup(['a'], [a, b, lockedOverB, lockedAlone])
-    const p = pointer(h, 'lockedAlone')
 
-    p.down([36, 36])
-    p.move([60, 60])
+    h.fire(h.svg, 'pointerdown', [36, 36])
+    h.fire(h.svg, 'pointermove', [60, 60])
+    h.frames.flush()
 
-    expect(h.capture.setCapture).not.toHaveBeenCalled()
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeDraftAtom)).not.toBeNull()
 
-    p.up([60, 60])
+    h.fire(h.svg, 'pointerup', [60, 60], { buttons: 0 })
 
-    expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
-    expect(countUndoSteps(h.store)).toBe(0)
+    expect(h.store.get(selectedIdsAtom)).toEqual([])
+    expect(countUndoSteps(h.store)).toBe(1)
+  })
+
+  it('S-21: a click on a locked shape over empty canvas clears the selection', () => {
+    const h = setup(['a'], [a, b, lockedOverB, lockedAlone])
+
+    h.fire(h.svg, 'pointerdown', [36, 36])
+    h.fire(h.svg, 'pointerup', [36, 36], { buttons: 0 })
+
+    expect(h.store.get(selectedIdsAtom)).toEqual([])
+    expect(countUndoSteps(h.store)).toBe(1)
   })
 })

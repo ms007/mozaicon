@@ -12,6 +12,7 @@ import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMarquee } from '@/test/fixtures/marquee'
+import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
@@ -88,6 +89,32 @@ describe("the dispatcher's Escape ladder", () => {
       expect(store.get(selectedIdsAtom)).toEqual([])
       expect(countUndoSteps(store)).toBe(1)
     })
+
+    it('S-19: cancels a move of the selection and keeps the selection', () => {
+      const { store, escape } = setup()
+      store.set(selectShapesCommand, ['s1'])
+      seedMove(store, { ids: ['s1'], dx: 10, dy: 5 })
+
+      escape.run()
+
+      expect(store.get(moveDraftAtom)).toBeNull()
+      expect(store.get(selectedIdsAtom)).toEqual(['s1'])
+    })
+
+    it('S-19: cancels a select-and-move and commits its pending selection as one step', () => {
+      const { store, escape } = setup()
+      seedSelection(store, ['s1'])
+      seedMove(store, { ids: ['s2'], dx: 10, dy: 5, selection: ['s2'] })
+      expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+
+      escape.run()
+
+      expect(store.get(moveDraftAtom)).toBeNull()
+      expect(store.get(activeIconAtom)).toBe(testDoc)
+      expect(store.get(selectedIdsAtom)).toEqual(['s2'])
+      expect(countUndoSteps(store)).toBe(1)
+      expect(peekUndo(store).selection).toEqual(['s1'])
+    })
   })
 
   describe('interim rung: a draft of an old hook → cancelGesturesAtom', () => {
@@ -102,32 +129,6 @@ describe("the dispatcher's Escape ladder", () => {
       expect(store.get(resizeDraftAtom)).toBeNull()
       expect(store.get(selectedIdsAtom)).toEqual(['s1', 's2'])
       expect(store.get(activeToolAtom)).toBe('rect')
-    })
-
-    it('clears move draft without clearing selection', () => {
-      const { store, escape } = setup()
-      store.set(selectShapesCommand, ['s1'])
-      store.set(moveDraftAtom, { ids: ['s1'], dx: 10, dy: 5 })
-
-      escape.run()
-
-      expect(store.get(moveDraftAtom)).toBeNull()
-      expect(store.get(selectedIdsAtom)).toEqual(['s1'])
-    })
-
-    it('commits the pending selection of a select-and-move as one selection step', () => {
-      const { store, escape } = setup()
-      seedSelection(store, ['s1'])
-      store.set(moveDraftAtom, { ids: ['s2'], dx: 10, dy: 5, selection: ['s2'] })
-      expect(store.get(selectedIdsAtom)).toEqual(['s2'])
-
-      escape.run()
-
-      expect(store.get(moveDraftAtom)).toBeNull()
-      expect(store.get(activeIconAtom)).toBe(testDoc)
-      expect(store.get(selectedIdsAtom)).toEqual(['s2'])
-      expect(countUndoSteps(store)).toBe(1)
-      expect(peekUndo(store).selection).toEqual(['s1'])
     })
 
     it('clears marquee draft without clearing selection', () => {

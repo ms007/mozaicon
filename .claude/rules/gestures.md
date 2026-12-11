@@ -36,9 +36,11 @@ samplers, and per-gesture mechanics in full.
 - **The gesture set is frozen at promotion.** Renderers and `displayBbox`
   key off `draft.ids`, never `selectedIdsAtom`.
 - **Select-and-move is one undo step.** A drag on an unselected shape
-  dispatches nothing before the drag; the pending selection rides on the
-  move draft (`selectedIdsAtom` shows it) and one `selectAndMoveCommand`
-  commits on pointerup. Any cancel commits only the pending selection.
+  dispatches nothing before the drag; the pending selection, read at
+  `drag-start`, rides on the derived move draft (`selectedIdsAtom` shows it)
+  and one `selectAndMoveCommand` commits on the `up`. Any cancel, below the
+  threshold included, commits only the pending selection — the
+  click-and-move fragment owns that rule, not the Escape ladder.
 - **Paint-merging drafts override paint, not geometry.** Fill and stroke
   colour only — no `strokeWidth` override. The paint preview
   adapter (`paintPreviewAdapter`) uses `blocksCommands: false` — commands

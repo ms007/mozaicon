@@ -2,7 +2,7 @@
 
 How canvas input reaches a tool and how a tool turns it into commits. A **tool** is a reducer over an explicit state union: it receives normalised `CanvasEvent`s, returns its next state plus the commits to apply, and every canvas draft is derived from that state. The full design is spec #274 (Canvas Input Dispatcher & Tool State Machines); this doc grows with each slice of it.
 
-**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and the Select tool's marquee. Select is the default tool (`activeToolAtom === 'select'`); its click/move still runs on `useShapeInteraction` and its resize on `useResizeGesture`, and `owns()` keeps the two paths apart.
+**Status.** The contract, the transition applier, the draw fragment and the Canvas Input Dispatcher exist. The dispatcher drives the Rect tool (`createDragTool` builds its reducer) and the Select tool's marquee, click and move. Select is the default tool (`activeToolAtom === 'select'`); only its resize still runs on `useResizeGesture`, and `owns()` keeps the two paths apart.
 
 The invariants I1 to I11 are in `.claude/rules/canvas-input.md`.
 
@@ -44,7 +44,7 @@ type CanvasEvent =
 
 - **What is canvas.** A press counts only when `isCanvasTarget(target)` holds (`hitTest.ts`): the target is the Artboard `div` itself (the padding ring) or lies inside the `<svg>`. Any other press inside the Artboard is chrome: no capture, no event, no stop (G-07). See [`canvas-chrome.md`](./canvas-chrome.md).
 - **Pointer.** `pointerdown`, `pointermove`, `pointerup` and `pointercancel` are listened for in the capture phase on the Artboard. A press takes pointer capture on the Artboard and tracks one `pointerId` and the primary button; other pointers are ignored until it ends (R-12, G-06).
-- **Hit-test.** At the `down`, `target.closest('[data-hit]')`: `data-hit="shape"` + `data-id` on each shape's `<g>` (`ShapeRenderer`), `data-hit="handle"` + `data-handle-hit` on the handle hit area (`ResizeHandles`), nothing means `empty`. Paint order gives the priority handle > shape > empty.
+- **Hit-test.** At the `down`, `target.closest('[data-hit]')`: `data-hit="shape"` + `data-id` on each shape's `<g>` (`ShapeRenderer`), `data-hit="handle"` + `data-handle-hit` on the handle hit area (`ResizeHandles`), nothing means `empty`. Paint order gives the priority handle > shape > empty. Hidden shapes render nothing; locked shapes render `pointer-events="none"`, so a press on one hits the shape below it or the empty canvas (S-21). A locked shape is never hit. `ShapeRenderer` has no pointer props (I1).
 - **Threshold.** After the `down` transition the dispatcher reads `dragThreshold(state)` and sends `drag-start` once the pointer is that far (screen px, Euclidean) from the `down`. A release past it before any frame sends `drag-start` at the release point, then `up`. `up.wasDrag` tells click from drag.
 - **Sampler.** `pointermove` goes through a Gesture Sampler on the injected `FrameScheduler` (`requestAnimationFrame` in the app): at most one `drag-start`/`drag` per frame, with the latest point and modifiers, and the CTM cached at the `down`. The `up` uses the exact release point.
 - **Cancel sources.** The dispatcher sends `cancel` to a busy tool only:
@@ -66,7 +66,7 @@ type CanvasEvent =
 
 ### Ownership seam (`owns`)
 
-While Select's gestures still run on the old hooks, `owns(toolId, hit)` decides which path takes a press: Rect owns every hit, Select owns `empty` (its marquee). For an owned press on a shape or a handle the dispatcher calls `stopPropagation()` in the capture phase, so no React handler of a shape or a handle sees it (R-14: a press on a shape draws). An owned press on empty canvas is not stopped: no old handler lies on its path, and document listeners such as the color picker's dismiss must still see it (S-08). An unowned press (Select on a shape or a handle) passes through untouched. Each Select slice widens the predicate; the resize slice deletes it together with the stop.
+While Select's resize still runs on the old hook, `owns(toolId, hit)` decides which path takes a press: Rect owns every hit, Select owns `empty` (its marquee) and `shape` (click and move). For an owned press on a handle (Rect) the dispatcher calls `stopPropagation()` in the capture phase, so the handle's React handler never sees it. An owned press on a shape or on empty canvas is not stopped: no old handler lies on its path, and document listeners such as the color picker's dismiss must still see it (S-08). An unowned press (Select on a handle) passes through untouched. The resize slice deletes the predicate together with the stop.
 
 ### Switching tools
 
@@ -77,7 +77,7 @@ While Select's gestures still run on the old hooks, `owns(toolId, hit)` decides 
 The ladder belongs to the dispatcher: `runEscapeLadder(store)` (`input/escapeLadder.ts`). `canvas.escape` stays in the binding table (`canvas/bindings.ts`) for its hint and only calls the ladder; it keeps no rung of its own. The first matching rung runs and the press ends there:
 
 1. **Rung 1.** The active tool is busy (`cancelActiveTool(store, 'escape')`): it gets `cancel('escape')`, nothing else runs. A press below the threshold included: a Rect press ends and the tool stays active (R-09), a Select press on empty canvas ends and the selection stays (S-07, K-01).
-2. **Interim rung** (spec §5.11). A draft written by an old hook (Select's move and resize hooks, Nudge) is live → `cancelGesturesAtom`, plus the move's pending selection as one selection step. It goes, with `cancelGesturesAtom`, once the keyboard router drives nudge.
+2. **Interim rung** (spec §5.11). A draft written by an old hook (Select's resize hook, Nudge) is live → `cancelGesturesAtom`. It goes, with `cancelGesturesAtom`, once the keyboard router drives nudge. It reads no pending selection: a cancelled move commits its own in rung 1 (§ Click and move).
 3. **Rung 2.** A tool other than Select is active → `switchTool(store, 'select')`, the selection stays (K-02).
 4. **Rung 3.** The selection is not empty → `clearSelectionCommand`, one entry (K-03).
 
@@ -176,9 +176,43 @@ anything else ─────────────────► stay
 - Threshold `DRAG_THRESHOLD_PX` (3). A press holds pointer input only; the base selection is read at `drag-start`, the shapes at the `up` (I11).
 - The draft is `marqueeDraftAtom` (`src/store/atoms/gestures/marquee.ts`), `marqueeDraftOf(state)` over Select's state atom: non-null only in `marquee`, so no rectangle shows below the threshold. `marqueeSelection` computes the hit set for the preview and the commit alike. The adapter does not freeze commands (`blocksCommands: false`), so a field's blur commit during a marquee goes through (S-08).
 
+### Click and move (`clickMoveFragment.ts`, embedded in Select)
+
+```ts
+type ClickMoveState =
+  | { s: 'pressing-shape'; origin: PointerInfo; id: string }
+  | {
+      s: 'moving'
+      origin: PointerInfo
+      current: PointerInfo
+      ids: string[] // the Move Set, frozen at drag-start
+      pending: string[] | null // the pending selection, read at drag-start
+    }
+```
+
+```
+idle           ──down(shape)───► pressing-shape                         S-10..S-14
+pressing-shape ──up──────────────► idle + click semantics                S-10..S-12
+               (shape no longer selectable, or wasDrag) ► idle, no commit  S-15
+pressing-shape ──drag-start──────► moving (Move Set and pending selection read here)  S-13, S-14, I11
+               (shape no longer selectable, empty Move Set, another draft live) ► pressing-shape  S-15, S-16
+moving         ──drag────────────► moving                                S-17
+moving         ──up──────────────► idle + selectAndMove (pending) or moveSelection (dx ≠ 0 ∨ dy ≠ 0)  S-18
+pressing-shape ──cancel──────────► idle + the pending selection, read here, as one step  S-19, S-20
+moving         ──cancel──────────► idle + the pending selection, if any, as one step     S-19, S-20
+anything else ───────────────────► stay
+```
+
+- Threshold `DRAG_THRESHOLD_PX` (3). The press holds pointer input only (origin with Shift, shape id); the selection, the Move Set and selectability are read at `drag-start`, the `up` and the `cancel` (I11).
+- Click semantics: with Shift `toggleSelectionCommand(id)`, without it `selectShapesCommand([id])`, nothing when the shape already is the only selection.
+- The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
+- The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
+- The draft is `moveDraftAtom` (`src/store/atoms/gestures/move.ts`), `moveDraftOf(state)` over Select's state atom: `{ ids, dx, dy, selection? }`, non-null only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the draft is live. The draft freezes commands (G-01).
+- `drag-start` stays a press while another freezing draft (a nudge of the old hook) is live, so two drafts never fork (S-16).
+
 ### Select (`select.ts`)
 
-`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`, cursor `default`). Its state is `{ s: 'idle' } | MarqueeState`; `idle` starts the marquee on `down(empty)` and stays on everything else. Presses on a shape or a handle never reach it while `owns()` sends them to the old hooks; the click-and-move and resize slices add their fragments and widen `owns()`.
+`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`, cursor `default`). Its state is `{ s: 'idle' } | ClickMoveState | MarqueeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, and stays on everything else. Presses on a handle never reach it while `owns()` sends them to the old resize hook; the resize slice adds its fragment and deletes `owns()`.
 
 ## Add a Tool
 

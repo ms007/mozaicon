@@ -22,8 +22,8 @@ export function activeToolDescriptor(read: Read): ToolDescriptor | undefined {
 // old pointer hooks. Each Select slice widens it; the resize slice deletes it.
 export function owns(toolId: ToolId, hit: Hit): boolean {
   return match(hit)
-    .with({ kind: 'empty' }, () => true)
-    .with({ kind: P.union('shape', 'handle') }, () => toolId === 'rect')
+    .with({ kind: P.union('empty', 'shape') }, () => true)
+    .with({ kind: 'handle' }, () => toolId === 'rect')
     .exhaustive()
 }
 

@@ -60,11 +60,22 @@ describe('Select tool: idle', () => {
     expect(store.get(marqueeDraftAtom)).toBeNull()
   })
 
-  it('a press on a shape or a handle stays idle while the old hooks own it', () => {
-    const { tool } = setup(['a'])
+  it('idle ──down(shape)──► pressing-shape, holding pointer input only', () => {
+    const { tool, store } = setup(['a'])
 
-    tool.send(down([1, 1], { hit: { kind: 'shape', id: 'a' } }))
-    expect(tool.state()).toEqual({ s: 'idle' })
+    tool.send(down([11, 11], { hit: { kind: 'shape', id: 'b' }, ...SHIFT }))
+
+    expect(tool.state()).toEqual({
+      s: 'pressing-shape',
+      origin: pointer([11, 11], SHIFT),
+      id: 'b',
+    })
+    expect(selectTool.isBusy(tool.state())).toBe(true)
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
+  })
+
+  it('a press on a handle stays idle while the old resize hook owns it', () => {
+    const { tool } = setup(['a'])
 
     tool.send(down([4, 4], { hit: { kind: 'handle', position: 'se' } }))
     expect(tool.state()).toEqual({ s: 'idle' })

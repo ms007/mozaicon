@@ -39,9 +39,9 @@ describe('owns', () => {
     expect(owns('rect', { kind: 'handle', position: 'se' })).toBe(true)
   })
 
-  it('Select owns empty canvas, its shape and handle presses still run on the old hooks', () => {
+  it('Select owns empty canvas and shapes, its handle presses still run on the old hook', () => {
     expect(owns('select', { kind: 'empty' })).toBe(true)
-    expect(owns('select', { kind: 'shape', id: 'a' })).toBe(false)
+    expect(owns('select', { kind: 'shape', id: 'a' })).toBe(true)
     expect(owns('select', { kind: 'handle', position: 'se' })).toBe(false)
   })
 })

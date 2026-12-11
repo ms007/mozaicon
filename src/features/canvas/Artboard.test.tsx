@@ -5,9 +5,9 @@ import { Artboard } from '@/features/canvas/Artboard'
 import { switchTool } from '@/features/canvas/input/activeTool'
 import { toolStateAtom } from '@/features/canvas/input/applyTransition'
 import { selectTool } from '@/features/toolbar/tools/select'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { activeIconAtom } from '@/store/atoms/project'
 import { firePointer, mockCapture, mockScreenCTM } from '@/test/artboard'
+import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore } from '@/test/renderWithStore'
 
@@ -75,7 +75,7 @@ describe('Artboard', () => {
   it('keeps the default cursor during a move', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
-      store.set(moveDraftAtom, { ids: ['r1'], dx: 1, dy: 2 })
+      seedMove(store, { ids: ['r1'], dx: 1, dy: 2 })
     })
 
     expect(getArtboardDiv(container)).not.toHaveClass('cursor-move')
@@ -85,7 +85,7 @@ describe('Artboard', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)
       switchTool(store, 'rect')
-      store.set(moveDraftAtom, { ids: ['r1'], dx: 0, dy: 0 })
+      seedMove(store, { ids: ['r1'], dx: 0, dy: 0 })
     })
 
     const wrapper = getArtboardDiv(container)
@@ -127,8 +127,8 @@ describe('Artboard', () => {
     expect(setCapture).toHaveBeenCalledWith(1)
   })
 
-  it('pointerdown on a shape does not reach the Artboard handler', () => {
-    const { container } = renderWithStore(<Artboard />, (s) => {
+  it('pointerdown on a shape is a Select press on that shape, captured on the Artboard', () => {
+    const { container, store } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)
     })
 
@@ -143,6 +143,7 @@ describe('Artboard', () => {
       firePointer(shapeEl, 'pointerdown', { clientX: 10, clientY: 10 })
     })
 
-    expect(setCapture).not.toHaveBeenCalled()
+    expect(store.get(toolStateAtom(selectTool)).s).toBe('pressing-shape')
+    expect(setCapture).toHaveBeenCalledWith(1)
   })
 })
