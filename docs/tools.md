@@ -294,8 +294,8 @@ idle ──hover(empty, handle)─► idle                  H-02
 idle ──leave────────────────► idle                  H-05
 ```
 
-- An unchanged value returns the same state object, so a move across one shape stores and renders nothing. Every transition into `idle` from a busy state clears the hover (the fragments return a plain `{ s: 'idle' }`); the next `hover` sets it again. Busy states drop `hover` and `leave` (H-04).
-- `canvasHoverAtom` (`input/activeTool.ts`) reads `hover` from the active tool's `idle` state, whatever the tool. A drag tool's `idle` holds no hover and its reducer drops `hover` through `.otherwise`, so a draw tool shows no highlight (H-03) without any code naming a tool.
+- An unchanged value returns the same state object, so a move across one shape stores and renders nothing. Every transition into `idle` from a busy state clears the hover (the fragments return a plain `{ s: 'idle' }`); the next `hover` sets it again. Busy states drop `hover` and `leave` (H-04). `pressing-shape` keeps the highlight on the pressed shape until the `up` or `drag-start` selects it, so its layer row goes from hovered to selected without a gap.
+- `canvasHoverAtom` (`input/activeTool.ts`) reads `hover` from the active tool's `idle` state, or the pressed shape's `id` in `pressing-shape`, whatever the tool. A drag tool's `idle` holds no hover and its reducer drops `hover` through `.otherwise`, so a draw tool shows no highlight (H-03) without any code naming a tool.
 - `effectiveHoveredShapeIdAtom` (`src/store/atoms/hover.ts`) merges the canvas hover with the layers-panel hover (`hoveredShapeIdAtom`, written by `LayerItem` on pointer enter and leave) and filters frozen, selected, hidden and locked shapes (H-02, H-04, H-06). `HoverHighlightOverlay` draws it on the canvas as an outline without handles; `LayerItem` reads it through `isShapeHoveredAtom(id)` and shows its hover style, without scrolling the row into view.
 - No `ShapeRenderer` reads hover, so a hover change re-renders none of them (`ShapeRenderer.test.tsx`).
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { switchTool } from '@/features/canvas/input/activeTool'
 import { effectiveHoveredShapeIdAtom, hoveredShapeIdAtom } from '@/store/atoms/hover'
 import { activeIconAtom } from '@/store/atoms/project'
+import { selectedIdsAtom } from '@/store/atoms/selection'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { cancel, down, dragStart, drive, hover, up } from '@/test/toolEvents'
@@ -105,7 +106,7 @@ describe('Select tool: canvas hover', () => {
     expect(hovered()).toBeNull()
   })
 
-  it('H-04: a press clears the hover, and a busy tool ignores hover', () => {
+  it('H-04: a press on empty canvas clears the hover, and a busy tool ignores hover', () => {
     const { tool, hovered } = setup()
     tool.send(hover([1, 1], onShape('b')))
 
@@ -118,6 +119,29 @@ describe('Select tool: canvas hover', () => {
     tool.send(up([32, 32], { wasDrag: true }))
     expect(tool.state()).toEqual({ s: 'idle' })
     expect(hovered()).toBeNull()
+  })
+
+  it('H-04: a pressed shape keeps its highlight until the click selects it', () => {
+    const { store, tool, hovered } = setup()
+    tool.send(hover([1, 1], onShape('a')))
+
+    tool.send(down([1, 1], { hit: onShape('a') }))
+    expect(hovered()).toBe('a')
+
+    tool.send(up([1, 1]))
+    expect(hovered()).toBeNull()
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
+  })
+
+  it('H-04: a drag replaces the highlight of the pressed shape with its pending selection', () => {
+    const { store, tool, hovered } = setup()
+    tool.send(hover([1, 1], onShape('a')))
+    tool.send(down([1, 1], { hit: onShape('a') }))
+
+    tool.send(dragStart([1, 1], [5, 5], { hit: onShape('a') }))
+
+    expect(hovered()).toBeNull()
+    expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
 
   it('H-04: every transition into idle clears the hover, a cancel included', () => {
