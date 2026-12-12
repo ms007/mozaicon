@@ -11,10 +11,13 @@ model, tool contract, transition applier and fragments in full.
 
 ## Non-negotiables
 
-I1 to I3 and I9 are **enforced by ESLint** (`eslint.config.js`). The rules
-match syntax and imports, so review still covers what they can't see, such as
-a handler passed through a spread or state in a closure. Enforcement for the
-other invariants is **review** (plus the named tests or types).
+An invariant marked "enforced by ESLint" has a rule in `eslint.config.js`
+(test files are exempt). All others are enforced by **review** (plus the named
+tests or types). Review also covers what the lint rules don't catch:
+
+- I1: handlers passed through a spread, and mouse or touch handlers.
+- I3: a module-level `const` object or array that a reducer mutates, state in
+  a closure, and DOM access through a value.
 
 - **I1** Only the dispatcher registers pointer handlers on the canvas.
   `ShapeRenderer`, overlays and handles have no `onPointer*` props. Enforced by

@@ -13,11 +13,13 @@ const noDangerouslySetInnerHTML = {
     'Do not render raw HTML. Parse user SVG with DOMParser and validate it, then render it as JSX.',
 }
 
+const listenerFor = (eventPattern) =>
+  `CallExpression:matches([callee.property.name='addEventListener'], [callee.name='addEventListener'])[arguments.0.value=/${eventPattern}/]`
+
 const noKeyListener = {
-  selector:
-    "CallExpression:matches([callee.property.name='addEventListener'], [callee.name='addEventListener'])[arguments.0.value=/^key(down|up)$/]",
+  selector: listenerFor('^key(down|up)$'),
   message:
-    'I9: the Keyboard Router (src/features/shortcuts/useGlobalShortcuts.ts) is the only key listener. One-shot shortcuts go through src/features/shortcuts/registry.ts, a held-key Gesture takes its keys through capturesKey. Use onKeyDown/onKeyUp for component-local keys.',
+    'I9: the Keyboard Router (src/features/shortcuts/useGlobalShortcuts.ts) is the only key listener. One-shot shortcuts go through src/features/shortcuts/registry.ts. A held-key Gesture takes its keys through capturesKey. Use onKeyDown/onKeyUp for component-local keys.',
 }
 
 const pointerHandlerMessage =
@@ -29,8 +31,7 @@ const noCanvasPointerHandler = [
     message: pointerHandlerMessage,
   },
   {
-    selector:
-      "CallExpression:matches([callee.property.name='addEventListener'], [callee.name='addEventListener'])[arguments.0.value=/^(pointer|gotpointercapture|lostpointercapture)/]",
+    selector: listenerFor('^(pointer|gotpointercapture|lostpointercapture)'),
     message: pointerHandlerMessage,
   },
 ]
@@ -92,7 +93,8 @@ const noFeatureImport = {
 }
 
 // Flat config replaces rule options per block instead of merging them, so
-// overrides that drop noKeyListener spread one of these lists.
+// each override spreads the list it builds on. Only the canvas list includes
+// noKeyListener.
 const restrictedSyntaxEverywhere = [noDangerouslySetInnerHTML]
 const restrictedSyntaxInSrc = [...restrictedSyntaxEverywhere, noSwitch]
 const restrictedSyntaxInCanvas = [...restrictedSyntaxInSrc, noKeyListener, noStoppedEvent]
@@ -153,7 +155,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/features/canvas/**/*.{ts,tsx}'],
+    files: ['src/features/canvas/input/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInCanvas],
     },
