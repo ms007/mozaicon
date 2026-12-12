@@ -1,0 +1,122 @@
+import { ESLint } from 'eslint'
+import tseslint from 'typescript-eslint'
+import { describe, expect, it } from 'vitest'
+
+// Type information is off, so a snippet can be linted under a path that does not exist.
+const eslint = new ESLint({
+  overrideConfig: {
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: { parserOptions: { project: false, projectService: false } },
+  },
+})
+
+async function restrictions(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath })
+  return result.messages
+    .filter((m) => m.fatal === true || m.ruleId?.includes('no-restricted-') === true)
+    .map((m) => m.message)
+}
+
+describe('I1: pointer handlers on the canvas', () => {
+  it.each([
+    '<g onPointerDown={f} />',
+    '<g onPointerMoveCapture={f} />',
+    '<g onLostPointerCapture={f} />',
+    "el.addEventListener('pointerdown', f)",
+  ])('rejects %s outside the dispatcher', async (code) => {
+    expect(await restrictions('src/features/canvas/renderers/Probe.tsx', code)).toEqual([
+      expect.stringContaining('I1'),
+    ])
+  })
+
+  it('allows a pointer listener in the dispatcher', async () => {
+    const code = "el.addEventListener('pointerdown', f)"
+    expect(await restrictions('src/features/canvas/input/probe.ts', code)).toEqual([])
+  })
+
+  it('allows pointer props outside the canvas', async () => {
+    const code = '<li onPointerEnter={f} />'
+    expect(await restrictions('src/features/layers/Probe.tsx', code)).toEqual([])
+  })
+})
+
+describe('I2: no stopped events on the canvas', () => {
+  it.each(['src/features/canvas/Probe.tsx', 'src/features/canvas/input/probe.ts'])(
+    'rejects stopPropagation and stopImmediatePropagation in %s',
+    async (filePath) => {
+      const code = 'e.stopPropagation(); e.nativeEvent.stopImmediatePropagation()'
+      expect(await restrictions(filePath, code)).toEqual([
+        expect.stringContaining('I2'),
+        expect.stringContaining('I2'),
+      ])
+    },
+  )
+
+  it('allows stopPropagation outside the canvas', async () => {
+    expect(await restrictions('src/components/Probe.tsx', 'e.stopPropagation()')).toEqual([])
+  })
+})
+
+describe('I3: tool reducers are pure', () => {
+  const TOOL = 'src/features/toolbar/tools/probe.ts'
+
+  it.each([
+    "import { getDefaultStore } from 'jotai'",
+    "import { atomFamily } from 'jotai-family'",
+    "import { useRef } from 'react'",
+    "import { flushSync } from 'react-dom'",
+    "import type { JotaiStore } from '@/store/types'",
+    "import { sendToolEvent } from '@/features/canvas/input/applyTransition'",
+    "import { switchTool } from '../../canvas/input/activeTool'",
+    "import { rafScheduler } from '@/lib/svg/gestureSampler'",
+    'document.body.focus()',
+    'requestAnimationFrame(f)',
+    'globalThis.document.body.focus()',
+    'let drag = null',
+    'export let drag = null',
+    'const drags = new Map()',
+    'export const drags = new WeakMap()',
+  ])('rejects %s in a tool', async (code) => {
+    expect(await restrictions(TOOL, code)).toEqual([expect.stringContaining('I3')])
+  })
+
+  it.each([
+    "import type { Atom } from 'jotai'",
+    "import { pointerInfo } from '@/features/canvas/input/events'",
+    "import { selectedIdsAtom } from '@/store/atoms/selection'",
+    "import { addShapeCommand } from '@/store/commands/addShape'",
+    "const DIRECTIONS = new Map([['ArrowUp', 1]])",
+    'function reduce() { let next = 1; next += 1; return next }',
+  ])('allows %s in a tool', async (code) => {
+    expect(await restrictions(TOOL, code)).toEqual([])
+  })
+
+  it('keeps the rules of the rest of src', async () => {
+    const code = "import { Button } from '@/components/ui/button'; switch (a) {}"
+    expect(await restrictions(TOOL, code)).toHaveLength(2)
+  })
+
+  it('leaves tool tests free to create a store', async () => {
+    const code =
+      "import { createStore } from 'jotai'; let store = createStore(); document.body.focus()"
+    expect(await restrictions('src/features/toolbar/tools/probe.test.ts', code)).toEqual([])
+  })
+})
+
+describe('I9: one keyboard router', () => {
+  const LISTENER = "window.addEventListener('keydown', f); window.addEventListener('keyup', f)"
+
+  it('allows the key listeners of the Keyboard Router', async () => {
+    const router = 'src/features/shortcuts/useGlobalShortcuts.ts'
+    expect(await restrictions(router, LISTENER)).toEqual([])
+  })
+
+  it.each([
+    'src/features/canvas/useNudgeKeyboard.ts',
+    'src/features/canvas/input/probe.ts',
+    'src/features/toolbar/tools/probe.ts',
+    'src/features/shortcuts/probe.ts',
+  ])('rejects key listeners in %s', async (filePath) => {
+    expect((await restrictions(filePath, LISTENER)).filter((m) => m.includes('I9'))).toHaveLength(2)
+  })
+})
