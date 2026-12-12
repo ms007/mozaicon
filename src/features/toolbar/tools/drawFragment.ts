@@ -2,8 +2,10 @@ import { match } from 'ts-pattern'
 
 import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
+import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
+import { DRAFT_SHAPE_ID } from '@/store/atoms/gestures/draw'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
-import { addShapeCommand } from '@/store/commands/addShape'
+import { addShapeCommand, materializeShape } from '@/store/commands/addShape'
 
 import type { DragToolConfig } from './createDragTool'
 import { commit, type Read, stay, to, type Transition } from './types'
@@ -24,6 +26,17 @@ function isDrawing(state: { s: string }): state is Extract<DrawState, { s: 'draw
 export function drawGeometry<G>(config: DragToolConfig<G>, state: { s: string }): G | null {
   if (!isDrawing(state)) return null
   return config.geometryFromDrag(state.origin.point, state.current.point, state.current.mods)
+}
+
+export function drawGestureOf<G>(
+  config: DragToolConfig<G>,
+  state: { s: string },
+  read: Read,
+): ActiveGesture | null {
+  const geometry = drawGeometry(config, state)
+  if (geometry === null) return null
+  const shape = config.buildShape(geometry, read(styleDefaultsAtom))
+  return { kind: 'draw', shape: materializeShape({ ...shape, id: DRAFT_SHAPE_ID }) }
 }
 
 function commitShape<G>(config: DragToolConfig<G>, geometry: G, read: Read): Transition<DrawState> {

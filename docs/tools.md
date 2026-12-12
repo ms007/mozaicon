@@ -102,6 +102,7 @@ interface Tool<S extends { s: string }> {
   initial: S
   reduce(state: S, ev: CanvasEvent, read: Read): Transition<S>
   isBusy(state: S): boolean // true in every state but idle, presses included
+  gesture(state: S, read: Read): ActiveGesture | null // null in idle and press states
   capturesKey(state: S, input: KeyInput): boolean
   dragThreshold(state: S): number // screen px
   cursor(state: S): string // the complete canvas cursor
@@ -112,6 +113,7 @@ to(state, ...commits) // move to another state
 stay(state, ...commits) // keep the state object; nothing is stored
 ```
 
+- `gesture` describes the tool's _Active Gesture_ as data (`ActiveGesture` in `src/store/atoms/gestures/activeGesture.ts`: `move`, `nudge`, `resize`, `draw`, `marquee`). Each fragment exports its case (`moveGestureOf`, `nudgeGestureOf`, `resizeGestureOf`, `drawGestureOf`, `marqueeGestureOf`), and the tool composes them with an exhaustive `match`. The marquee case carries its preview ids, computed with `read`, because the store may not import `marqueeSelection`.
 - `reduce` returns data. A commit is the only effect: no `ctx`, no `setDraft`, no store writes, no DOM, no module variables (I3).
 - `read` is `store.get`, and every read sees the store as it was before the transition.
 - A tool reads the store for a gesture only at the transition that starts its draft and at the gesture's end. Press states hold pointer input only (I11), so a command that runs during a press (a field's blur commit, Delete) is neither frozen nor overwritten by a stale snapshot.
@@ -126,6 +128,10 @@ Each tool owns one typed state atom, created lazily per tool object: `toolStateA
 - `sendToolEvent(store, tool, ev, options)` reduces from the stored state with `read = store.get` and applies the result.
 
 The one-shot compare is the predicate `createCommand` already computes, lifted to a transition: a no-op, frozen or redo-protected commit keeps the reference, so a one-shot tool stays active (R-08). The dispatcher acts on `completed` by switching to Select. A transition out of `nudging` never reports `completed`: the nudge is not the tool's own work, so a draw tool stays active after one.
+
+## Tool View
+
+The store reaches the active tool without importing features. `toolViewAtom` (`input/toolView.ts`) reads the active tool's `gesture(state, read)` and its idle hover (`canvasHoverAtom`); `registerToolView(toolViewAtom)` hands it to the store, where `activeGestureAtom` and `activeToolHoverAtom` read through it. The app (`src/main.tsx`), the Vitest setup (`src/test-setup.ts`) and the Storybook preview register it once; tests never register it themselves. A read before registration throws with a message naming `registerToolView`.
 
 ## Derived Drafts
 

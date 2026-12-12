@@ -13,10 +13,10 @@ import { seedNudge } from '@/test/fixtures/nudge'
 import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
+import type { DisplayContribution } from './activeGesture'
 import { type MarqueeDraft, marqueeDraftAtom } from './marquee'
 import {
   anyGestureDraftActiveAtom,
-  type DisplayContribution,
   displayedSelectionBboxFromRegistryAtom,
   type GestureAdapter,
   gestureRegistry,

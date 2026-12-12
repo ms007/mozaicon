@@ -14,6 +14,7 @@ import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { cancel, down, drag, dragStart, drive, pointer, up } from '@/test/toolEvents'
 
+import { resizeGestureOf } from './resizeFragment'
 import { selectTool } from './select'
 
 const a = makeRect({ id: 'a', x: 0, y: 0, width: 10, height: 10 })
@@ -256,5 +257,25 @@ describe('resize: cancel commits nothing and keeps the selection', () => {
     s.tool.send(cancel())
 
     expect(selectTool.cursor(s.tool.state())).toBe('default')
+  })
+})
+
+describe('resize: resizeGestureOf', () => {
+  it('is null in pressing-handle', () => {
+    const { tool } = setup()
+    tool.send(down(SE, on('se')))
+    expect(resizeGestureOf(tool.state())).toBeNull()
+  })
+
+  it('is a resize with the draft rect of each selected shape in resizing', () => {
+    const s = setup(['a', 'b'])
+    startResize(s, [40, 40])
+    expect(resizeGestureOf(s.tool.state())).toEqual({
+      kind: 'resize',
+      rects: {
+        a: { x: 0, y: 0, width: 20, height: 20 },
+        b: { x: 40, y: 40, width: 20, height: 20 },
+      },
+    })
   })
 })

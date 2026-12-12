@@ -57,7 +57,11 @@ function contractProbe(tool: AnyTool, store: Store) {
 
     sendToolEvent(store, tool, ev, { oneShot: false })
 
-    const busy = tool.isBusy(store.get(toolStateAtom(tool)))
+    const state = store.get(toolStateAtom(tool))
+    const resting = state.s === 'idle' || state.s.startsWith('pressing')
+    expect(tool.gesture(state, store.get) === null, 'a gesture exactly past a press').toBe(resting)
+
+    const busy = tool.isBusy(state)
     if (!busy) expect(store.get(anyGestureDraftActiveAtom), 'I4: idle leaves no draft').toBe(false)
     if (busy || !gesture) return
 
@@ -86,6 +90,7 @@ describe.each(TOOL_REGISTRY.map((d) => [d.id, d.tool] as const))(
       const store = seededStore()
       expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
       expect(store.get(anyGestureDraftActiveAtom)).toBe(false)
+      expect(tool.gesture(store.get(toolStateAtom(tool)), store.get)).toBeNull()
     })
 
     describe.each(

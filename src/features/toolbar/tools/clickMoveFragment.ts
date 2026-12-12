@@ -4,6 +4,7 @@ import { computeMoveDraft } from '@/features/canvas/computeMoveDraft'
 import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
 import { isSelectable, symmetricDifference } from '@/lib/selection'
+import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { normalizeSelection, selectedIdsAtom } from '@/store/atoms/selection'
@@ -43,6 +44,11 @@ export function moveDraftOf(state: { s: string }): MoveDraft | null {
   )
   const { ids, pending } = state
   return pending ? { ids, dx, dy, selection: pending } : { ids, dx, dy }
+}
+
+export function moveGestureOf(state: { s: string }): ActiveGesture | null {
+  const draft = moveDraftOf(state)
+  return draft ? { kind: 'move', draft } : null
 }
 
 function isMovingState(state: { s: string }): state is Extract<ClickMoveState, { s: 'moving' }> {

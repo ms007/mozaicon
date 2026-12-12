@@ -7,6 +7,7 @@ import { rectsIntersect } from '@/lib/geometry/rectsIntersect'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import { isSelectable, symmetricDifference } from '@/lib/selection'
 import { bboxOf } from '@/lib/svg/bbox'
+import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
@@ -66,6 +67,24 @@ export function marqueeSelection(
     .filter((shape) => isSelectable(shape) && rectsIntersect(rect, bboxOf(shape)))
     .map((shape) => shape.id)
   return additive ? symmetricDifference(base, hits) : hits
+}
+
+// The store may not import this fragment, so the preview ids travel with the gesture.
+export function marqueeGestureOf(state: { s: string }, read: Read): ActiveGesture | null {
+  if (!isMarqueeState(state)) return null
+  const { origin, current, additive, base } = state
+  return {
+    kind: 'marquee',
+    rect: rectFromPoints(origin.point, current.point),
+    previewIds: marqueeSelection(
+      read(activeIconAtom).shapes,
+      origin.point,
+      current.point,
+      additive,
+      base,
+    ),
+    additive,
+  }
 }
 
 export function startMarqueePress(ev: CanvasEvent & { type: 'down' }): MarqueeState {

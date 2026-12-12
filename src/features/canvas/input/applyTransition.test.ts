@@ -19,6 +19,7 @@ function stubTool(reduce: Tool<StubState>['reduce']): Tool<StubState> {
     initial: { s: 'idle' },
     reduce,
     isBusy: (state) => state.s !== 'idle',
+    gesture: () => null,
     capturesKey: () => false,
     dragThreshold: () => 3,
     cursor: () => 'default',

@@ -7,7 +7,8 @@ import { resizeDraftOf } from '@/features/toolbar/tools/resizeFragment'
 import { selectTool } from '@/features/toolbar/tools/select'
 import { type Rect, rectEqual, unionRects } from '@/lib/geometry/rect'
 
-import type { DisplayContribution, GestureAdapter } from './registry'
+import type { DisplayContribution } from './activeGesture'
+import type { GestureAdapter } from './registry'
 
 // select → resizeFragment → resizeShape → createCommand → the registry → this
 // module is an import cycle, so `selectTool` must only be touched inside the read function.

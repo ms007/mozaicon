@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CanvasEvent } from '@/features/canvas/input/events'
 import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { DRAFT_SHAPE_ID } from '@/store/atoms/gestures/draw'
 import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
@@ -13,7 +14,8 @@ import { seedNudge } from '@/test/fixtures/nudge'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { cancel, down, drag, dragStart, drive, hover, NO_MODS, up } from '@/test/toolEvents'
 
-import { rectTool } from './rect'
+import { drawGestureOf } from './drawFragment'
+import { rectConfig, rectTool } from './rect'
 import { selectTool } from './select'
 
 const STYLES = { fill: '#123456', stroke: '#abcdef', strokeWidth: 2 }
@@ -294,5 +296,25 @@ describe('createDragTool (rect): I11', () => {
     expect(t.draft()).toMatchObject({ fill: '#ff0000' })
     t.send(up([6, 6], { wasDrag: true }))
     expect(t.shapes().at(-1)).toMatchObject({ fill: '#ff0000' })
+  })
+})
+
+describe('createDragTool (rect): drawGestureOf', () => {
+  it('is null in pressing', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    expect(drawGestureOf(rectConfig, t.state(), t.store.get)).toBeNull()
+  })
+
+  it('is a draw whose shape is the draft shape in drawing', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([7, 9], { mods: { shift: true } }))
+    const gesture = drawGestureOf(rectConfig, t.state(), t.store.get)
+    expect(gesture).toEqual({ kind: 'draw', shape: t.draft() })
+    expect(gesture).toMatchObject({
+      kind: 'draw',
+      shape: { id: DRAFT_SHAPE_ID, x: 2, y: 3, width: 6, height: 6, fill: '#123456' },
+    })
   })
 })

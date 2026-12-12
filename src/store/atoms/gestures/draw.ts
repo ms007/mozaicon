@@ -1,7 +1,7 @@
 import { bboxOf } from '@/lib/svg/bbox'
 import type { Shape } from '@/types/shapes'
 
-import type { DisplayContribution } from './registry'
+import type { DisplayContribution } from './activeGesture'
 
 export const DRAFT_SHAPE_ID = '__draft__'
 

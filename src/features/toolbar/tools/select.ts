@@ -3,13 +3,30 @@ import { match } from 'ts-pattern'
 import type { Hit } from '@/features/canvas/input/events'
 import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 
-import { type ClickMoveState, reduceClickMove, startShapePress } from './clickMoveFragment'
-import { type MarqueeState, reduceMarquee, startMarqueePress } from './marqueeFragment'
-import { nudgeCapturesKey, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
+import {
+  type ClickMoveState,
+  moveGestureOf,
+  reduceClickMove,
+  startShapePress,
+} from './clickMoveFragment'
+import {
+  marqueeGestureOf,
+  type MarqueeState,
+  reduceMarquee,
+  startMarqueePress,
+} from './marqueeFragment'
+import {
+  nudgeCapturesKey,
+  nudgeGestureOf,
+  type NudgeState,
+  reduceNudge,
+  startNudge,
+} from './nudgeFragment'
 import {
   reduceResize,
   RESIZE_THRESHOLD_PX,
   resizeCursorOf,
+  resizeGestureOf,
   type ResizeState,
   startHandlePress,
 } from './resizeFragment'
@@ -62,6 +79,14 @@ export const selectTool: Tool<SelectState> = {
       .exhaustive()
   },
   isBusy: (state) => state.s !== 'idle',
+  gesture: (state, read) =>
+    match(state)
+      .with({ s: 'idle' }, () => null)
+      .with({ s: 'pressing-shape' }, { s: 'moving' }, (st) => moveGestureOf(st))
+      .with({ s: 'pressing-empty' }, { s: 'marquee' }, (st) => marqueeGestureOf(st, read))
+      .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => resizeGestureOf(st))
+      .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
+      .exhaustive(),
   capturesKey: nudgeCapturesKey,
   dragThreshold: (state) =>
     state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,

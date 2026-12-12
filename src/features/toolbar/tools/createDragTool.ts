@@ -12,8 +12,14 @@ import { type StyleDefaults, styleDefaultsAtom } from '@/store/atoms/style-defau
 import { type AddShapePayload, materializeShape } from '@/store/commands/addShape'
 import type { Shape } from '@/types/shapes'
 
-import { DRAW_IDLE, drawGeometry, type DrawState, reduceDraw } from './drawFragment'
-import { nudgeCapturesKey, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
+import { DRAW_IDLE, drawGeometry, drawGestureOf, type DrawState, reduceDraw } from './drawFragment'
+import {
+  nudgeCapturesKey,
+  nudgeGestureOf,
+  type NudgeState,
+  reduceNudge,
+  startNudge,
+} from './nudgeFragment'
 import { stay, to, type Tool, type ToolId, type Transition } from './types'
 
 export type DragToolConfig<G> = {
@@ -52,6 +58,12 @@ export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
         .exhaustive()
     },
     isBusy: (state) => state.s !== 'idle',
+    gesture: (state, read) =>
+      match(state)
+        .with({ s: 'idle' }, () => null)
+        .with({ s: 'pressing' }, { s: 'drawing' }, (st) => drawGestureOf(config, st, read))
+        .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
+        .exhaustive(),
     capturesKey: nudgeCapturesKey,
     dragThreshold: () => DRAG_THRESHOLD_PX,
     cursor: () => 'crosshair',

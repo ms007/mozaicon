@@ -15,6 +15,7 @@ import { countUndoSteps, peekUndo } from '@/test/history'
 import { cancel, down, dragStart, drive, keyDown, keyUp, NO_MODS, up } from '@/test/toolEvents'
 import type { Icon } from '@/types/shapes'
 
+import { nudgeGestureOf } from './nudgeFragment'
 import { rectTool } from './rect'
 import { selectTool } from './select'
 import type { AnyTool } from './types'
@@ -488,6 +489,25 @@ describe.each([
     expect(tool.capturesKey(t.state(), { key: 'Escape', mods: NO_MODS })).toBe(false)
     expect(tool.cursor(t.state())).toBe(idleCursor)
     expect(t.store.get(toolStateAtom(tool))).toBe(t.state())
+  })
+
+  describe('nudgeGestureOf', () => {
+    it('is a nudge with the Nudge Set and the accumulated delta in nudging', () => {
+      const t = setup(['a', 'b'])
+      t.send(keyDown('ArrowRight'))
+      t.send(keyDown('ArrowDown', SHIFT))
+      expect(nudgeGestureOf(t.state())).toEqual({
+        kind: 'nudge',
+        draft: { ids: ['a', 'b'], dx: 1, dy: 10 },
+      })
+    })
+
+    it('is null once the last arrow key is up', () => {
+      const t = setup(['a'])
+      t.send(keyDown('ArrowLeft'))
+      t.send(keyUp('ArrowLeft'))
+      expect(nudgeGestureOf(t.state())).toBeNull()
+    })
   })
 })
 

@@ -1,6 +1,7 @@
 import type { Atom, WritableAtom } from 'jotai'
 
 import type { CanvasEvent, KeyInput } from '@/features/canvas/input/events'
+import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 
 export type ToolId = 'select' | 'rect'
 
@@ -20,6 +21,7 @@ export interface Tool<S extends { s: string }> {
   initial: S
   reduce(state: S, ev: CanvasEvent, read: Read): Transition<S>
   isBusy(state: S): boolean
+  gesture(state: S, read: Read): ActiveGesture | null
   capturesKey(state: S, input: KeyInput): boolean
   dragThreshold(state: S): number
   cursor(state: S): string

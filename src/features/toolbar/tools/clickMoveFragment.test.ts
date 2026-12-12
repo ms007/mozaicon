@@ -16,6 +16,7 @@ import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { cancel, down, drag, dragStart, drive, hover, pointer, up } from '@/test/toolEvents'
 
+import { moveGestureOf } from './clickMoveFragment'
 import { rectTool } from './rect'
 import { selectTool } from './select'
 
@@ -433,4 +434,31 @@ describe('click and move: cancel', () => {
       expect(s.newEntries()).toBe(0)
     },
   )
+})
+
+describe('click and move: moveGestureOf', () => {
+  it('is null in pressing-shape', () => {
+    const { tool } = setup(['a'])
+    tool.send(down([11, 11], on('b')))
+    expect(moveGestureOf(tool.state())).toBeNull()
+  })
+
+  it('is a move with the Move Set, the offset and the pending selection in moving', () => {
+    const s = setup(['a'])
+    startMove(s, 'b')
+    expect(moveGestureOf(s.tool.state())).toEqual({
+      kind: 'move',
+      draft: { ids: ['b'], dx: 1, dy: 0, selection: ['b'] },
+    })
+  })
+
+  it('carries no selection when the pressed shape was already selected', () => {
+    const s = setup(['a', 'b'])
+    startMove(s, 'b')
+    s.tool.send(drag([13, 14]))
+    expect(moveGestureOf(s.tool.state())).toEqual({
+      kind: 'move',
+      draft: { ids: ['a', 'b'], dx: 2, dy: 3 },
+    })
+  })
 })

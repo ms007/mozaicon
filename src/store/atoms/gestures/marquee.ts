@@ -15,7 +15,8 @@ import type { Shape } from '@/types/shapes'
 
 import { activeIconAtom, shapeAtom } from '../project'
 import { selectionEqual } from '../selection'
-import type { DisplayContribution, GestureAdapter } from './registry'
+import type { DisplayContribution } from './activeGesture'
+import type { GestureAdapter } from './registry'
 
 export type { MarqueeDraft }
 

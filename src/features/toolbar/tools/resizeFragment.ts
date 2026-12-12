@@ -9,6 +9,7 @@ import {
   type HandlePosition,
 } from '@/features/canvas/resizeGeometry'
 import type { Rect } from '@/lib/geometry/rect'
+import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
 import { selectedShapesAtom, visibleSelectionBboxAtom } from '@/store/atoms/selection'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
@@ -59,6 +60,10 @@ function isResizeState(state: { s: string }): state is ResizeState {
 
 export function resizeDraftOf(state: { s: string }): Record<string, Rect> | null {
   return isResizingState(state) ? geometryAt(state, state.current) : null
+}
+
+export function resizeGestureOf(state: { s: string }): ActiveGesture | null {
+  return isResizingState(state) ? { kind: 'resize', rects: geometryAt(state, state.current) } : null
 }
 
 export function resizeCursorOf(state: { s: string }): string | null {

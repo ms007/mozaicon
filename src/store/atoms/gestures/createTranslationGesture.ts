@@ -7,14 +7,10 @@ import { translateRect } from '@/lib/geometry/rect'
 import { bboxOfMany } from '@/lib/svg/bbox'
 import { shapeAtom } from '@/store/atoms/project'
 
-import type { DisplayContribution, GestureAdapter } from './registry'
+import type { DisplayContribution, TranslationDraft } from './activeGesture'
+import type { GestureAdapter } from './registry'
 
-export type TranslationDraft = {
-  ids: string[]
-  dx: number
-  dy: number
-  selection?: string[]
-}
+export type { TranslationDraft }
 
 export type TranslationGesture<A extends Atom<TranslationDraft | null>> = {
   draftAtom: A

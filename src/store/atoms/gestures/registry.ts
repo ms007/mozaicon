@@ -3,20 +3,16 @@ import { atom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 import { match } from 'ts-pattern'
 
-import { type Rect, rectEqual } from '@/lib/geometry/rect'
+import { rectEqual } from '@/lib/geometry/rect'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
 
+import type { DisplayContribution } from './activeGesture'
 import { drawToolAdapter } from './drawTool'
 import { marqueeAdapter } from './marquee'
 import { moveAdapter } from './move'
 import { nudgeAdapter } from './nudge'
 import { paintPreviewAdapter } from './paintPreview'
 import { resizeAdapter } from './resize'
-
-export type DisplayContribution =
-  | { kind: 'rect'; value: Rect }
-  | { kind: 'hide' }
-  | { kind: 'passThrough' }
 
 export type GestureAdapter<D = unknown> = {
   name: string
