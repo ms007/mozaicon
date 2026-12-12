@@ -7,12 +7,15 @@ import { selectTool } from '@/features/toolbar/tools/select'
 import type { ToolId } from '@/features/toolbar/tools/types'
 import { commit } from '@/features/toolbar/tools/types'
 import type { FrameScheduler } from '@/lib/svg/gestureSampler'
-import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
+import { activeGestureAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
+import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { firePointer, mockCapture, mockScreenCTM, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { drawDraftAtom } from '@/test/gestureViews'
+import { keyDown } from '@/test/toolEvents'
 
-import { cancelActiveTool } from './activeTool'
+import { cancelActiveTool, type KeyEvent, sendKeyToActiveTool } from './activeTool'
 import { toolStateAtom } from './applyTransition'
 import { attachCanvasDispatcher } from './dispatcher'
 import type { CanvasEvent } from './events'
@@ -271,7 +274,7 @@ describe('Canvas Input Dispatcher', () => {
 
     expect(h.events().at(-1)).toEqual({ type: 'cancel', reason: 'pointercancel' })
     expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
   })
 
   it('window blur sends cancel(blur), releases the capture and drops the rest of the pointer', () => {
@@ -288,7 +291,7 @@ describe('Canvas Input Dispatcher', () => {
     expect(h.types()).toEqual(['down', 'drag-start', 'cancel'])
     expect(h.events().at(-1)).toEqual({ type: 'cancel', reason: 'blur' })
     expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
     expect(h.store.get(activeIconAtom).shapes).toHaveLength(1)
   })
 
@@ -457,6 +460,25 @@ describe('Canvas Input Dispatcher: no routing by propagation (I2)', () => {
   })
 })
 
+describe('Canvas Input Dispatcher: one gesture at a time', () => {
+  it.each(['handle', 'shape'] as const)(
+    'while Select presses a %s, no other gesture can start',
+    (kind) => {
+      const h = harness('select')
+      h.store.set(selectShapesCommand, ['s1'])
+      h.down([4, 4], {}, kind === 'handle' ? h.handle : h.shape)
+
+      expect(sendKeyToActiveTool(h.store, keyDown('ArrowRight') as KeyEvent)).toBe(false)
+      expect(h.store.get(activeGestureAtom)).toBeNull()
+
+      switchTool(h.store, 'rect')
+      expect(h.store.get(toolStateAtom(selectTool))).toEqual(selectTool.initial)
+      expect(sendKeyToActiveTool(h.store, keyDown('ArrowRight') as KeyEvent)).toBe(true)
+      expect(h.store.get(activeGestureAtom)).toMatchObject({ kind: 'nudge' })
+    },
+  )
+})
+
 describe('Canvas Input Dispatcher: a throwing transition', () => {
   it('a throwing reducer resets the tool to initial, releases the capture and rethrows', () => {
     const h = harness()
@@ -472,7 +494,7 @@ describe('Canvas Input Dispatcher: a throwing transition', () => {
       h.scheduler.flush()
     }).toThrow('reducer bug')
     expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
     expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
 
     h.move([50, 50])
@@ -501,7 +523,7 @@ describe('Canvas Input Dispatcher: a throwing transition', () => {
       h.scheduler.flush()
     }).toThrow('commit bug')
     expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
     expect(h.capture.releaseCapture).toHaveBeenCalledWith(1)
 
     h.up([50, 50])

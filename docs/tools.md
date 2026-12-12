@@ -135,7 +135,7 @@ The store reaches the active tool without importing features. `toolViewAtom` (`i
 
 ## Derived Drafts
 
-Every draft of a tool is a derived atom over its state and returns `null` outside the states of its fragment, so a tool back in `idle` leaves no draft behind (I4, by construction). The draft is registered read-only in the gesture registry, which decides display precedence and the command freeze over it ([`gestures.md`](./gestures.md)). The freeze follows the drafts, not `isBusy`: a press is busy but not frozen.
+A tool's gesture is derived from its state through `gesture(state, read)` and is `null` outside the gesture states of its fragments, so a tool back in `idle` leaves no gesture behind (I4, by construction). The _Gesture Registry_ decides per kind what the canvas shows and whether it freezes ([`gestures.md`](./gestures.md)). The freeze follows the gesture, not `isBusy`: a press is busy but not frozen.
 
 ## Gesture Fragments
 
@@ -161,7 +161,7 @@ anything else ─────────────► stay                   
 ```
 
 - Threshold `DRAG_THRESHOLD_PX` (3), cursor `crosshair`. Arrow keys belong to the nudge fragment, which every drag tool embeds next to the draw fragment.
-- The draft (`tool.draftAtom`) is `buildShape(geometryFromDrag(origin, current, current.mods), styleDefaults)` with `DRAFT_SHAPE_ID`, only in `drawing`. `geometryEquals` keeps the same draft object while the geometry does not change. It is registered as the `drawTool` adapter and freezes commands.
+- The `draw` case (`drawGestureOf`) carries `buildShape(geometryFromDrag(origin, current, current.mods), styleDefaults)` with `DRAFT_SHAPE_ID`, only in `drawing`. `DraftLayer` renders it, and it freezes commands.
 - The commit reads `styleDefaultsAtom` at the `up` and leaves the `id` to `addShapeCommand`, which also selects the new shape.
 - `createDragTool(config)` keeps the `DragToolConfig` of [`shapes.md`](./shapes.md) § Drawing Tools.
 
@@ -190,7 +190,7 @@ anything else ─────────────────► stay
 ```
 
 - Threshold `DRAG_THRESHOLD_PX` (3). A press holds pointer input only; the base selection is read at `drag-start`, the shapes at the `up` (I11).
-- The draft is `marqueeDraftAtom` (`src/store/atoms/gestures/marquee.ts`), `marqueeDraftOf(state)` over Select's state atom: non-null only in `marquee`, so no rectangle shows below the threshold. `marqueeSelection` computes the hit set for the preview and the commit alike. The adapter does not freeze commands (`blocksCommands: false`), so a field's blur commit during a marquee goes through (S-08).
+- The `marquee` case (`marqueeGestureOf`) exists only in `marquee`, so no rectangle shows below the threshold. `marqueeSelection` computes the hit set for the preview (`previewIds`) and the commit alike. The marquee does not freeze commands, so a field's blur commit during a marquee goes through (S-08).
 
 ### Click and move (`clickMoveFragment.ts`, embedded in Select)
 
@@ -223,7 +223,7 @@ anything else ───────────────────► stay
 - Click semantics: with Shift `toggleSelectionCommand(id)`, without it `selectShapesCommand([id])`, nothing when the shape already is the only selection.
 - The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
 - The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
-- The draft is `moveDraftAtom` (`src/store/atoms/gestures/move.ts`), `moveDraftOf(state)` over Select's state atom: `{ ids, dx, dy, selection? }`, non-null only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the draft is live. The draft freezes commands (G-01).
+- The `move` case (`moveGestureOf`) carries a _Translation Draft_ `{ ids, dx, dy, selection? }`, only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the move is live. The move freezes commands (G-01).
 - `drag-start` stays a press while another freezing draft is live, so two drafts never fork (S-16). In the app a press during a nudge never gets that far: the dispatcher ignores a `down` while the tool is busy (K-12).
 
 ### Resize (`resizeFragment.ts`, embedded in Select)
@@ -254,7 +254,7 @@ anything else ──────────────────► stay
 
 - Threshold `RESIZE_THRESHOLD_PX` (5) in `pressing-handle`, like Figma (O6): a handle click that wobbles a little never resizes. The draft measures from the `down`, so the first frame past the threshold already shows the full distance.
 - The press holds pointer input only (origin, handle); the selected shapes and the visible selection bbox are read at `drag-start` (I11).
-- The draft is `resizeDraftAtom` (`src/store/atoms/gestures/resize.ts`), `resizeDraftOf(state)` over Select's state atom: `computeResizeDraft` (`src/features/canvas/resizeGeometry.ts`) with the anchor opposite the handle, Alt anchoring on the bbox centre, Shift locking the aspect ratio on corners, modifiers from the latest pointer frame (S-32). Non-null only in `resizing`; it freezes commands. The `up` recomputes it at the release point; `resizeShapeCommand` writes no entry when nothing changed (S-33).
+- The `resize` case (`resizeGestureOf`) carries `computeResizeDraft` (`src/features/canvas/resizeGeometry.ts`) with the anchor opposite the handle, Alt anchoring on the bbox centre, Shift locking the aspect ratio on corners, modifiers from the latest pointer frame (S-32). Non-null only in `resizing`; it freezes commands. The `up` recomputes it at the release point; `resizeShapeCommand` writes no entry when nothing changed (S-33).
 - No cancel commits anything: the selection was not touched by the press (S-34, S-36).
 
 ### Nudge (`nudgeFragment.ts`, embedded in Select and in every drag tool)
@@ -280,8 +280,8 @@ nudging ──down, drag, hover, …─► stay                                 
 
 - **Keys.** `capturesKey` (`nudgeCapturesKey`) is true for `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight` in `idle` and in `nudging`, and false in every pointer state, below the threshold included: one gesture at a time (K-11). Escape is never captured; it arrives as `cancel`. In `idle` an arrow key with nothing to move returns the same state object, so the router can tell the key was not used.
 - **Step.** 1 per key-down, Shift 10, Alt 0.1, Shift wins over Alt; modifiers are read from each key-down. Auto-repeat accumulates into the same run.
-- **Store reads.** The first arrow key-down reads the selection filtered to _Selectable Shapes_ (the _Nudge Set_) and refuses to start while any gesture draft is live (`anyGestureDraftActiveAtom`, such as an open Paint Preview). Later key events read nothing; the Nudge Set stays frozen for the run (I11).
-- **Draft.** `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`), `nudgeDraftOf(state)` over the tool state atoms: `{ ids, dx, dy }`, non-null only in `nudging`. It is a _Translation Draft_ registered as the `nudge` adapter after `move`; it freezes commands (G-01) and `ShapeRenderer` adds its offset. Only the active tool can be nudging, because `switchTool` cancels a busy tool first.
+- **Store reads.** The first arrow key-down reads the selection filtered to _Selectable Shapes_ (the _Nudge Set_) and refuses to start unless `canStartNudgeAtom` holds (no _Active Gesture_, no open Paint Preview). Later key events read nothing; the Nudge Set stays frozen for the run (I11).
+- **Gesture.** The `nudge` case (`nudgeGestureOf`) carries a _Translation Draft_ `{ ids, dx, dy }`, only in `nudging`. It freezes commands (G-01) and `renderedShapeAtom` carries its offset. Only the active tool can be nudging, because `switchTool` cancels a busy tool first.
 - **Commit.** One `moveSelectionCommand` once the last held arrow key is up, none for a zero delta (K-07). The tool stays active, a one-shot draw tool included.
 - **Cancel.** Escape, a window blur, a hidden tab and a tool switch (K-13) cancel; the nudge commits nothing: no press decided a selection (K-08, I6). Key-ups after a cancel find the tool in `idle` and do nothing.
 - **Input.** The Keyboard Router sends the key events (§ Keyboard Router), the dispatcher the cancels. While nudging the tool is busy, so the dispatcher ignores a `down` until its `up` (K-12).
@@ -309,6 +309,6 @@ idle ──leave────────────────► idle        
 
 1. Define the state union with `s` as discriminant, one fragment per gesture, each in its own file (files stay under 300 lines).
 2. Write `reduce` as a two-level ts-pattern match: outer `.exhaustive()` on the state, delegate busy states to their fragments. Return commits via `commit(command, payload)`; never touch the store.
-3. Derive every draft from `toolStateAtom(tool)` and register it read-only in `src/store/atoms/gestures/registry.ts`. The shared drafts name their tools: a tool that embeds the nudge fragment joins `nudgeDraftAtom` (`gestures/nudge.ts`), and a drag tool joins `drawToolDraftAtom` (`gestures/drawTool.ts`), which `DraftLayer` renders.
+3. Implement `gesture(state, read)` by composing the fragments' `xGestureOf` with an exhaustive `match`; idle and press states return `null`. The _Gesture Registry_ derives everything else from the _Active Gesture_, so the tool touches no registry, adapter or renderer file.
 4. Add a `ToolDescriptor` to `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) and extend `ToolId` (I8).
 5. Test the reducer against a real Jotai store through `sendToolEvent` (helpers in `src/test/toolEvents.ts`), one test per edge, with the inventory row ID in the name. The contract tests in `toolContract.test.ts` pick the new tool up from `TOOL_REGISTRY` and check I4 to I6 with hand-written and `fast-check` sequences.

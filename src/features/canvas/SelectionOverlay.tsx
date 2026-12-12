@@ -1,7 +1,7 @@
 import { useAtomValue } from 'jotai'
 
 import { ResizeHandles } from '@/features/canvas/ResizeHandles'
-import { displayedSelectionBboxFromRegistryAtom as displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
+import { displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
 
 export function SelectionOverlay() {
   const bbox = useAtomValue(displayedSelectionBboxAtom)

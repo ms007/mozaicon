@@ -23,7 +23,7 @@ function isDrawing(state: { s: string }): state is Extract<DrawState, { s: 'draw
   return state.s === 'drawing'
 }
 
-export function drawGeometry<G>(config: DragToolConfig<G>, state: { s: string }): G | null {
+function drawGeometry<G>(config: DragToolConfig<G>, state: { s: string }): G | null {
   if (!isDrawing(state)) return null
   return config.geometryFromDrag(state.origin.point, state.current.point, state.current.mods)
 }

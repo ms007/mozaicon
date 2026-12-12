@@ -15,36 +15,38 @@ samplers, and per-gesture mechanics in full.
   exactly one command commits on `pointerup` / key-up. Never dispatch
   commands per frame. Exception: numeric property fields (geometry, stroke
   width, corner radius, Smoothing) step through a Live Edit (Step Run), not
-  a draft, and have no adapter in the registry — see
+  a draft, and are not in the registry — see
   `docs/adr/0001-live-edits-write-the-document.md`. Don't add a preview
   draft for a numeric field.
-- **Drafts are derived from tool state.** A tool's draft is a derived atom
-  over its state atom, registered read-only in the registry, and `null`
-  outside its fragment's states. Never add a written draft or a `setDraft`
-  effect for a tool gesture, and no cancel atom: a draft clears when its
-  tool gets `cancel` and returns to `idle`. Paint Preview is the only
-  written draft. See @docs/tools.md.
-- **Active Gesture iff draft atom is non-null.** The draft lifecycle is
-  `null → populated → null`; at most one adapter is active at any time.
+- **Gestures are derived from tool state.** A fragment describes its case of
+  the _Active Gesture_ as data (`xGestureOf(state, read)`), `null` outside its
+  gesture states. Never add a written draft or a `setDraft` effect for a tool
+  gesture, and no cancel atom: a gesture clears when its tool gets `cancel`
+  and returns to `idle`. Paint Preview is the only written draft. See
+  @docs/tools.md.
+- **The registry decides per kind.** `src/store/atoms/gestures/registry.ts`
+  derives the displayed bbox, `renderedShapeAtom`, `isFrozenAtom` and
+  `canStartNudgeAtom` from `activeGestureAtom` and the Paint Preview, each
+  with an exhaustive `match` on `kind`. No adapter list, no precedence.
 - **Commands freeze during a gesture.** Every dispatch no-ops while
-  `isAnyGestureActiveAtom` is true. Don't work around the freeze — commit
-  on gesture end instead. The freeze follows the drafts, not the busy tool:
-  a press below the threshold freezes nothing.
+  `isFrozenAtom` is true. Don't work around the freeze — commit on gesture
+  end instead. The freeze follows the gesture, not the busy tool: a press
+  below the threshold freezes nothing.
 - **New gestures are fragments.** Write the gesture as a fragment of a tool
-  (@docs/tools.md), then give its derived draft a read-only `GestureAdapter`
-  (draft atom + optional `displayBbox`) at the correct precedence position in
-  `src/store/atoms/gestures/registry.ts`.
-- **The gesture set is frozen at promotion.** Renderers and `displayBbox`
-  key off `draft.ids`, never `selectedIdsAtom`.
+  (@docs/tools.md) whose case is an existing `ActiveGesture` kind; a new kind
+  is added to the union and handled in every registry view.
+- **The store never imports features** (ADR 0003). The active tool reaches it
+  through `registerToolView`.
+- **The gesture set is frozen at promotion.** Renderers and the displayed
+  bbox key off `draft.ids`, never `selectedIdsAtom`.
 - **Select-and-move is one undo step.** A drag on an unselected shape
   dispatches nothing before the drag; the pending selection, read at
-  `drag-start`, rides on the derived move draft (`selectedIdsAtom` shows it)
+  `drag-start`, rides on the `move` case (`selectedIdsAtom` shows it)
   and one `selectAndMoveCommand` commits on the `up`. Any cancel, below the
   threshold included, commits only the pending selection — the
   click-and-move fragment owns that rule, not the Escape ladder.
 - **Paint-merging drafts override paint, not geometry.** Fill and stroke
-  colour only — no `strokeWidth` override. The paint preview
-  adapter (`paintPreviewAdapter`) uses `blocksCommands: false` — commands
-  can commit while the draft is active. The close handler (Color Picker
-  deliberate close) must clear the draft before dispatching the command so
-  the undo step is clean.
+  colour only — no `strokeWidth` override. The Paint Preview does not
+  freeze — commands can commit while the draft is active. The close handler
+  (Color Picker deliberate close) must clear the draft before dispatching
+  the command so the undo step is clean.

@@ -2,7 +2,7 @@ import { atom } from 'jotai'
 import { atomFamily } from 'jotai-family'
 
 import { activeToolHoverAtom } from './gestures/activeGesture'
-import { isAnyGestureActiveAtom } from './gestures/registry'
+import { isFrozenAtom } from './gestures/registry'
 import { shapeAtom } from './project'
 import { selectedIdsAtom } from './selection'
 
@@ -14,7 +14,7 @@ export const effectiveHoveredShapeIdAtom = atom((get) => {
   const id = get(activeToolHoverAtom) ?? get(hoveredShapeIdAtom)
   if (id == null) return null
 
-  if (get(isAnyGestureActiveAtom)) return null
+  if (get(isFrozenAtom)) return null
 
   const selectedIds = get(selectedIdsAtom)
   if (selectedIds.includes(id)) return null

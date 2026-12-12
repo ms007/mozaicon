@@ -9,6 +9,7 @@ import {
   reduceClickMove,
   startShapePress,
 } from './clickMoveFragment'
+import { IDLE } from './idle'
 import {
   marqueeGestureOf,
   type MarqueeState,
@@ -36,21 +37,17 @@ export type SelectIdle = { s: 'idle'; hover?: string }
 
 export type SelectState = SelectIdle | ClickMoveState | MarqueeState | ResizeState | NudgeState
 
-// Local, not the fragments' idle: selection → move draft → this module is an
-// import cycle, and an imported constant may still be undefined here.
-const SELECT_IDLE = { s: 'idle' } as const
-
 // Hover is not a gesture: an unchanged value keeps the state object, so a move
 // across one shape stores and renders nothing.
 function withHover(st: SelectIdle, hit: Hit | null): Transition<SelectState> {
   const hover = hit?.kind === 'shape' ? hit.id : undefined
   if (st.hover === hover) return stay<SelectState>(st)
-  return to<SelectState>(hover === undefined ? SELECT_IDLE : { s: 'idle', hover })
+  return to<SelectState>(hover === undefined ? IDLE : { s: 'idle', hover })
 }
 
 export const selectTool: Tool<SelectState> = {
   id: 'select',
-  initial: SELECT_IDLE,
+  initial: IDLE,
   reduce(state, ev, read) {
     return match(state)
       .with({ s: 'idle' }, (st) =>
@@ -75,7 +72,7 @@ export const selectTool: Tool<SelectState> = {
       .with({ s: 'pressing-shape' }, { s: 'moving' }, (st) => reduceClickMove(st, ev, read))
       .with({ s: 'pressing-empty' }, { s: 'marquee' }, (st) => reduceMarquee(st, ev, read))
       .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => reduceResize(st, ev, read))
-      .with({ s: 'nudging' }, (st) => reduceNudge(st, ev, SELECT_IDLE))
+      .with({ s: 'nudging' }, (st) => reduceNudge(st, ev, IDLE))
       .exhaustive()
   },
   isBusy: (state) => state.s !== 'idle',

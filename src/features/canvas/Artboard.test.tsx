@@ -81,18 +81,6 @@ describe('Artboard', () => {
     expect(getArtboardDiv(container)).not.toHaveClass('cursor-move')
   })
 
-  it('keeps the tool cursor during a move', () => {
-    const { container } = renderWithStore(<Artboard />, (store) => {
-      store.set(activeIconAtom, seededDoc)
-      switchTool(store, 'rect')
-      seedMove(store, { ids: ['r1'], dx: 0, dy: 0 })
-    })
-
-    const wrapper = getArtboardDiv(container)
-    expect(wrapper).toHaveStyle({ cursor: 'crosshair' })
-    expect(wrapper).not.toHaveClass('cursor-move')
-  })
-
   it('pointerdown in padding presses the Select tool on empty canvas', () => {
     const { container, store } = renderWithStore(<Artboard />, (s) => {
       s.set(activeIconAtom, seededDoc)

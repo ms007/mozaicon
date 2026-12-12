@@ -2,8 +2,6 @@ import { atom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 
-import type { GestureAdapter } from './registry'
-
 export type PaintOverride = {
   fill?: string
   stroke?: string
@@ -20,9 +18,3 @@ function overrideEqual(a: PaintOverride | null, b: PaintOverride | null): boolea
 export const paintPreviewDraftForShapeAtom = atomFamily((id: string) =>
   selectAtom(paintPreviewDraftAtom, (draft) => draft?.[id] ?? null, overrideEqual),
 )
-
-export const paintPreviewAdapter: GestureAdapter<Record<string, PaintOverride>> = {
-  name: 'paintPreview',
-  draftAtom: paintPreviewDraftAtom,
-  blocksCommands: false,
-}

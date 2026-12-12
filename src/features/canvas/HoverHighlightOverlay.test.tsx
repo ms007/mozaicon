@@ -1,11 +1,10 @@
-import { atom } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { HoverHighlightOverlay } from '@/features/canvas/HoverHighlightOverlay'
-import { type GestureAdapter, setGestureRegistryForTest } from '@/store/atoms/gestures/registry'
 import { hoveredShapeIdAtom } from '@/store/atoms/hover'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
+import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore, type TestStore } from '@/test/renderWithStore'
 
@@ -68,23 +67,13 @@ describe('HoverHighlightOverlay', () => {
     expect(container.querySelector('[data-testid="hover-highlight"]')).toBeNull()
   })
 
-  it('suppresses when a gesture is active', () => {
-    const draftAtom = atom<object | null>({})
-    const fakeAdapter: GestureAdapter<object> = {
-      name: 'fake',
-      draftAtom,
-    }
-    const restore = setGestureRegistryForTest([fakeAdapter])
-
-    try {
-      const { container } = renderOverlay((store) => {
-        store.set(activeIconAtom, testDoc)
-        store.set(hoveredShapeIdAtom, 'r1')
-      })
-      expect(container.querySelector('[data-testid="hover-highlight"]')).toBeNull()
-    } finally {
-      restore()
-    }
+  it('suppresses while a move is active', () => {
+    const { container } = renderOverlay((store) => {
+      store.set(activeIconAtom, testDoc)
+      store.set(hoveredShapeIdAtom, 'r1')
+      seedMove(store, { ids: ['r3'], dx: 1, dy: 1 })
+    })
+    expect(container.querySelector('[data-testid="hover-highlight"]')).toBeNull()
   })
 
   it('shows highlight for non-selected shape during multi-selection', () => {

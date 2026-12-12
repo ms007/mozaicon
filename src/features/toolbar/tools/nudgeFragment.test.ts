@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { activeToolAtom, sendToTool, switchTool } from '@/features/canvas/input/activeTool'
 import { toolStateAtom } from '@/features/canvas/input/applyTransition'
 import { getToolById } from '@/features/toolbar/registry'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
-import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
+import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
-import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { nudgeDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { cancel, down, dragStart, drive, keyDown, keyUp, NO_MODS, up } from '@/test/toolEvents'
 import type { Icon } from '@/types/shapes'
@@ -148,7 +148,7 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
     expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
-    expect(t.store.get(isAnyGestureActiveAtom)).toBe(true)
+    expect(t.store.get(isFrozenAtom)).toBe(true)
 
     t.send(keyDown('ArrowRight', { repeat: true }))
     expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
@@ -247,14 +247,14 @@ describe.each([
     expect(t.shape('a')?.x).toBe(0)
   })
 
-  it('G-02: does not start a nudge while another gesture draft is live', () => {
+  it('G-02: does not start a nudge while a paint preview is open', () => {
     const t = setup()
-    seedMove(t.store, { ids: ['b'], dx: 5, dy: 5 })
+    t.store.set(paintPreviewDraftAtom, { a: { fill: '#ff0000' } })
 
     t.send(keyDown('ArrowRight'))
 
     expect(t.store.get(nudgeDraftAtom)).toBeNull()
-    seedMove(t.store, null)
+    t.store.set(paintPreviewDraftAtom, null)
     t.send(keyUp('ArrowRight'))
     expect(t.newEntries()).toBe(0)
   })

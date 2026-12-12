@@ -13,6 +13,7 @@ import { selectedIdsAtom } from '@/store/atoms/selection'
 import { clearSelectionCommand, selectShapesCommand } from '@/store/commands/selectionCommands'
 import type { Shape } from '@/types/shapes'
 
+import { IDLE, type Idle } from './idle'
 import { commit, type Read, stay, to, type Transition } from './types'
 
 export type MarqueeState =
@@ -24,31 +25,6 @@ export type MarqueeState =
       additive: boolean
       base: readonly string[]
     }
-
-export const MARQUEE_IDLE = { s: 'idle' } as const
-
-type Idle = typeof MARQUEE_IDLE
-
-export type MarqueeDraft = {
-  pointerId: number
-  startScreen: Vec2
-  startViewBox: Vec2
-  current: Vec2
-  additive: boolean
-  baseSelection: readonly string[]
-}
-
-export function marqueeDraftOf(state: { s: string }): MarqueeDraft | null {
-  if (!isMarqueeState(state)) return null
-  return {
-    pointerId: state.origin.pointerId,
-    startScreen: state.origin.screen,
-    startViewBox: state.origin.point,
-    current: state.current.point,
-    additive: state.additive,
-    baseSelection: state.base,
-  }
-}
 
 function isMarqueeState(state: { s: string }): state is Extract<MarqueeState, { s: 'marquee' }> {
   return state.s === 'marquee'
@@ -110,11 +86,9 @@ export function reduceMarquee(
           })
         })
         .with({ type: 'up' }, () =>
-          st.origin.mods.shift
-            ? to(MARQUEE_IDLE)
-            : to(MARQUEE_IDLE, commit(clearSelectionCommand, undefined)),
+          st.origin.mods.shift ? to(IDLE) : to(IDLE, commit(clearSelectionCommand, undefined)),
         )
-        .with({ type: 'cancel' }, () => to(MARQUEE_IDLE))
+        .with({ type: 'cancel' }, () => to(IDLE))
         .otherwise(() => stay<MarqueeState | Idle>(st)),
     )
     .with({ s: 'marquee' }, (st) =>
@@ -128,9 +102,9 @@ export function reduceMarquee(
             st.additive,
             st.base,
           )
-          return to(MARQUEE_IDLE, commit(selectShapesCommand, ids))
+          return to(IDLE, commit(selectShapesCommand, ids))
         })
-        .with({ type: 'cancel' }, () => to(MARQUEE_IDLE))
+        .with({ type: 'cancel' }, () => to(IDLE))
         .otherwise(() => stay<MarqueeState | Idle>(st)),
     )
     .exhaustive()

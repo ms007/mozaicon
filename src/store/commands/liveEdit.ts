@@ -1,6 +1,6 @@
 import { atom } from 'jotai'
 
-import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { liveEditAtom, pushHistoryEntryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
@@ -32,7 +32,7 @@ export const closeLiveEditAtom = atom(null, (get, set, outcome: LiveEditOutcome)
 const endNothing: EndLiveEdit = () => undefined
 
 export const beginLiveEditAtom = atom(null, (get, set): EndLiveEdit => {
-  if (get(isGestureActiveAtom)) return endNothing
+  if (get(isFrozenAtom)) return endNothing
   set(closeLiveEditAtom, 'commit')
 
   const token = {}

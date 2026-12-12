@@ -155,7 +155,7 @@ There are no per-shape editor components. `src/features/properties/PropertiesPan
 
 ### 6. (Optional) Drawing Tool
 
-If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. Add the new id to `ToolId` (`src/features/toolbar/tools/types.ts`), and read the new tool's drafts where the Rect tool's are read: its `draftAtom` in `drawToolDraftAtom` (`src/store/atoms/gestures/drawTool.ts`) and its nudge state in `nudgeDraftAtom` (`src/store/atoms/gestures/nudge.ts`). The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
+If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. Add the new id to `ToolId` (`src/features/toolbar/tools/types.ts`). Its `draw` and `nudge` gestures reach the canvas through the _Active Gesture_; no registry or adapter file changes. The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
 
 ### 7. Tests
 
@@ -181,12 +181,11 @@ Tools live in `src/features/toolbar/tools/<name>.ts` and produce new shapes on t
 
 ### Drag-Tool Factory
 
-Any tool whose interaction model is "press → drag → release to commit a shape" uses the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. It returns a tool **reducer** (`Tool<DragToolState>` plus a derived `draftAtom`) built from the draw fragment and the nudge fragment: states, thresholds, the derived draft, the commit and the cancel rule are documented in [`tools.md`](./tools.md) § Draw. New tools only provide a `DragToolConfig` with:
+Any tool whose interaction model is "press → drag → release to commit a shape" uses the **`createDragTool`** factory in `src/features/toolbar/tools/createDragTool.ts`. It returns a tool **reducer** (`Tool<DragToolState>`, whose `gesture` yields the `draw` and `nudge` cases) built from the draw fragment and the nudge fragment: states, thresholds, the derived draft, the commit and the cancel rule are documented in [`tools.md`](./tools.md) § Draw. New tools only provide a `DragToolConfig` with:
 
 - **`toolId`** — the tool's `ToolId` (e.g. `'rect'`, `'ellipse'`)
 - **`geometryFromDrag`** — pure function mapping `(start, end, modifiers)` to shape geometry
 - **`clickFallbackGeometry`** — default geometry for a click (no drag)
-- **`geometryEquals`** — equality check that keeps the derived draft stable while the geometry does not change
 - **`buildShape`** — converts geometry + style defaults into a shape payload
 
 See `src/features/toolbar/tools/rect.ts` for a reference consumer (`rectConfig`, `rectTool`). The reducer's tests (`createDragTool.test.ts`) cover every edge of the draw fragment.
@@ -244,7 +243,7 @@ export function geometryFromDrag(
 
 ### Draft rendering
 
-`<DraftLayer>` in `src/features/canvas/` reads the draw tool's derived draft (`drawToolDraftAtom`, today over `rectTool.draftAtom` only) and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
+`<DraftLayer>` in `src/features/canvas/` reads the `draw` case of the _Active Gesture_ and renders it via the same `ShapeRenderer` as committed shapes — identical fill, stroke, everything. The draft is rendered **after** the document shapes so it sits on top in z-order. WYSIWYG: the user sees exactly what `pointerup` will commit.
 
 ### Tools that aren't drag-based
 

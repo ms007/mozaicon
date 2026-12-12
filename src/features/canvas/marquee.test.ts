@@ -2,15 +2,14 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { selectTool } from '@/features/toolbar/tools/select'
-import { isGestureActiveAtom } from '@/store/atoms/gesture'
-import { type MarqueeDraft, marqueeDraftAtom } from '@/store/atoms/marquee-draft'
+import { displayedSelectionBboxAtom, isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
-import { displayedSelectionBboxAtom } from '@/store/atoms/resize-draft'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
-import { makeMarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
+import { makeMarqueeDraft, type MarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { marqueeGestureAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { cancel, down, dragStart, drive, up } from '@/test/toolEvents'
@@ -54,7 +53,7 @@ describe('marquee integration: the Select tool through the store', () => {
 
     expect(countUndoSteps(store)).toBe(1)
     expect(store.get(selectedIdsAtom)).toEqual(['a', 'b'])
-    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(marqueeGestureAtom)).toBeNull()
   })
 
   it('a click without Shift clears the selection as one entry', () => {
@@ -101,7 +100,7 @@ describe('marquee integration: the Select tool through the store', () => {
 
       tool.send(cancel(reason))
 
-      expect(store.get(marqueeDraftAtom)).toBe(null)
+      expect(store.get(marqueeGestureAtom)).toBe(null)
       expect(store.get(selectedIdsAtom)).toEqual(['a'])
       expect(countUndoSteps(store)).toBe(0)
     },
@@ -118,12 +117,12 @@ describe('marquee integration: the Select tool through the store', () => {
   })
 })
 
-describe('marquee: isGestureActiveAtom', () => {
+describe('marquee: isFrozenAtom', () => {
   it('does not block commands while the marquee draft is live (selection gesture)', () => {
     const store = createStore()
     armMarquee(store)
-    expect(store.get(marqueeDraftAtom)).not.toBeNull()
-    expect(store.get(isGestureActiveAtom)).toBe(false)
+    expect(store.get(marqueeGestureAtom)).not.toBeNull()
+    expect(store.get(isFrozenAtom)).toBe(false)
   })
 })
 

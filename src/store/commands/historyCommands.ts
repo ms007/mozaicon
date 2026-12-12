@@ -1,6 +1,6 @@
 import { atom } from 'jotai'
 
-import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeHistoryAtom, updateHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom, activeIconIdAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom } from '@/store/atoms/selection'
@@ -8,7 +8,7 @@ import { restoreSelectionAtom } from '@/store/atoms/selection'
 import { closeLiveEditAtom } from './liveEdit'
 
 export const undoCommand = atom(null, (get, set) => {
-  if (get(isGestureActiveAtom)) return
+  if (get(isFrozenAtom)) return
   set(closeLiveEditAtom, 'commit')
   const { undo, redo } = get(activeHistoryAtom)
   const entry = undo.at(-1)
@@ -22,7 +22,7 @@ export const undoCommand = atom(null, (get, set) => {
 })
 
 export const redoCommand = atom(null, (get, set) => {
-  if (get(isGestureActiveAtom)) return
+  if (get(isFrozenAtom)) return
   set(closeLiveEditAtom, 'commit')
   const { undo, redo } = get(activeHistoryAtom)
   const entry = redo.at(-1)

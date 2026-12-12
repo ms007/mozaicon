@@ -9,13 +9,13 @@ import { PixelGrid } from '@/features/canvas/PixelGrid'
 import { ShapeRenderer } from '@/features/canvas/renderers/ShapeRenderer'
 import { SelectionOverlay } from '@/features/canvas/SelectionOverlay'
 import { CANVAS_SIZE, viewBoxAtom } from '@/store/atoms/canvas'
-import { shapeAtomsAtom } from '@/store/atoms/project'
+import { shapeIdsAtom } from '@/store/atoms/project'
 
 const viewBoxStringAtom = selectAtom(viewBoxAtom, (vb) => vb.join(' '))
 
 export function CanvasStage({ svgRef }: { svgRef: React.RefObject<SVGSVGElement | null> }) {
   const viewBox = useAtomValue(viewBoxStringAtom)
-  const shapeAtoms = useAtomValue(shapeAtomsAtom)
+  const shapeIds = useAtomValue(shapeIdsAtom)
 
   return (
     <svg
@@ -29,8 +29,8 @@ export function CanvasStage({ svgRef }: { svgRef: React.RefObject<SVGSVGElement 
       overflow="visible"
     >
       <PixelGrid />
-      {shapeAtoms.map((atom) => (
-        <ShapeRenderer key={String(atom)} shapeAtom={atom} />
+      {shapeIds.map((id) => (
+        <ShapeRenderer key={id} id={id} />
       ))}
       <DraftLayer />
       <HoverHighlightOverlay />

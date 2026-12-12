@@ -66,7 +66,7 @@ export type Project = z.infer<typeof Project>
 ```ts
 import { atom } from 'jotai'
 import { atomWithImmer } from 'jotai-immer'
-import { splitAtom } from 'jotai/utils'
+import { selectAtom } from 'jotai/utils'
 import type { Icon, Project, Shape } from '@/types/shapes'
 
 // Root atom — the whole project. The single Immer root; only written by commands.
@@ -109,9 +109,9 @@ export const shapesAtom = atom(
   },
 )
 
-// Split atom: one atom per shape. Fine-grained subscriptions.
-// Use this in the canvas so editing one shape doesn't re-render others.
-export const shapeAtomsAtom = splitAtom(shapesAtom)
+// The canvas list: shape ids, re-emitted only on an add, a delete or a reorder.
+// Each ShapeRenderer then subscribes to renderedShapeAtom(id) on its own.
+export const shapeIdsAtom = selectAtom(shapesAtom, (shapes) => shapes.map((s) => s.id), idsEqual)
 
 // Feeds the Icons panel: id + name per icon, nothing else.
 export const iconListAtom = atom((get) =>
@@ -148,10 +148,13 @@ const activeSelectionAtom = atom(
 )
 
 // Public: read-only. A direct set() fails to compile. A select-and-move's
-// pending selection (on the move draft) shows until the gesture commits.
-export const selectedIdsAtom = atom(
-  (get) => get(moveDraftAtom)?.selection ?? get(activeSelectionAtom),
-)
+// pending selection (on the move case) shows until the gesture commits.
+export const selectedIdsAtom = atom((get) => {
+  const gesture = get(activeGestureAtom)
+  return (
+    (gesture?.kind === 'move' ? gesture.draft.selection : undefined) ?? get(activeSelectionAtom)
+  )
+})
 
 // Derived: the actual selected Shape objects. Subscribes only to the
 // per-id atoms — mutating an unrelated shape doesn't re-run this.
@@ -220,9 +223,9 @@ When a UI surface (e.g. a single shape's property editor) cares about one shape 
 
 **Lifecycle.** `atomFamily` caches per key. When a shape is deleted, the entry stays in the cache until you evict it — call `shapeAtom.remove(id)` from the same command that removes the shape, otherwise the family leaks.
 
-**Undo after delete reuses the id, not the atom.** Once the delete command has called `shapeAtom.remove(id)`, an undo that restores the same shape creates a _new_ atom on the next read. The canvas list (`splitAtom`) keys on atom identity, so the corresponding `ShapeRenderer` unmounts and remounts. The convention that makes this safe: **`ShapeRenderer` and any per-shape canvas component stays stateless.** If a future renderer needs local state (entrance animation, inline-edit cursor, hover-driven affordance), park that state in a separate id-keyed atom — not in React component state.
+**Undo after delete reuses the id, not the atom.** Once the delete command has called `shapeAtom.remove(id)`, an undo that restores the same shape creates a _new_ atom on the next read. Undo can also remount a `ShapeRenderer` (a delete-and-restore of the same id). The convention that makes this safe: **`ShapeRenderer` and any per-shape canvas component stays stateless.** If a future renderer needs local state (entrance animation, inline-edit cursor, hover-driven affordance), park that state in a separate id-keyed atom — not in React component state.
 
-`shapeAtom` powers `selectedShapesAtom`; reach for it directly when you need keyed lookup outside the canvas list (e.g. a property panel bound to a single shape). The canvas list itself uses `splitAtom` (`shapeAtomsAtom`).
+`shapeAtom` powers `selectedShapesAtom`; reach for it directly when you need keyed lookup outside the canvas list (e.g. a property panel bound to a single shape). The canvas list itself uses `shapeIdsAtom` and `renderedShapeAtom(id)`.
 
 ## State Categories: Project vs UI
 
@@ -230,9 +233,9 @@ Atoms in the store fall into two categories with different mutation rules:
 
 **Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands. Shape-level commands reach it through the `activeIconAtom` lens and are undoable in that icon; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly — only rename is undoable (in the renamed icon); add, delete and switch are not history steps. Because deleting an icon cannot be undone, the Icons panel asks for confirmation first (see [`commands.md`](./commands.md) § Icon Commands).
 
-**UI state** (`resizeDraftAtom`, `moveDraftAtom`, `paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write the written ones (`paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`) directly — no command, no history entry; tool drafts such as `moveDraftAtom`, `marqueeDraftAtom` and `resizeDraftAtom` are derived from tool state and read-only ([`tools.md`](./tools.md)). UI state is **not** restored by undo/redo.
+**UI state** (`activeGestureAtom`, `paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write the written ones (`paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`) directly — no command, no history entry; the _Active Gesture_ is derived from tool state and read-only ([`tools.md`](./tools.md)). UI state is **not** restored by undo/redo.
 
-**Tool state** is UI state with one writer: the Canvas Input Dispatcher module (`src/features/canvas/input/`, I10). `activeToolAtom` (`activeTool.ts`) is a read-only `ToolId` atom, default `'select'`, over a module-private writable atom; everything else calls `switchTool(store, id)`, which cancels a busy tool first. Each tool's typed state atom (`toolStateAtom(tool)`, `applyTransition.ts`) is read-only outside the module and written only by the transition applier. Tool drafts such as `marqueeDraftAtom` and the draw tool's draft are derived from those state atoms, never written. See [`tools.md`](./tools.md).
+**Tool state** is UI state with one writer: the Canvas Input Dispatcher module (`src/features/canvas/input/`, I10). `activeToolAtom` (`activeTool.ts`) is a read-only `ToolId` atom, default `'select'`, over a module-private writable atom; everything else calls `switchTool(store, id)`, which cancels a busy tool first. Each tool's typed state atom (`toolStateAtom(tool)`, `applyTransition.ts`) is read-only outside the module and written only by the transition applier. The _Active Gesture_ is derived from the active tool's state atom through the registered tool view, never written. See [`tools.md`](./tools.md).
 
 **Selection is the exception.** `selectedIdsAtom` is UI state by lifecycle (session-local, not persisted by export or save), but every effective change to it is itself a Figma-style Undo step — click shape A, then click shape B, then `Cmd+Z` restores the selection to A without touching the icon. The exception is Figma's redo protection: while the active icon's redo stack is non-empty a selection-only change is written without an entry and redo survives (see [`commands.md`](./commands.md) § Command Template). Selection therefore lives on the _same_ history stack as the active icon's edits. The public `selectedIdsAtom` is read-only — its backing atom is module-private. The only write paths are `commitSelectionAtom` (normalising, used by `createCommand`), `restoreSelectionAtom` (verbatim, used by undo/redo) and, for the icon commands, `recallSelectionAtom` / `forgetSelectionAtom`. This is a structural guarantee, not a convention. A `HistoryEntry` snapshots both axes (`before`/`after` for the icon, `selectionBefore`/`selectionAfter` for selection); a _Selection-Command_ leaves the icon axis untouched (`before === after`), a _Combined Command_ moves both atomically.
 

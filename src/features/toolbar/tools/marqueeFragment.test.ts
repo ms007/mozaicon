@@ -1,7 +1,7 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { previewSelectedIdsAtom } from '@/store/atoms/gestures/marquee'
+import { activeGestureAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
@@ -45,7 +45,7 @@ describe('marquee: marqueeGestureOf', () => {
       previewIds: ['a', 'b'],
       additive: false,
     })
-    expect(gesture).toMatchObject({ previewIds: store.get(previewSelectedIdsAtom) })
+    expect(store.get(activeGestureAtom)).toEqual(gesture)
   })
 
   it('an additive marquee previews the symmetric difference with the base selection', () => {
@@ -61,7 +61,7 @@ describe('marquee: marqueeGestureOf', () => {
       previewIds: ['c', 'b'],
       additive: true,
     })
-    expect(gesture).toMatchObject({ previewIds: store.get(previewSelectedIdsAtom) })
+    expect(store.get(activeGestureAtom)).toEqual(gesture)
   })
 
   it('previews no shape for a marquee over empty canvas', () => {
@@ -69,6 +69,6 @@ describe('marquee: marqueeGestureOf', () => {
     tool.send(down([30, 30]))
     tool.send(dragStart([30, 30], [40, 40]))
     expect(marqueeGestureOf(tool.state(), store.get)).toMatchObject({ previewIds: [] })
-    expect(store.get(previewSelectedIdsAtom)).toEqual([])
+    expect(store.get(activeGestureAtom)).toMatchObject({ previewIds: [] })
   })
 })

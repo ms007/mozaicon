@@ -1,6 +1,6 @@
 import { atom, type Getter, type Setter } from 'jotai'
 
-import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeHistoryAtom, liveEditAtom, pushHistoryEntryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { commitSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
@@ -18,7 +18,7 @@ export function createCommand<Payload>(
   apply: (icon: Icon, payload: Payload, selection: string[]) => CommandResult,
 ) {
   return atom(null, (get, set, payload: Payload) => {
-    if (get(isGestureActiveAtom)) return
+    if (get(isFrozenAtom)) return
 
     const edit = get(liveEditAtom)
     if (edit && (edit.label === '' || edit.label === label)) {
@@ -60,7 +60,7 @@ export function createProjectCommand<Payload = undefined>(
   run: (get: Getter, set: Setter, payload: Payload) => void,
 ) {
   return atom(null, (get, set, ...args: undefined extends Payload ? [] : [Payload]) => {
-    if (get(isGestureActiveAtom)) return
+    if (get(isFrozenAtom)) return
     set(closeLiveEditAtom, 'commit')
     const [payload] = args as [Payload]
     run(get, set, payload)

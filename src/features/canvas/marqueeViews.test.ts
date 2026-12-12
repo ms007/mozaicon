@@ -5,12 +5,7 @@ import { activeIconAtom } from '@/store/atoms/project'
 import { makeMarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 
-import {
-  highlightedShapeIdsAtom,
-  marqueeRectAtom,
-  previewSelectedIdsAtom,
-  previewSelectionBboxAtom,
-} from './marquee-draft'
+import { highlightedShapeIdsAtom, marqueeRectAtom } from './marqueeViews'
 
 const baseDraft = (overrides?: Parameters<typeof makeMarqueeDraft>[0]) =>
   makeMarqueeDraft({ current: { x: 10, y: 10 }, ...overrides })
@@ -42,25 +37,25 @@ const doc = makeIcon([
   makeRect({ id: 'locked', x: 0, y: 0, width: 5, height: 5, locked: true }),
 ])
 
-describe('previewSelectedIdsAtom', () => {
+describe('highlightedShapeIdsAtom: the preview selection', () => {
   it('returns empty when no draft', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
-    expect(store.get(previewSelectedIdsAtom)).toEqual([])
+    expect(store.get(highlightedShapeIdsAtom)).toEqual([])
   })
 
   it('replace mode: selects shapes whose bbox intersects the marquee', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
     seedMarquee(store, baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 12, y: 12 } }))
-    expect(store.get(previewSelectedIdsAtom)).toEqual(['a', 'b'])
+    expect(store.get(highlightedShapeIdsAtom)).toEqual(['a', 'b'])
   })
 
   it('replace mode: excludes hidden and locked shapes', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
     seedMarquee(store, baseDraft({ startViewBox: { x: 0, y: 0 }, current: { x: 6, y: 6 } }))
-    expect(store.get(previewSelectedIdsAtom)).toEqual(['a'])
+    expect(store.get(highlightedShapeIdsAtom)).toEqual(['a'])
   })
 
   it('additive mode: symmetric difference against baseSelection', () => {
@@ -77,7 +72,7 @@ describe('previewSelectedIdsAtom', () => {
     )
     // hits = ['a', 'b'], base = ['a', 'c']
     // sym diff = remove 'a' from base, keep 'c', add 'b' → ['c', 'b']
-    expect(store.get(previewSelectedIdsAtom)).toEqual(['c', 'b'])
+    expect(store.get(highlightedShapeIdsAtom)).toEqual(['c', 'b'])
   })
 
   it('additive mode: empty marquee with non-empty base preserves base', () => {
@@ -93,14 +88,14 @@ describe('previewSelectedIdsAtom', () => {
       }),
     )
     // hits empty → sym diff = base
-    expect(store.get(previewSelectedIdsAtom)).toEqual(['a', 'b'])
+    expect(store.get(highlightedShapeIdsAtom)).toEqual(['a', 'b'])
   })
 
   it('replace mode: empty marquee (no hits) returns empty', () => {
     const store = createStore()
     store.set(activeIconAtom, doc)
     seedMarquee(store, baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }))
-    expect(store.get(previewSelectedIdsAtom)).toEqual([])
+    expect(store.get(highlightedShapeIdsAtom)).toEqual([])
   })
 })
 
@@ -225,42 +220,6 @@ describe('highlightedShapeIdsAtom', () => {
     expect(highlighted).toContain('c')
     expect(highlighted).toContain('b')
     expect(highlighted).not.toContain('a')
-  })
-})
-
-describe('previewSelectionBboxAtom', () => {
-  it('returns null when no draft is active', () => {
-    const store = createStore()
-    store.set(activeIconAtom, doc)
-    expect(store.get(previewSelectionBboxAtom)).toBe(null)
-  })
-
-  it('returns null when draft has no hits and no base (non-additive)', () => {
-    const store = createStore()
-    store.set(activeIconAtom, doc)
-    seedMarquee(store, baseDraft({ startViewBox: { x: 100, y: 100 }, current: { x: 101, y: 101 } }))
-    expect(store.get(previewSelectionBboxAtom)).toBe(null)
-  })
-
-  it('returns bbox of preview shapes during additive marquee', () => {
-    const store = createStore()
-    store.set(activeIconAtom, doc)
-    seedMarquee(
-      store,
-      baseDraft({
-        startViewBox: { x: 0, y: 0 },
-        current: { x: 12, y: 12 },
-        additive: true,
-        baseSelection: ['a', 'c'],
-      }),
-    )
-    // preview = ['c','b'] → shapes c(20,20,5,5) + b(10,10,5,5) → bbox (10,10,15,15)
-    expect(store.get(previewSelectionBboxAtom)).toEqual({
-      x: 10,
-      y: 10,
-      width: 15,
-      height: 15,
-    })
   })
 })
 

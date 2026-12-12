@@ -1,12 +1,16 @@
-import { useAtomValue } from 'jotai'
+import { atom, useAtomValue } from 'jotai'
 
 import type { Rect } from '@/lib/geometry/rect'
 import { viewBoxScaleAtom } from '@/store/atoms/canvas'
-import { isMarqueeActiveAtom } from '@/store/atoms/gestures/marquee'
-import { isMovingAtom } from '@/store/atoms/gestures/move'
-import { displayedSelectionBboxFromRegistryAtom as displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
+import { activeGestureAtom, displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
 
 import { RESIZE_CURSOR } from './resizeCursors'
+
+// A nudge leaves the handles live: only a pointer gesture owns the pointer.
+const handlesInertAtom = atom((get) => {
+  const kind = get(activeGestureAtom)?.kind
+  return kind === 'move' || kind === 'marquee'
+})
 
 function handlePositions(bbox: Rect) {
   const { x, y, width, height } = bbox
@@ -30,9 +34,7 @@ function handlePositions(bbox: Rect) {
 export function ResizeHandles() {
   const bbox = useAtomValue(displayedSelectionBboxAtom)
   const viewBoxScale = useAtomValue(viewBoxScaleAtom)
-  const isMoving = useAtomValue(isMovingAtom)
-  const isMarqueeActive = useAtomValue(isMarqueeActiveAtom)
-  const isInert = isMoving || isMarqueeActive
+  const isInert = useAtomValue(handlesInertAtom)
 
   if (!bbox) return null
 

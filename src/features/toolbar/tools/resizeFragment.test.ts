@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { CancelReason, Hit } from '@/features/canvas/input/events'
 import type { HandlePosition } from '@/features/canvas/resizeGeometry'
-import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
-import { resizeDraftAtom } from '@/store/atoms/gestures/resize'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { resizeDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { cancel, down, drag, dragStart, drive, pointer, up } from '@/test/toolEvents'
@@ -58,7 +58,7 @@ describe('resize: idle ──down(handle)──► pressing-handle', () => {
     expect(tool.state()).toEqual({ s: 'pressing-handle', origin: pointer(SE), handle: 'se' })
     expect(selectTool.isBusy(tool.state())).toBe(true)
     expect(store.get(resizeDraftAtom)).toBeNull()
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
+    expect(store.get(isFrozenAtom)).toBe(false)
   })
 
   it('S-31: asks for a threshold of about 5 screen px', () => {
@@ -99,7 +99,7 @@ describe('resize: pressing-handle ──drag-start──► resizing', () => {
 
     expect(s.tool.state().s).toBe('resizing')
     expect(s.draft()).toEqual([0, 0, 12, 12])
-    expect(s.store.get(isAnyGestureActiveAtom)).toBe(true)
+    expect(s.store.get(isFrozenAtom)).toBe(true)
   })
 
   it('S-37: keeps the resize cursor while resizing', () => {
@@ -244,7 +244,7 @@ describe('resize: cancel commits nothing and keeps the selection', () => {
 
     expect(s.tool.state()).toEqual({ s: 'idle' })
     expect(s.store.get(resizeDraftAtom)).toBeNull()
-    expect(s.store.get(isAnyGestureActiveAtom)).toBe(false)
+    expect(s.store.get(isFrozenAtom)).toBe(false)
     expect(s.geometry()).toEqual([0, 0, 10, 10])
     expect(s.store.get(selectedIdsAtom)).toEqual(['a'])
     expect(s.newEntries()).toBe(0)

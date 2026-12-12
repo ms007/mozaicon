@@ -1,9 +1,10 @@
 import type { createStore } from 'jotai'
 
+import { activeToolDescriptor, sendToTool, switchTool } from '@/features/canvas/input/activeTool'
 import { sendToolEvent, toolStateAtom } from '@/features/canvas/input/applyTransition'
 import type { CancelReason, CanvasEvent, Hit, PointerInfo } from '@/features/canvas/input/events'
 import type { Modifiers } from '@/features/canvas/input/events'
-import type { Tool } from '@/features/toolbar/tools/types'
+import type { Tool, ToolId } from '@/features/toolbar/tools/types'
 
 type Store = ReturnType<typeof createStore>
 
@@ -78,5 +79,20 @@ export function drive<S extends { s: string }>(
   return {
     send: (ev: CanvasEvent) => sendToolEvent(store, tool, ev, { oneShot }),
     state: () => store.get(toolStateAtom(tool)),
+  }
+}
+
+// Switches to the tool and sends each event the way the dispatcher does, so
+// what the tool reaches is the active gesture.
+export function driveActive(store: Store, id: ToolId) {
+  switchTool(store, id)
+  return {
+    send: (...events: CanvasEvent[]) => {
+      for (const ev of events) {
+        const descriptor = activeToolDescriptor(store.get)
+        if (!descriptor) throw new Error(`no active tool for ${id}`)
+        sendToTool(store, descriptor, ev)
+      }
+    },
   }
 }

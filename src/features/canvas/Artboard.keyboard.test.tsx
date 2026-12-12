@@ -6,15 +6,17 @@ import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { PropertiesPanel } from '@/features/properties/PropertiesPanel'
 import type { ShortcutBinding } from '@/features/shortcuts/registry'
 import type { ToolId } from '@/features/toolbar/tools/types'
-import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
-import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { type ArtboardOptions, pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import {
+  drawDraftAtom,
+  marqueeGestureAtom,
+  moveDraftAtom,
+  nudgeDraftAtom,
+} from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
@@ -91,11 +93,11 @@ describe('Artboard keyboard: the Escape ladder', () => {
   it('K-01: Escape while a tool is busy cancels the tool and nothing else', () => {
     const h = setup(['a'], 'rect')
     drawPastThreshold(h)
-    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
+    expect(h.store.get(drawDraftAtom)).not.toBeNull()
 
     pressKey('Escape')
 
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
     expect(h.store.get(activeToolAtom)).toBe('rect')
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
     expect(h.store.get(activeIconAtom).shapes).toHaveLength(2)
@@ -105,11 +107,11 @@ describe('Artboard keyboard: the Escape ladder', () => {
   it('K-01: Escape during a marquee cancels it and keeps the selection', () => {
     const h = setup(['a'])
     drawPastThreshold(h)
-    expect(h.store.get(marqueeDraftAtom)).not.toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).not.toBeNull()
 
     pressKey('Escape')
 
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
     expect(countUndoSteps(h.store)).toBe(0)
   })
@@ -570,7 +572,7 @@ describe('Artboard keyboard: one gesture at a time', () => {
     keyUp('ArrowRight')
 
     expect(h.store.get(nudgeDraftAtom)).toBeNull()
-    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
+    expect(h.store.get(drawDraftAtom)).not.toBeNull()
     expect(positions(h)[0]).toEqual([0, 0])
   })
 
@@ -644,7 +646,7 @@ describe('Artboard keyboard: one gesture at a time', () => {
     keyDown('ArrowRight')
     drawPastThreshold(h)
 
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
     expect(h.capture.setCapture).not.toHaveBeenCalled()
 
     h.up(PAST_THRESHOLD)
@@ -686,7 +688,7 @@ describe('Artboard keyboard: one gesture at a time', () => {
     h.move([2, 2])
     h.frames.flush()
 
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
 
     h.up([2, 2])
     keyUp('ArrowRight')
@@ -703,7 +705,7 @@ describe('Artboard keyboard: one gesture at a time', () => {
     keyUp('ArrowRight')
     drawPastThreshold(h)
 
-    expect(h.store.get(drawToolDraftAtom)).not.toBeNull()
+    expect(h.store.get(drawDraftAtom)).not.toBeNull()
   })
 })
 
@@ -714,7 +716,7 @@ describe('Artboard keyboard: a hotkey while a tool is busy', () => {
 
     pressKey('v')
 
-    expect(h.store.get(drawToolDraftAtom)).toBeNull()
+    expect(h.store.get(drawDraftAtom)).toBeNull()
     expect(h.store.get(activeToolAtom)).toBe('select')
 
     h.up(PAST_THRESHOLD)
@@ -730,7 +732,7 @@ describe('Artboard keyboard: a hotkey while a tool is busy', () => {
 
     pressKey('r')
 
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(h.store.get(activeToolAtom)).toBe('rect')
 
     h.up(PAST_THRESHOLD)

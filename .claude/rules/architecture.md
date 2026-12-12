@@ -39,6 +39,9 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   Edit takes absolute values (width 27), never increments (`+1`): each call is
   computed from the base. See @docs/commands.md § Live Edit.
 - **Every command needs tests:** at least one happy path and one no-op case.
+- **The store does not import features:** `src/store/**` never imports
+  `@/features/*` (ADR 0003). The active tool reaches the store through
+  `registerToolView`. See @docs/architecture.md § Dependency Direction.
 - **Never manipulate the SVG DOM imperatively.** No `ref.current.setAttribute`,
   no direct mutation. The DOM is a pure projection of atom state.
 
@@ -48,8 +51,8 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   re-renders when a sibling's data changes, the atom is too coarse — split it.
 - **`atomFamily`** for per-shape atoms (property editors, fine-grained
   subscriptions).
-- **`splitAtom`** for list rendering on the canvas — each child subscribes
-  only to its own atom.
+- **One atom per shape on the canvas** — `CanvasStage` lists `shapeIdsAtom`
+  and each `ShapeRenderer` subscribes only to `renderedShapeAtom(id)`.
 - **Derived atoms** (`atom((get) => ...)`) for computed state. Don't
   recompute in components.
 - **`atomWithImmer`** for atoms holding deep structures (the document tree).

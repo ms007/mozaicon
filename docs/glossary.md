@@ -28,7 +28,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Gesture** — A transient, draft-sourced interaction with a `null → populated → null` draft lifecycle; pointer-driven (Drag-to-Draw, Drag-to-Select, Drag-to-Move, Resize) or keyboard-driven (Nudge). Non-gestures: tool switches, hover affordances, overlay visuals. See [`gestures.md`](./gestures.md).
 
-**Gesture Registry** — The ordered list of _Gesture Adapters_ (`src/store/atoms/gestures/registry.ts`); list position determines display-bbox precedence. See [`gestures.md`](./gestures.md).
+**Gesture Registry** — The one place that decides, per kind of _Active Gesture_ and with an exhaustive match, what the canvas shows (displayed selection bbox, each shape as rendered) and whether it is _Frozen_ (`src/store/atoms/gestures/registry.ts`). Its two inputs are the _Active Gesture_ and the _Paint Preview Draft_. See [`gestures.md`](./gestures.md).
 
 **Drag-to-Draw** — Creating a new shape by press-drag-release; start and end point determine the geometry. Distinct from _Drag-to-Move_ (translates) and _Drag-to-Select_ (selects). See [`shapes.md`](./shapes.md) § Drawing Tools.
 
@@ -44,11 +44,11 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Nudge** — The keyboard translation gesture via arrow keys; accumulates across auto-repeat and commits one `moveSelectionCommand` once the last arrow key is up. A fragment of Select and of every drag tool; the tool stays active. The _Keyboard Router_ feeds it. See [`tools.md`](./tools.md). Distinct from _Drag-to-Move_ (pointer-driven). See [`gestures.md`](./gestures.md).
 
-**Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`, produced by the `createTranslationGesture` / `translationGestureOver` factory; _Drag-to-Move_ and _Nudge_ are its two instances. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
+**Translation Gesture** — A gesture translating shapes by a uniform `{ dx, dy }`: _Drag-to-Move_ (`move`) and _Nudge_ (`nudge`), whose _Active Gesture_ cases carry a _Translation Draft_. Distinct from gestures producing per-shape geometry or a selection (Resize, Draw, Marquee). See [`gestures.md`](./gestures.md).
 
-**Translation Draft** — The shared transient type `{ ids, dx, dy, selection? } | null` held by every _Translation Gesture_'s draft atom; `ids` is frozen at gesture start. Derived from the tool's state, never written by a hook. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
+**Translation Draft** — The shared type `{ ids, dx, dy, selection? }` carried by the `move` and `nudge` cases of the _Active Gesture_; `ids` is frozen at gesture start. Derived from the tool's state, never written. `selection` is the pending selection of a select-and-move, shown by `selectedIdsAtom` until the gesture ends.
 
-**Move Draft / Nudge Draft** — See _Translation Draft_ (`moveDraftAtom` / `nudgeDraftAtom`). The Move Draft is derived from the Select tool's `moving` state, never written. The Nudge Draft is derived from the tools' `nudging` state, never written.
+**Move Draft / Nudge Draft** — See _Translation Draft_: the `move` case, derived from the Select tool's `moving` state, and the `nudge` case, derived from the active tool's `nudging` state. Never written.
 
 **Gesture Sampler** — The helper (`createGestureSampler`) that caches the screen-to-viewBox CTM once and throttles pointer samples to ≤1 per animation frame. It lives in the _Canvas Input Dispatcher_, one per press and one for hover, and throttles `drag` and `hover`. See [`gestures.md`](./gestures.md).
 
@@ -70,13 +70,13 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Tool Transition** — A new tool state plus the commits to apply after writing it (`to`, `stay`, `commit`). The transition applier writes the state first, then the commits in order, then runs the one-shot compare. Replaces _ToolCtx_.
 
-**Gesture Fragment** — The states, transitions, derived draft and cancel rule of one gesture, embedded in one or more tools; e.g. the draw fragment (`pressing`, `drawing`) of every drag tool. See [`tools.md`](./tools.md) § Gesture Fragments.
+**Gesture Fragment** — The states, transitions, gesture case (`xGestureOf(state, read)`) and cancel rule of one gesture, embedded in one or more tools; e.g. the draw fragment (`pressing`, `drawing`) of every drag tool. See [`tools.md`](./tools.md) § Gesture Fragments.
 
 **Keyboard Router** — The only `keydown`/`keyup` listener (`useGlobalShortcuts`). It routes a key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
 
 **Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input: Escape cancels it, and a tool switch cancels it first. Distinct from _Frozen_: a press is busy but not frozen.
 
-**Frozen** — A freezing draft is live (move, resize, draw, nudge): commands, a new _Live Edit_, undo and redo do nothing. It starts with the draft at `drag-start` or the first arrow key, never at the `down`. Distinct from _Busy_.
+**Frozen** — The _Active Gesture_ is a move, resize, draw or nudge (`isFrozenAtom`): commands, a new _Live Edit_, undo and redo do nothing. It starts with the gesture at `drag-start` or the first arrow key, never at the `down`; a marquee and the _Paint Preview Draft_ do not freeze. Distinct from _Busy_.
 
 ## Geometry
 
@@ -90,7 +90,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Resize Anchor** — The point diametrically opposite the dragged _Resize Handle_; stays fixed during the resize.
 
-**Resize Draft** — Transient per-shape geometry (`Record<id, Rect> | null`) in `resizeDraftAtom`, derived from the Select tool's `resizing` state; one `resizeShapeCommand` commits on the `up`, any cancel commits nothing. See [`gestures.md`](./gestures.md).
+**Resize Draft** — Transient per-shape geometry (`Record<id, Rect>`) carried by the `resize` case of the _Active Gesture_, derived from the Select tool's `resizing` state; one `resizeShapeCommand` commits on the `up`, any cancel commits nothing. See [`gestures.md`](./gestures.md).
 
 **Move Set** — The subset of the selection (or of the pending selection) that actually translates in a _Drag-to-Move_: selected ∩ _Selectable Shapes_, frozen at `drag-start`. An empty Move Set keeps the press a press.
 
@@ -108,7 +108,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Color Picker** — The custom HSV picker (saturation/value pad, hue slider, hex field) that opens in a Popover inside a _Color Control_ when editing begins; replaces the browser-native `<input type="color">`. The whole open session feeds the _Paint Preview Draft_; one commit command fires on deliberate close (outside-click, confirm button), while Escape reverts — one undo step per visit. See [`gestures.md`](./gestures.md) § Paint Preview Draft.
 
-**Paint Preview Draft** — A paint-merging gesture draft (`paintPreviewDraftAtom`) holding per-shape `PaintOverride` entries (optional `fill` and/or `stroke`; stroke width steps through a _Live Edit_ instead). Unlike geometry drafts (Translation, Resize), the renderer merges paint attributes rather than geometry. Registered in the _Gesture Registry_ with `blocksCommands: false` so commands can commit while the draft is active (deliberately closing the _Color Picker_ clears the draft, then dispatches the command). See [`gestures.md`](./gestures.md) § Paint Preview Draft.
+**Paint Preview Draft** — A paint-merging draft (`paintPreviewDraftAtom`) holding per-shape `PaintOverride` entries (optional `fill` and/or `stroke`; stroke width steps through a _Live Edit_ instead). The only written draft and one of the _Gesture Registry_'s two inputs: `renderedShapeAtom` merges its paint attributes rather than geometry, it does not freeze commands (deliberately closing the _Color Picker_ clears the draft, then dispatches the command), and it blocks a nudge from starting. See [`gestures.md`](./gestures.md) § Paint Preview Draft.
 
 ## Corners
 
@@ -126,7 +126,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Selectable Shape** — A shape qualifying for user-driven selection: `visible && !locked`. Both marquee and click selection consult this predicate; programmatic selection bypasses it.
 
-**Marquee Draft** — The rectangle of a _Drag-to-Select_ in `marqueeDraftAtom`, derived from the Select tool's `marquee` state (no hook writes it); `null` outside it, so a press below the threshold shows none. It does not freeze commands. The selection commits only on the `up`. See [`gestures.md`](./gestures.md).
+**Marquee Draft** — The `marquee` case of the _Active Gesture_: the rectangle of a _Drag-to-Select_, its preview selection ids and `additive`, derived from the Select tool's `marquee` state (nothing writes it); absent below the threshold. It does not freeze commands. The selection commits only on the `up`. See [`gestures.md`](./gestures.md).
 
 **Selection-Command** — A command returning a new `selection` but no `icon`; its _History Entry_ leaves the icon axis untouched. Figma-style redo protection ([ADR 0002](./adr/0002-undo-history-per-icon.md)): it pushes an entry and clears redo only when the active icon's redo stack is empty; while redo is available the selection is just written (normalised), nothing is pushed and redo survives, so the next redo/undo pair behaves as if the click had not happened. An unchanged selection is never an entry. Distinct from a _Combined Command_, which always pushes and clears redo.
 
@@ -154,4 +154,4 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Step Run** — The keyboard trigger of a _Live Edit_ in a numeric property field, from the first arrow-key press until no arrow key is held. Blur commits it, Escape while a key is held reverts it.
 
-**Active Gesture** — A _Gesture_ whose draft atom is non-null. While a freezing one runs the canvas is _Frozen_; a marquee is an active gesture that does not freeze. Escape cancels (a separate mechanism from undo). See [`gestures.md`](./gestures.md).
+**Active Gesture** — What the active tool is doing as data (`activeGestureAtom`, `ActiveGesture` in `src/store/atoms/gestures/activeGesture.ts`): a union on `kind` (`move`, `nudge`, `resize`, `draw`, `marquee`) or `null`, derived through `tool.gesture(state, read)` and the registered tool view. While a freezing one runs the canvas is _Frozen_; a marquee is an active gesture that does not freeze. Escape cancels (a separate mechanism from undo). See [`gestures.md`](./gestures.md).

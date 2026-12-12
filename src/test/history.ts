@@ -1,6 +1,6 @@
 import type { createStore } from 'jotai'
 
-import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import {
   canRedoAtom,
   canUndoAtom,
@@ -52,7 +52,7 @@ export function readState(store: Store): HistoryState {
 }
 
 function assertSettled(store: Store, what: string): void {
-  if (store.get(isGestureActiveAtom)) {
+  if (store.get(isFrozenAtom)) {
     throw new Error(`${what}: a gesture is active, undo/redo is frozen`)
   }
   if (store.get(liveEditAtom) !== null) {

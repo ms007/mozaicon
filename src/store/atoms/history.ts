@@ -2,7 +2,7 @@ import { atom } from 'jotai'
 
 import type { Icon } from '@/types/shapes'
 
-import { isGestureActiveAtom } from './gesture'
+import { isFrozenAtom } from './gestures/registry'
 import { activeIconAtom, activeIconIdAtom } from './project'
 
 export type HistoryEntry = {
@@ -70,12 +70,9 @@ const liveEditChangedAtom = atom((get) => {
 
 export const canUndoAtom = atom(
   (get) =>
-    (get(activeHistoryAtom).undo.length > 0 || get(liveEditChangedAtom)) &&
-    !get(isGestureActiveAtom),
+    (get(activeHistoryAtom).undo.length > 0 || get(liveEditChangedAtom)) && !get(isFrozenAtom),
 )
 export const canRedoAtom = atom(
   (get) =>
-    get(activeHistoryAtom).redo.length > 0 &&
-    !get(liveEditChangedAtom) &&
-    !get(isGestureActiveAtom),
+    get(activeHistoryAtom).redo.length > 0 && !get(liveEditChangedAtom) && !get(isFrozenAtom),
 )
