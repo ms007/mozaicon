@@ -55,6 +55,7 @@ export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
     capturesKey: nudgeCapturesKey,
     dragThreshold: () => DRAG_THRESHOLD_PX,
     cursor: () => 'crosshair',
+    hoveredId: () => null,
   }
 
   const geometryAtom = selectAtom(

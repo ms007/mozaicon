@@ -76,16 +76,8 @@ export const canvasCursorAtom = atom((get) => {
   return descriptor ? descriptor.tool.cursor(get(toolStateAtom(descriptor.tool))) : undefined
 })
 
-// The Hover Highlight's canvas half: the hovered shape a tool keeps in `idle`,
-// or the pressed shape until the press selects or moves it, so the highlight
-// does not flicker between hover and selection. Drag tools have neither.
+// The Hover Highlight's canvas half.
 export const canvasHoverAtom = atom((get) => {
   const descriptor = activeToolDescriptor(get)
-  if (!descriptor) return null
-  const state = get(toolStateAtom(descriptor.tool))
-  if (state.s === 'pressing-shape' && 'id' in state) {
-    return typeof state.id === 'string' ? state.id : null
-  }
-  if (state.s !== 'idle' || !('hover' in state)) return null
-  return typeof state.hover === 'string' ? state.hover : null
+  return descriptor ? descriptor.tool.hoveredId(get(toolStateAtom(descriptor.tool))) : null
 })

@@ -21,6 +21,7 @@ function stubTool(reduce: Tool<StubState>['reduce']): Tool<StubState> {
     isBusy: (state) => state.s !== 'idle',
     capturesKey: () => false,
     dragThreshold: () => 3,
+    hoveredId: () => null,
     cursor: () => 'default',
   }
 }
