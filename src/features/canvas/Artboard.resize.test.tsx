@@ -2,12 +2,14 @@ import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
-import { resizeDraftAtom } from '@/store/atoms/gestures/resize'
+import { selectTool } from '@/features/toolbar/tools/select'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { mockCapture, pressKey, renderArtboard, setVisibility } from '@/test/artboard'
+import { seedNudge } from '@/test/fixtures/nudge'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { nudgeDraftAtom, resizeDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
@@ -143,6 +145,17 @@ describe('Artboard: the resize handles', () => {
     h.frames.flush()
 
     expect(hitArea(h, 'se')).toHaveAttribute('pointer-events', 'none')
+  })
+
+  it('S-30: the handles stay live during a nudge', () => {
+    const h = setup()
+
+    act(() => {
+      seedNudge(h.store, selectTool, { ids: ['a'], dx: 1, dy: 0 })
+    })
+
+    expect(h.store.get(nudgeDraftAtom)).not.toBeNull()
+    expect(hitArea(h, 'se')).toHaveAttribute('pointer-events', 'auto')
   })
 
   it('S-30: the press on a handle captures the pointer on the Artboard, not the handle', () => {

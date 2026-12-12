@@ -9,12 +9,12 @@ import {
   type HandlePosition,
 } from '@/features/canvas/resizeGeometry'
 import type { Rect } from '@/lib/geometry/rect'
-import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
 import { selectedShapesAtom, visibleSelectionBboxAtom } from '@/store/atoms/selection'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import type { Shape } from '@/types/shapes'
 
-import { commit, type Read, stay, to, type Transition } from './types'
+import { IDLE, type Idle } from './idle'
+import { type ActiveGesture, commit, type Read, stay, to, type Transition } from './types'
 
 // Figma starts a resize later than a move (spec O6), so a click on a handle
 // that wobbles a little never resizes.
@@ -31,9 +31,6 @@ export type ResizeState =
       shapes: readonly Shape[]
     }
 
-const IDLE = { s: 'idle' } as const
-
-type Idle = typeof IDLE
 type Out = Transition<ResizeState | Idle>
 type Resizing = Extract<ResizeState, { s: 'resizing' }>
 
@@ -57,8 +54,8 @@ function isResizeState(state: { s: string }): state is ResizeState {
   return state.s === 'resizing' || state.s === 'pressing-handle'
 }
 
-export function resizeDraftOf(state: { s: string }): Record<string, Rect> | null {
-  return isResizingState(state) ? geometryAt(state, state.current) : null
+export function resizeGestureOf(state: { s: string }): ActiveGesture | null {
+  return isResizingState(state) ? { kind: 'resize', rects: geometryAt(state, state.current) } : null
 }
 
 export function resizeCursorOf(state: { s: string }): string | null {
@@ -79,9 +76,6 @@ function reducePressing(
 ): Out {
   return match(ev)
     .with({ type: 'drag-start' }, (e): Out => {
-      // Another gesture's draft (a nudge) owns the store: a second draft would
-      // fork, and whichever commits second is swallowed by the freeze.
-      if (read(isAnyGestureActiveAtom)) return stay(st)
       const shapes = read(selectedShapesAtom)
       const startBox = read(visibleSelectionBboxAtom)
       if (shapes.length === 0 || !startBox) return stay(st)

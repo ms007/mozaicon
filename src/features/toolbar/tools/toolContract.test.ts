@@ -8,7 +8,7 @@ import type { Modifiers } from '@/features/canvas/input/events'
 import type { HandlePosition } from '@/features/canvas/resizeGeometry'
 import { TOOL_REGISTRY } from '@/features/toolbar/registry'
 import { screenDistance } from '@/lib/geometry/distance'
-import { anyGestureDraftActiveAtom } from '@/store/atoms/gestures/registry'
+import { activeGestureAtom } from '@/store/atoms/gestures/registry'
 import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
@@ -57,8 +57,12 @@ function contractProbe(tool: AnyTool, store: Store) {
 
     sendToolEvent(store, tool, ev, { oneShot: false })
 
-    const busy = tool.isBusy(store.get(toolStateAtom(tool)))
-    if (!busy) expect(store.get(anyGestureDraftActiveAtom), 'I4: idle leaves no draft').toBe(false)
+    const state = store.get(toolStateAtom(tool))
+    const resting = state.s === 'idle' || state.s.startsWith('pressing')
+    expect(tool.gesture(state, store.get) === null, 'a gesture exactly past a press').toBe(resting)
+
+    const busy = tool.isBusy(state)
+    if (!busy) expect(store.get(activeGestureAtom), 'I4: idle leaves no draft').toBeNull()
     if (busy || !gesture) return
 
     const written = entries(store).slice(gesture.entries)
@@ -85,7 +89,8 @@ describe.each(TOOL_REGISTRY.map((d) => [d.id, d.tool] as const))(
     it('I4: a tool starts in idle with no draft', () => {
       const store = seededStore()
       expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-      expect(store.get(anyGestureDraftActiveAtom)).toBe(false)
+      expect(store.get(activeGestureAtom)).toBeNull()
+      expect(tool.gesture(store.get(toolStateAtom(tool)), store.get)).toBeNull()
     })
 
     describe.each(

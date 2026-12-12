@@ -1,6 +1,6 @@
 import { useAtomValue } from 'jotai'
 
-import { marqueeRectAtom } from '@/store/atoms/marquee-draft'
+import { marqueeRectAtom } from './marqueeViews'
 
 export function MarqueeOverlay() {
   const rect = useAtomValue(marqueeRectAtom)

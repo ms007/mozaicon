@@ -1,8 +1,9 @@
 import { useAtomValue } from 'jotai'
 
 import { bboxOf } from '@/lib/svg/bbox'
-import { highlightedShapeIdsAtom } from '@/store/atoms/marquee-draft'
 import { shapeAtom } from '@/store/atoms/project'
+
+import { highlightedShapeIdsAtom } from './marqueeViews'
 
 export function MarqueeHighlightOverlay() {
   const ids = useAtomValue(highlightedShapeIdsAtom)

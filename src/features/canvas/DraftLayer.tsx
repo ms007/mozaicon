@@ -1,11 +1,10 @@
 import { useAtomValue } from 'jotai'
 
-import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
-
+import { draftShapeAtom } from './draftShape'
 import { ShapeRenderer } from './renderers/ShapeRenderer'
 
 export function DraftLayer() {
-  const draft = useAtomValue(drawToolDraftAtom)
+  const draft = useAtomValue(draftShapeAtom)
   if (!draft) return null
   return <ShapeRenderer shape={draft} />
 }

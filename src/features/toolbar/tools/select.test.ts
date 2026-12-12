@@ -1,13 +1,13 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
-import { marqueeDraftAtom, marqueeRectAtom } from '@/store/atoms/marquee-draft'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { marqueeGestureAtom } from '@/test/gestureViews'
 import { countUndoSteps } from '@/test/history'
 import { cancel, down, drag, dragStart, drive, NO_MODS, pointer, up } from '@/test/toolEvents'
 
@@ -48,7 +48,7 @@ describe('Select tool: idle', () => {
 
     expect(tool.state()).toEqual({ s: 'pressing-empty', origin: pointer([30, 30], SHIFT) })
     expect(selectTool.isBusy(tool.state())).toBe(true)
-    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(marqueeGestureAtom)).toBeNull()
   })
 
   it('idle ──down(shape)──► pressing-shape, holding pointer input only', () => {
@@ -133,11 +133,9 @@ describe('Select tool: pressing-empty', () => {
       additive: true,
       base: ['a'],
     })
-    expect(store.get(marqueeDraftAtom)).toMatchObject({
-      startViewBox: { x: 20, y: 20 },
-      current: { x: 12, y: 12 },
+    expect(store.get(marqueeGestureAtom)).toMatchObject({
+      rect: { x: 12, y: 12, width: 8, height: 8 },
       additive: true,
-      baseSelection: ['a'],
     })
   })
 
@@ -180,7 +178,7 @@ describe('Select tool: pressing-empty', () => {
     tool.send(down([30, 30]))
     store.set(deleteShapesCommand, { ids: ['a'] })
 
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
+    expect(store.get(isFrozenAtom)).toBe(false)
     expect(store.get(activeIconAtom).shapes.map((s) => s.id)).not.toContain('a')
   })
 })
@@ -194,7 +192,7 @@ describe('Select tool: marquee', () => {
     tool.send(drag([9, 9]))
 
     expect(tool.state()).toMatchObject({ s: 'marquee', current: pointer([9, 9]) })
-    expect(store.get(marqueeRectAtom)).toEqual({ x: 9, y: 9, width: 11, height: 11 })
+    expect(store.get(marqueeGestureAtom)?.rect).toEqual({ x: 9, y: 9, width: 11, height: 11 })
   })
 
   it('S-04: the marquee does not freeze commands', () => {
@@ -203,8 +201,8 @@ describe('Select tool: marquee', () => {
     tool.send(down([20, 20]))
     tool.send(dragStart([20, 20], [9, 9]))
 
-    expect(store.get(marqueeDraftAtom)).not.toBeNull()
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
+    expect(store.get(marqueeGestureAtom)).not.toBeNull()
+    expect(store.get(isFrozenAtom)).toBe(false)
   })
 
   it('S-05: ──up──► idle + one selectShapes with every selectable hit at the release point', () => {
@@ -216,7 +214,7 @@ describe('Select tool: marquee', () => {
     tool.send(up([-1, -1], { wasDrag: true }))
 
     expect(tool.state()).toEqual({ s: 'idle' })
-    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(marqueeGestureAtom)).toBeNull()
     expect(store.get(selectedIdsAtom)).toEqual(['a', 'b'])
     expect(newEntries()).toBe(1)
   })
@@ -251,7 +249,7 @@ describe('Select tool: marquee', () => {
       tool.send(cancel(reason))
 
       expect(tool.state()).toEqual({ s: 'idle' })
-      expect(store.get(marqueeDraftAtom)).toBeNull()
+      expect(store.get(marqueeGestureAtom)).toBeNull()
       expect(store.get(selectedIdsAtom)).toEqual(['a'])
       expect(newEntries()).toBe(0)
     },

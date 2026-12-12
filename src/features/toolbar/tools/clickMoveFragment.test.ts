@@ -3,20 +3,19 @@ import { describe, expect, it } from 'vitest'
 
 import type { Hit } from '@/features/canvas/input/events'
 import type { CancelReason } from '@/features/canvas/input/events'
-import { moveDraftAtom, moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
-import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
+import { isFrozenAtom, renderedShapeAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { toggleShapeVisibilityCommand } from '@/store/commands/toggleShapeVisibility'
-import { seedNudge } from '@/test/fixtures/nudge'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { moveDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { cancel, down, drag, dragStart, drive, hover, pointer, up } from '@/test/toolEvents'
 
-import { rectTool } from './rect'
+import { moveGestureOf } from './clickMoveFragment'
 import { selectTool } from './select'
 
 const a = makeRect({ id: 'a', x: 0, y: 0, width: 4, height: 4 })
@@ -112,7 +111,7 @@ describe('click and move: pressing-shape ──up──► idle + click semantic
     tool.send(down([11, 11], on('b')))
 
     expect(store.get(moveDraftAtom)).toBeNull()
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
+    expect(store.get(isFrozenAtom)).toBe(false)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
 })
@@ -233,7 +232,7 @@ describe('click and move: pressing-shape ──drag-start──► moving', () =
 
     startMove(s, 'b')
 
-    expect(s.store.get(isAnyGestureActiveAtom)).toBe(true)
+    expect(s.store.get(isFrozenAtom)).toBe(true)
   })
 
   it('I11: a command between the down and drag-start is read at drag-start', () => {
@@ -245,18 +244,6 @@ describe('click and move: pressing-shape ──drag-start──► moving', () =
 
     expect(s.tool.state()).toMatchObject({ ids: ['b', 'c'], pending: null })
   })
-
-  it('S-16: another gesture draft (a nudge) keeps the press a press', () => {
-    const s = setup(['a'])
-    s.tool.send(down([11, 11], on('b')))
-    seedNudge(s.store, rectTool, { ids: ['a'], dx: 1, dy: 0 })
-    const pressing = s.tool.state()
-
-    s.tool.send(dragStart([11, 11], [12, 11], on('b')))
-
-    expect(s.tool.state()).toBe(pressing)
-    expect(s.store.get(moveDraftAtom)).toBeNull()
-  })
 })
 
 describe('click and move: moving', () => {
@@ -267,8 +254,8 @@ describe('click and move: moving', () => {
     s.tool.send(drag([16, 14]))
 
     expect(s.store.get(moveDraftAtom)).toEqual({ ids: ['b'], dx: 5, dy: 3 })
-    expect(s.store.get(moveDraftForShapeAtom('b'))).toEqual({ dx: 5, dy: 3 })
-    expect(s.store.get(moveDraftForShapeAtom('a'))).toBeNull()
+    expect(s.store.get(renderedShapeAtom('b'))?.offset).toEqual({ dx: 5, dy: 3 })
+    expect(s.store.get(renderedShapeAtom('a'))?.offset).toBeNull()
   })
 
   it('S-17: Shift on a pointer frame locks the dominant axis since the origin', () => {
@@ -433,4 +420,31 @@ describe('click and move: cancel', () => {
       expect(s.newEntries()).toBe(0)
     },
   )
+})
+
+describe('click and move: moveGestureOf', () => {
+  it('is null in pressing-shape', () => {
+    const { tool } = setup(['a'])
+    tool.send(down([11, 11], on('b')))
+    expect(moveGestureOf(tool.state())).toBeNull()
+  })
+
+  it('is a move with the Move Set, the offset and the pending selection in moving', () => {
+    const s = setup(['a'])
+    startMove(s, 'b')
+    expect(moveGestureOf(s.tool.state())).toEqual({
+      kind: 'move',
+      draft: { ids: ['b'], dx: 1, dy: 0, selection: ['b'] },
+    })
+  })
+
+  it('carries no selection when the pressed shape was already selected', () => {
+    const s = setup(['a', 'b'])
+    startMove(s, 'b')
+    s.tool.send(drag([13, 14]))
+    expect(moveGestureOf(s.tool.state())).toEqual({
+      kind: 'move',
+      draft: { ids: ['a', 'b'], dx: 2, dy: 3 },
+    })
+  })
 })

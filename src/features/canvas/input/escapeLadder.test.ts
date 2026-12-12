@@ -4,12 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { rectTool } from '@/features/toolbar/tools/rect'
 import { selectTool } from '@/features/toolbar/tools/select'
-import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
-import { marqueeDraftAtom } from '@/store/atoms/marquee-draft'
 import { activeIconAtom } from '@/store/atoms/project'
-import { resizeDraftAtom } from '@/store/atoms/resize-draft'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { undoCommand } from '@/store/commands/historyCommands'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
@@ -17,6 +12,13 @@ import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
 import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import {
+  drawDraftAtom,
+  marqueeGestureAtom,
+  moveDraftAtom,
+  nudgeDraftAtom,
+  resizeDraftAtom,
+} from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import { down, dragStart, keyDown } from '@/test/toolEvents'
@@ -147,7 +149,7 @@ describe("the dispatcher's Escape ladder", () => {
 
       escape.run()
 
-      expect(store.get(marqueeDraftAtom)).toBeNull()
+      expect(store.get(marqueeGestureAtom)).toBeNull()
       expect(store.get(selectedIdsAtom)).toEqual(['s1'])
     })
 
@@ -237,9 +239,9 @@ describe("the dispatcher's Escape ladder", () => {
 
     escape.run()
 
-    expect(store.get(drawToolDraftAtom)).toBeNull()
+    expect(store.get(drawDraftAtom)).toBeNull()
     expect(store.get(resizeDraftAtom)).toBeNull()
-    expect(store.get(marqueeDraftAtom)).toBeNull()
+    expect(store.get(marqueeGestureAtom)).toBeNull()
     expect(store.get(moveDraftAtom)).toBeNull()
     expect(store.get(activeToolAtom)).toBe('select')
     expect(store.get(selectedIdsAtom)).toEqual([])

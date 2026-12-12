@@ -1,99 +1,141 @@
-import type { Atom, Getter } from 'jotai'
-import { atom } from 'jotai'
+import { type Atom, atom, type Getter } from 'jotai'
 import { selectAtom } from 'jotai/utils'
+import { atomFamily } from 'jotai-family'
 import { match } from 'ts-pattern'
 
-import { type Rect, rectEqual } from '@/lib/geometry/rect'
+import { type Rect, rectEqual, translateRect, unionRects } from '@/lib/geometry/rect'
+import { bboxOf, bboxOfMany } from '@/lib/svg/bbox'
+import { shapeAtom } from '@/store/atoms/project'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
+import type { Shape } from '@/types/shapes'
 
-import { drawToolAdapter } from './drawTool'
-import { marqueeAdapter } from './marquee'
-import { moveAdapter } from './move'
-import { nudgeAdapter } from './nudge'
-import { paintPreviewAdapter } from './paintPreview'
-import { resizeAdapter } from './resize'
+import {
+  type ActiveGesture,
+  activeGestureAtom,
+  type DisplayContribution,
+  type TranslationDraft,
+} from './activeGesture'
+import { paintPreviewDraftAtom, paintPreviewDraftForShapeAtom } from './paintPreview'
 
-export type DisplayContribution =
-  | { kind: 'rect'; value: Rect }
-  | { kind: 'hide' }
-  | { kind: 'passThrough' }
+export { activeGestureAtom }
 
-export type GestureAdapter<D = unknown> = {
-  name: string
-  draftAtom: Atom<D | null>
-  displayBbox?: (draft: D, get: Getter) => DisplayContribution
-  blocksCommands?: boolean
-}
-
-// Order encodes display-bbox precedence: the first active adapter wins.
-// Marquee shows the live preview rect; Resize shows draft handles; Move
-// translates the static bbox; Nudge translates via arrow keys; DrawTool shows
-// the growing shape; PaintPreview previews colour picks from the panel.
-//
-// Built on first read: tool drafts (marquee, drawTool) import their tool, whose
-// commands import createCommand and this module, so an adapter binding may
-// still be uninitialised while this module body runs.
-let adapters: GestureAdapter[] | null = null
-
-export function gestureRegistry(): readonly GestureAdapter[] {
-  adapters ??= [
-    marqueeAdapter,
-    resizeAdapter,
-    moveAdapter,
-    nudgeAdapter,
-    drawToolAdapter,
-    paintPreviewAdapter,
-  ] as GestureAdapter[]
-  return adapters
-}
-
-export const isAnyGestureActiveAtom = atom((get) =>
-  gestureRegistry().some(
-    (adapter) => adapter.blocksCommands !== false && get(adapter.draftAtom) !== null,
-  ),
-)
-
-// "Is any gesture in progress at all", ignoring blocksCommands. A nudge refuses
-// to start while even a non-blocking draft (an open Paint Preview) is live,
-// which isAnyGestureActiveAtom deliberately excludes.
-export const anyGestureDraftActiveAtom = atom((get) =>
-  gestureRegistry().some((adapter) => get(adapter.draftAtom) !== null),
-)
-
-const rawDisplayedSelectionBboxFromRegistryAtom = atom((get) => {
-  for (const adapter of gestureRegistry()) {
-    const draft = get(adapter.draftAtom)
-    if (draft == null) continue
-
-    if (!adapter.displayBbox) return get(visibleSelectionBboxAtom)
-
-    const contribution = adapter.displayBbox(draft, get)
-    if (contribution.kind === 'passThrough') continue
-    return match(contribution)
-      .with({ kind: 'rect' }, ({ value }) => value)
-      .with({ kind: 'hide' }, () => null)
+export const isFrozenAtom = atom((get) => {
+  const gesture = get(activeGestureAtom)
+  if (gesture === null) return false
+  return (
+    match(gesture)
+      .with({ kind: 'move' }, { kind: 'nudge' }, { kind: 'resize' }, { kind: 'draw' }, () => true)
+      // A marquee only commits a selection on the up, so a field's blur commit
+      // during it must still apply.
+      .with({ kind: 'marquee' }, () => false)
       .exhaustive()
-  }
-  return get(visibleSelectionBboxAtom)
+  )
+})
+isFrozenAtom.debugLabel = 'isFrozenAtom'
+
+export const canStartNudgeAtom = atom(
+  (get) => get(activeGestureAtom) === null && get(paintPreviewDraftAtom) === null,
+)
+canStartNudgeAtom.debugLabel = 'canStartNudgeAtom'
+
+// Bbox of the frozen ids, not the live selection bbox: the two diverge when the
+// selection contains locked shapes that the gesture excludes.
+function translationDisplay({ ids, dx, dy }: TranslationDraft, get: Getter): DisplayContribution {
+  const shapes = ids
+    .map((id) => get(shapeAtom(id)))
+    .filter((s) => s !== undefined)
+    .filter((s) => s.visible)
+  const bbox = bboxOfMany(shapes)
+  return bbox ? { kind: 'rect', value: translateRect(bbox, dx, dy) } : { kind: 'hide' }
+}
+
+function marqueeDisplay(previewIds: readonly string[], additive: boolean, get: Getter) {
+  const shapes = previewIds.map((id) => get(shapeAtom(id))).filter((s) => s !== undefined)
+  const preview = bboxOfMany(shapes)
+  if (preview) return { kind: 'rect', value: preview } satisfies DisplayContribution
+  if (additive) return { kind: 'hide' } satisfies DisplayContribution
+  return { kind: 'passThrough' } satisfies DisplayContribution
+}
+
+function displayOf(gesture: ActiveGesture, get: Getter): DisplayContribution {
+  return match<ActiveGesture, DisplayContribution>(gesture)
+    .with({ kind: 'move' }, { kind: 'nudge' }, ({ draft }) => translationDisplay(draft, get))
+    .with({ kind: 'resize' }, ({ rects }) => {
+      const union = unionRects(Object.values(rects))
+      return union ? { kind: 'rect', value: union } : { kind: 'passThrough' }
+    })
+    .with({ kind: 'draw' }, ({ shape }) => ({ kind: 'rect', value: bboxOf(shape) }))
+    .with({ kind: 'marquee' }, ({ previewIds, additive }) =>
+      marqueeDisplay(previewIds, additive, get),
+    )
+    .exhaustive()
+}
+
+const rawDisplayedSelectionBboxAtom = atom((get): Rect | null => {
+  const gesture = get(activeGestureAtom)
+  if (gesture === null) return get(visibleSelectionBboxAtom)
+  return match(displayOf(gesture, get))
+    .with({ kind: 'rect' }, ({ value }) => value)
+    .with({ kind: 'hide' }, () => null)
+    .with({ kind: 'passThrough' }, () => get(visibleSelectionBboxAtom))
+    .exhaustive()
 })
 
-export const displayedSelectionBboxFromRegistryAtom = selectAtom(
-  rawDisplayedSelectionBboxFromRegistryAtom,
+export const displayedSelectionBboxAtom = selectAtom(
+  rawDisplayedSelectionBboxAtom,
   (bbox) => bbox,
   rectEqual,
 )
+displayedSelectionBboxAtom.debugLabel = 'displayedSelectionBboxAtom'
 
-// Test-only: swap the registry contents and return a restore callback.
-// Keeps the cast that defeats `readonly` localised to one place.
-export function setGestureRegistryForTest<D>(
-  replacement: readonly GestureAdapter<D>[],
-): () => void {
-  const mutable = gestureRegistry() as GestureAdapter[]
-  const original = mutable.slice()
-  mutable.length = 0
-  for (const a of replacement) mutable.push(a as GestureAdapter)
-  return () => {
-    mutable.length = 0
-    for (const a of original) mutable.push(a)
-  }
+type Offset = { dx: number; dy: number }
+
+function offsetOf(gesture: ActiveGesture | null, id: string): Offset | null {
+  if (gesture === null) return null
+  return match(gesture)
+    .with({ kind: 'move' }, { kind: 'nudge' }, ({ draft }) =>
+      draft.ids.includes(id) ? { dx: draft.dx, dy: draft.dy } : null,
+    )
+    .with({ kind: 'resize' }, { kind: 'draw' }, { kind: 'marquee' }, () => null)
+    .exhaustive()
 }
+
+function offsetEqual(a: Offset | null, b: Offset | null): boolean {
+  if (a === b) return true
+  if (a === null || b === null) return false
+  return a.dx === b.dx && a.dy === b.dy
+}
+
+function resizeRectOf(gesture: ActiveGesture | null, id: string): Rect | null {
+  if (gesture === null) return null
+  return match(gesture)
+    .with({ kind: 'resize' }, ({ rects }) => rects[id] ?? null)
+    .with({ kind: 'move' }, { kind: 'nudge' }, { kind: 'draw' }, { kind: 'marquee' }, () => null)
+    .exhaustive()
+}
+
+const offsetForShapeAtom = atomFamily((id: string) =>
+  selectAtom(activeGestureAtom, (gesture) => offsetOf(gesture, id), offsetEqual),
+)
+
+const resizeRectForShapeAtom = atomFamily((id: string) =>
+  selectAtom(activeGestureAtom, (gesture) => resizeRectOf(gesture, id), rectEqual),
+)
+
+export type RenderedShape = { shape: Shape; offset: Offset | null }
+
+// Each input is a selector with its own equality, so a shape no gesture touches
+// keeps its value by reference and its renderer does not re-render.
+export const renderedShapeAtom = atomFamily(
+  (id: string): Atom<RenderedShape | undefined> =>
+    atom((get) => {
+      const base = get(shapeAtom(id))
+      if (!base) return undefined
+      const rect = get(resizeRectForShapeAtom(id))
+      const paint = get(paintPreviewDraftForShapeAtom(id))
+      const offset = get(offsetForShapeAtom(id))
+      let shape = rect ? { ...base, ...rect } : base
+      if (paint) shape = { ...shape, ...paint }
+      return { shape, offset }
+    }),
+)

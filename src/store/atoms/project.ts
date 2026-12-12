@@ -1,5 +1,5 @@
 import { atom } from 'jotai'
-import { splitAtom } from 'jotai/utils'
+import { selectAtom } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { atomWithImmer } from 'jotai-immer'
 
@@ -51,7 +51,12 @@ export const shapesAtom = atom(
   },
 )
 
-export const shapeAtomsAtom = splitAtom(shapesAtom)
+function idsEqual(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
+// The canvas list: it re-renders on an add, a delete or a reorder, never on an edit.
+export const shapeIdsAtom = selectAtom(shapesAtom, (shapes) => shapes.map((s) => s.id), idsEqual)
 
 export type IconListItem = { id: string; name: string }
 

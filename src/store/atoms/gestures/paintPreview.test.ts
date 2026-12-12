@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   type PaintOverride,
-  paintPreviewAdapter,
   paintPreviewDraftAtom,
   paintPreviewDraftForShapeAtom,
 } from './paintPreview'
@@ -97,19 +96,5 @@ describe('paintPreviewDraftForShapeAtom', () => {
 
     expect(second).not.toBe(first)
     expect(second).toEqual({ fill: '#00ff00' })
-  })
-})
-
-describe('paintPreviewAdapter', () => {
-  it('has blocksCommands: false', () => {
-    expect(paintPreviewAdapter.blocksCommands).toBe(false)
-  })
-
-  it('shares the draftAtom with paintPreviewDraftAtom', () => {
-    expect(paintPreviewAdapter.draftAtom).toBe(paintPreviewDraftAtom)
-  })
-
-  it('is named paintPreview', () => {
-    expect(paintPreviewAdapter.name).toBe('paintPreview')
   })
 })

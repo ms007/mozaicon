@@ -30,7 +30,7 @@ The system overview: how state, commands, rendering, and persistence fit togethe
 │  State Layer (store/atoms/)                 │
 │  - Primitive atoms (document, selection)    │
 │  - Derived atoms (shapesById, bbox, ...)    │
-│  - atomFamily / splitAtom for fine-grained  │
+│  - atomFamily for fine-grained per-shape    │
 ├─────────────────────────────────────────────┤
 │  Pure Core (lib/)                           │
 │  - Geometry, path math, SVG serialization   │
@@ -46,32 +46,34 @@ The system overview: how state, commands, rendering, and persistence fit togethe
 
 Static visual scaffolding (surface hierarchy, Artboard, Pixel Grid, the Canvas-is-SVG invariant) is documented in [`canvas-chrome.md`](./canvas-chrome.md). Gesture-driven draft overlays are documented in [`gestures.md`](./gestures.md). This section covers how atoms project into DOM.
 
-The canvas uses `splitAtom` so each shape subscribes only to itself:
+The canvas lists shape ids (`shapeIdsAtom`, which changes only on an add, a delete or a reorder) and each `ShapeRenderer` subscribes only to its own shape as rendered:
 
 ```tsx
-import { useAtomValue } from 'jotai'
-import { shapeAtomsAtom } from '@/store/atoms/project'
-import { ShapeRenderer } from './ShapeRenderer'
-
-export function Canvas() {
-  const shapeAtoms = useAtomValue(shapeAtomsAtom)
+export function CanvasStage() {
+  const shapeIds = useAtomValue(shapeIdsAtom)
   return (
     <svg viewBox="0 0 24 24">
-      {shapeAtoms.map((shapeAtom) => (
-        <ShapeRenderer key={`${shapeAtom}`} shapeAtom={shapeAtom} />
+      {shapeIds.map((id) => (
+        <ShapeRenderer key={id} id={id} />
       ))}
     </svg>
   )
 }
 
-// This component re-renders ONLY when its own shape changes.
-function ShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
-  const shape = useAtomValue(shapeAtom)
-  return <ElementPrinter element={shapeToElement(shape)} />
+// Re-renders ONLY when its own shape, or a gesture's effect on it, changes.
+function StoredShapeRenderer({ id }: { id: string }) {
+  const rendered = useAtomValue(renderedShapeAtom(id))
+  // …the shape with resize geometry and paint preview, plus a move/nudge offset
 }
 ```
 
+`renderedShapeAtom(id)` lives in the _Gesture Registry_ ([`gestures.md`](./gestures.md)), so `ShapeRenderer` knows nothing about how drafts combine.
+
 **Why this matters:** With 500 shapes, dragging one triggers one `<ShapeRenderer>` re-render — not 500.
+
+## Dependency Direction
+
+**The store does not import features:** `src/store/**` imports nothing from `@/features/*` ([ADR 0003](./adr/0003-store-does-not-depend-on-features.md)). Features import the store, never the reverse, so module initialisation does not depend on which file an entry point imports first. The active tool reaches the store through the tool view seam: `registerToolView(toolViewAtom)` in `src/main.tsx`, `src/test-setup.ts` and `.storybook/preview.ts`; a store read before registration throws. Store tests reach tools only through `src/test/` helpers and fixtures.
 
 ## Export Pipeline
 
@@ -106,7 +108,7 @@ Persistence is **designed for but not yet wired** (follow-up to PRD #219). The s
 
 ## Performance Notes
 
-- **Never read `projectAtom` or `activeIconAtom` in the canvas render path.** Always go through `shapeAtomsAtom` or derived atoms.
+- **Never read `projectAtom` or `activeIconAtom` in the canvas render path.** Always go through `shapeIdsAtom`, `renderedShapeAtom` or other derived atoms.
 - **Avoid `produce` in derived atoms** — they should be pure reads.
 - **Draft-then-commit for gestures.** Pointer moves update the active tool's state, and the draft derives from it; a single undoable command commits on the `up`. Per-frame commands would flood the undo stack. The dispatcher's Gesture Sampler throttles tool updates to ≤1 per frame — see [`tools.md`](./tools.md) and [`gestures.md`](./gestures.md).
 - **SVGO is expensive.** It is loaded lazily via dynamic import (`optimize.ts`) and runs on the main thread. Move it into a Web Worker if export ever feels slow (> 100ms).

@@ -4,17 +4,18 @@ import { describe, expect, it } from 'vitest'
 import { activeToolAtom, sendToTool, switchTool } from '@/features/canvas/input/activeTool'
 import { toolStateAtom } from '@/features/canvas/input/applyTransition'
 import { getToolById } from '@/features/toolbar/registry'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
-import { isAnyGestureActiveAtom } from '@/store/atoms/gestures/registry'
+import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
-import { seedMove } from '@/test/fixtures/move'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { nudgeDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { cancel, down, dragStart, drive, keyDown, keyUp, NO_MODS, up } from '@/test/toolEvents'
 import type { Icon } from '@/types/shapes'
 
+import { nudgeGestureOf } from './nudgeFragment'
 import { rectTool } from './rect'
 import { selectTool } from './select'
 import type { AnyTool } from './types'
@@ -147,7 +148,7 @@ describe.each([
 
     t.send(keyDown('ArrowRight'))
     expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 1, dy: 0 })
-    expect(t.store.get(isAnyGestureActiveAtom)).toBe(true)
+    expect(t.store.get(isFrozenAtom)).toBe(true)
 
     t.send(keyDown('ArrowRight', { repeat: true }))
     expect(t.store.get(nudgeDraftAtom)).toEqual({ ids: ['a'], dx: 2, dy: 0 })
@@ -246,14 +247,14 @@ describe.each([
     expect(t.shape('a')?.x).toBe(0)
   })
 
-  it('G-02: does not start a nudge while another gesture draft is live', () => {
+  it('G-02: does not start a nudge while a paint preview is open', () => {
     const t = setup()
-    seedMove(t.store, { ids: ['b'], dx: 5, dy: 5 })
+    t.store.set(paintPreviewDraftAtom, { a: { fill: '#ff0000' } })
 
     t.send(keyDown('ArrowRight'))
 
     expect(t.store.get(nudgeDraftAtom)).toBeNull()
-    seedMove(t.store, null)
+    t.store.set(paintPreviewDraftAtom, null)
     t.send(keyUp('ArrowRight'))
     expect(t.newEntries()).toBe(0)
   })
@@ -488,6 +489,25 @@ describe.each([
     expect(tool.capturesKey(t.state(), { key: 'Escape', mods: NO_MODS })).toBe(false)
     expect(tool.cursor(t.state())).toBe(idleCursor)
     expect(t.store.get(toolStateAtom(tool))).toBe(t.state())
+  })
+
+  describe('nudgeGestureOf', () => {
+    it('is a nudge with the Nudge Set and the accumulated delta in nudging', () => {
+      const t = setup(['a', 'b'])
+      t.send(keyDown('ArrowRight'))
+      t.send(keyDown('ArrowDown', SHIFT))
+      expect(nudgeGestureOf(t.state())).toEqual({
+        kind: 'nudge',
+        draft: { ids: ['a', 'b'], dx: 1, dy: 10 },
+      })
+    })
+
+    it('is null once the last arrow key is up', () => {
+      const t = setup(['a'])
+      t.send(keyDown('ArrowLeft'))
+      t.send(keyUp('ArrowLeft'))
+      expect(nudgeGestureOf(t.state())).toBeNull()
+    })
   })
 })
 

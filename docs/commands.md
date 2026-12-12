@@ -22,7 +22,7 @@ Three flavours fall out of the `createCommand` primitive: **icon-only** commands
 import { atom } from 'jotai'
 import { activeIconAtom } from '../atoms/project'
 import { commitSelectionAtom, selectedIdsAtom } from '../atoms/selection'
-import { isGestureActiveAtom } from '../atoms/gesture'
+import { isFrozenAtom } from '../atoms/gestures/registry'
 import { activeHistoryAtom, pushHistoryEntryAtom } from '../atoms/history'
 import type { Icon } from '@/types/shapes'
 
@@ -36,7 +36,7 @@ export function createCommand<Payload>(
   apply: (icon: Icon, payload: Payload, selection: string[]) => CommandResult,
 ) {
   return atom(null, (get, set, payload: Payload) => {
-    if (get(isGestureActiveAtom)) return // freeze: gesture in flight
+    if (get(isFrozenAtom)) return // freeze: gesture in flight
 
     const beforeIcon = get(activeIconAtom)
     const selectionBefore = get(selectedIdsAtom)
@@ -180,7 +180,7 @@ The stacks live in a private map keyed by icon id in `history.ts`; `activeHistor
 
 Both meta-commands also close an open Live Edit with commit first, and restore selection via `restoreSelectionAtom` (`entry.selectionBefore` on undo, `entry.selectionAfter` on redo) — omitted above for brevity.
 
-**History is frozen during an Active Gesture.** _All_ commands no-op while a freezing draft is live — a drag-to-draw, drag-to-move, resize or nudge (`get(isGestureActiveAtom)` is true) — document, selection, and combined alike — and `undoCommand`/`redoCommand` are frozen along with them. The marquee and the _Paint Preview Draft_ do not freeze (`blocksCommands: false`), and neither does a press below the drag threshold: the freeze starts with the draft, so a field's blur commit triggered by the same press still lands. `isGestureActiveAtom` (re-exported from the _Gesture Registry_'s `isAnyGestureActiveAtom`, see [`gestures.md`](./gestures.md)) is true whenever a registered adapter with `blocksCommands` has a non-null draft, written or derived from tool state ([`tools.md`](./tools.md)). The freeze lives in `createCommand` itself, not only in the meta-commands, so a stray background event (layers-panel click, `Cmd+A`, programmatic selection) can't yank state out from under the gesture. The pending change isn't in history yet — it only commits on `pointerup` via a single command — so rewinding mid-gesture would mix half-drafted UI state with a rewound document. To cancel a gesture, use Escape (separate mechanism). `canUndoAtom` and `canRedoAtom` fold in the same check, so the toolbar buttons grey out automatically.
+**History is frozen during an Active Gesture.** _All_ commands no-op while a freezing draft is live — a drag-to-draw, drag-to-move, resize or nudge (`get(isFrozenAtom)` is true) — document, selection, and combined alike — and `undoCommand`/`redoCommand` are frozen along with them. The marquee and the _Paint Preview Draft_ do not freeze, and neither does a press below the drag threshold: the freeze starts with the draft, so a field's blur commit triggered by the same press still lands. `isFrozenAtom` (the _Gesture Registry_'s view of the glossary's _Frozen_, see [`gestures.md`](./gestures.md)) is true while the _Active Gesture_ is a move, nudge, resize or draw ([`tools.md`](./tools.md)). The freeze lives in `createCommand` itself, not only in the meta-commands, so a stray background event (layers-panel click, `Cmd+A`, programmatic selection) can't yank state out from under the gesture. The pending change isn't in history yet — it only commits on `pointerup` via a single command — so rewinding mid-gesture would mix half-drafted UI state with a rewound document. To cancel a gesture, use Escape (separate mechanism). `canUndoAtom` and `canRedoAtom` fold in the same check, so the toolbar buttons grey out automatically.
 
 History stacks are unbounded. Memory cost is bounded in practice by Immer's structural sharing — `before` and `after` reuse every unmodified shape sub-tree — and by the small size of typical icon documents. If long sessions become an observed problem, revisit with data rather than a preemptive cap.
 
@@ -212,7 +212,7 @@ end('commit') // one History Entry, or none if the icon is back at the base
 
 **Stale end functions.** The end function is bound to the Live Edit it opened (by `token`). A second call, or a call after another close, does nothing — a late key-up cannot close a newer Live Edit.
 
-**Not a gesture.** An open Live Edit does not block commands and is not part of `isGestureActiveAtom`, which stays the pointer and Nudge gate. Like every command, `beginLiveEditAtom` is frozen while the canvas is _Frozen_: it opens nothing and returns an end function that does nothing. `canUndoAtom` is true while it has changed the active icon (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
+**Not a gesture.** An open Live Edit does not block commands and is not part of `isFrozenAtom`, which stays the pointer and Nudge gate. Like every command, `beginLiveEditAtom` is frozen while the canvas is _Frozen_: it opens nothing and returns an end function that does nothing. `canUndoAtom` is true while it has changed the active icon (undo commits it first), and `canRedoAtom` is false then (the commit will clear redo).
 
 **Invariant: payloads are cumulative.** Each command inside a Live Edit is computed from the base, so its payload must describe the whole change since the start. Absolute values (width 27, radius 4) satisfy this by nature. An increment payload (`+1`) cannot take part: three `+1` steps give base + 1, not base + 3. This is what makes a clamp reversible — stepping back past it recomputes from the unclamped original. Pinned in `liveEdit.test.ts`.
 

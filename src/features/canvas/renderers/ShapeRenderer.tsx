@@ -1,42 +1,30 @@
-import { type PrimitiveAtom, useAtomValue } from 'jotai'
+import { useAtomValue } from 'jotai'
 
 import { shapeToElement } from '@/lib/svg/shapeElement'
-import { moveDraftForShapeAtom } from '@/store/atoms/gestures/move'
-import { nudgeDraftForShapeAtom } from '@/store/atoms/gestures/nudge'
-import { paintPreviewDraftForShapeAtom } from '@/store/atoms/gestures/paintPreview'
-import { resizeDraftForShapeAtom } from '@/store/atoms/resize-draft'
+import { renderedShapeAtom } from '@/store/atoms/gestures/registry'
 import type { Shape } from '@/types/shapes'
 
 import { ElementPrinter } from './ElementPrinter'
 
-type ShapeRendererProps =
-  | { shapeAtom: PrimitiveAtom<Shape>; shape?: never }
-  | { shape: Shape; shapeAtom?: never }
+type ShapeRendererProps = { id: string; shape?: never } | { shape: Shape; id?: never }
 
 export function ShapeRenderer(props: ShapeRendererProps) {
-  if (props.shapeAtom) {
-    return <AtomShapeRenderer shapeAtom={props.shapeAtom} />
+  if (props.id !== undefined) {
+    return <StoredShapeRenderer id={props.id} />
   }
   return <ValueShapeRenderer shape={props.shape} />
 }
 
-function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
-  const shape = useAtomValue(shapeAtom)
-  const draftGeo = useAtomValue(resizeDraftForShapeAtom(shape.id))
-  const paintDraft = useAtomValue(paintPreviewDraftForShapeAtom(shape.id))
-  const moveOffset = useAtomValue(moveDraftForShapeAtom(shape.id))
-  const nudgeOffset = useAtomValue(nudgeDraftForShapeAtom(shape.id))
+function StoredShapeRenderer({ id }: { id: string }) {
+  const rendered = useAtomValue(renderedShapeAtom(id))
 
-  if (!shape.visible) return null
+  if (!rendered?.shape.visible) return null
 
-  let rendered = draftGeo ? { ...shape, ...draftGeo } : shape
-  if (paintDraft) {
-    rendered = { ...rendered, ...paintDraft }
-  }
-  const totalDx = (moveOffset?.dx ?? 0) + (nudgeOffset?.dx ?? 0)
-  const totalDy = (moveOffset?.dy ?? 0) + (nudgeOffset?.dy ?? 0)
+  const { shape, offset } = rendered
   const transform =
-    totalDx !== 0 || totalDy !== 0 ? `translate(${String(totalDx)} ${String(totalDy)})` : undefined
+    offset && (offset.dx !== 0 || offset.dy !== 0)
+      ? `translate(${String(offset.dx)} ${String(offset.dy)})`
+      : undefined
 
   return (
     <g
@@ -45,7 +33,7 @@ function AtomShapeRenderer({ shapeAtom }: { shapeAtom: PrimitiveAtom<Shape> }) {
       pointerEvents={shape.locked ? 'none' : undefined}
       transform={transform}
     >
-      <ValueShapeRenderer shape={rendered} />
+      <ValueShapeRenderer shape={shape} />
     </g>
   )
 }

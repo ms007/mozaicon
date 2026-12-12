@@ -2,14 +2,13 @@ import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
-import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
-import { moveDraftAtom } from '@/store/atoms/gestures/move'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { toggleShapeVisibilityCommand } from '@/store/commands/toggleShapeVisibility'
 import { mockScreenCTM, pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { marqueeGestureAtom, moveDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
@@ -95,7 +94,7 @@ describe('Artboard: clicking a shape', () => {
     p.move([44, 24])
 
     expect(h.capture.setCapture).toHaveBeenCalledWith(1)
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(h.store.get(moveDraftAtom)).toMatchObject({ ids: ['b'] })
   })
 
@@ -381,7 +380,7 @@ describe('Artboard: a pressed shape that stops being selectable', () => {
     h.up([44, 24])
 
     expect(h.store.get(moveDraftAtom)).toBeNull()
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(h.store.get(selectedIdsAtom)).toEqual([])
     expect(countUndoSteps(h.store)).toBe(1)
   })
@@ -796,7 +795,7 @@ describe('Artboard: a press on a locked shape', () => {
     h.fire(h.svg, 'pointermove', [60, 60])
     h.frames.flush()
 
-    expect(h.store.get(marqueeDraftAtom)).not.toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).not.toBeNull()
 
     h.fire(h.svg, 'pointerup', [60, 60], { buttons: 0 })
 

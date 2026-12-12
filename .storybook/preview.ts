@@ -9,6 +9,11 @@ import type { Preview } from '@storybook/react-vite'
 import { GLOBALS_UPDATED, SET_GLOBALS } from 'storybook/internal/core-events'
 import { addons } from 'storybook/preview-api'
 
+import { toolViewAtom } from '../src/features/canvas/input/toolView'
+import { registerToolView } from '../src/store/atoms/gestures/activeGesture'
+
+registerToolView(toolViewAtom)
+
 const themes = { light: '', dark: 'dark' } as const
 
 type GlobalsPayload = { globals?: { theme?: unknown } }

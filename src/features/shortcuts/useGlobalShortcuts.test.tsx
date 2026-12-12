@@ -7,10 +7,9 @@ import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { sendToolEvent } from '@/features/canvas/input/applyTransition'
 import { rectTool } from '@/features/toolbar/tools/rect'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import { drawToolDraftAtom } from '@/store/atoms/gestures/drawTool'
-import { nudgeDraftAtom } from '@/store/atoms/gestures/nudge'
 import { activeIconAtom } from '@/store/atoms/project'
 import { restoreSelectionAtom, selectedIdsAtom } from '@/store/atoms/selection'
+import { drawDraftAtom, nudgeDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps } from '@/test/history'
 import { down, dragStart } from '@/test/toolEvents'
 import type { Icon, RectShape } from '@/types/shapes'
@@ -328,11 +327,11 @@ describe('useGlobalShortcuts', () => {
     switchTool(store, 'rect')
     sendToolEvent(store, rectTool, down([1, 1]), { oneShot: true })
     sendToolEvent(store, rectTool, dragStart([1, 1], [8, 8]), { oneShot: true })
-    expect(store.get(drawToolDraftAtom)).not.toBeNull()
+    expect(store.get(drawDraftAtom)).not.toBeNull()
 
     fireKey('Escape')
 
-    expect(store.get(drawToolDraftAtom)).toBeNull()
+    expect(store.get(drawDraftAtom)).toBeNull()
     expect(store.get(activeToolAtom)).toBe('rect')
   })
 

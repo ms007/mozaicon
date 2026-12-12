@@ -7,12 +7,15 @@ import { type Rect, unionRects } from '@/lib/geometry/rect'
 import { makeRect } from '@/test/fixtures/shapes'
 import { pointer } from '@/test/toolEvents'
 
+import { activateTool } from './activate'
+
 type Store = ReturnType<typeof createStore>
 
 // Puts the Select tool into its resizing state, whose derive is the resize draft.
 // The shapes snapshot holds the target rects with the pointer on the se handle,
 // so the derived draft equals `draft`. `null` returns the tool to idle.
 export function seedResize(store: Store, draft: Record<string, Rect> | null): void {
+  activateTool(store, selectTool.id)
   if (draft === null) {
     applyTransition(store, selectTool, to(selectTool.initial), { oneShot: false })
     return

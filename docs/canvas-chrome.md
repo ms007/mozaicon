@@ -97,7 +97,7 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 **Inside the SVG** (coordinate-space layers):
 
 1. Pixel Grid (deepest, `pointer-events: none`)
-2. Document shapes (via `splitAtom` / `ShapeRenderer`)
+2. Document shapes (via `shapeIdsAtom` / `ShapeRenderer`)
 3. Gesture-driven draft and overlay layers (draft shape, hover highlight, marquee highlight, selection overlay, marquee overlay)
 
 **Outside the SVG** (app-space chrome):

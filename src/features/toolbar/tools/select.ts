@@ -3,13 +3,31 @@ import { match } from 'ts-pattern'
 import type { Hit } from '@/features/canvas/input/events'
 import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 
-import { type ClickMoveState, reduceClickMove, startShapePress } from './clickMoveFragment'
-import { type MarqueeState, reduceMarquee, startMarqueePress } from './marqueeFragment'
-import { nudgeCapturesKey, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
+import {
+  type ClickMoveState,
+  moveGestureOf,
+  reduceClickMove,
+  startShapePress,
+} from './clickMoveFragment'
+import { IDLE } from './idle'
+import {
+  marqueeGestureOf,
+  type MarqueeState,
+  reduceMarquee,
+  startMarqueePress,
+} from './marqueeFragment'
+import {
+  nudgeCapturesKey,
+  nudgeGestureOf,
+  type NudgeState,
+  reduceNudge,
+  startNudge,
+} from './nudgeFragment'
 import {
   reduceResize,
   RESIZE_THRESHOLD_PX,
   resizeCursorOf,
+  resizeGestureOf,
   type ResizeState,
   startHandlePress,
 } from './resizeFragment'
@@ -19,21 +37,17 @@ export type SelectIdle = { s: 'idle'; hover?: string }
 
 export type SelectState = SelectIdle | ClickMoveState | MarqueeState | ResizeState | NudgeState
 
-// Local, not the fragments' idle: selection → move draft → this module is an
-// import cycle, and an imported constant may still be undefined here.
-const SELECT_IDLE = { s: 'idle' } as const
-
 // Hover is not a gesture: an unchanged value keeps the state object, so a move
 // across one shape stores and renders nothing.
 function withHover(st: SelectIdle, hit: Hit | null): Transition<SelectState> {
   const hover = hit?.kind === 'shape' ? hit.id : undefined
   if (st.hover === hover) return stay<SelectState>(st)
-  return to<SelectState>(hover === undefined ? SELECT_IDLE : { s: 'idle', hover })
+  return to<SelectState>(hover === undefined ? IDLE : { s: 'idle', hover })
 }
 
 export const selectTool: Tool<SelectState> = {
   id: 'select',
-  initial: SELECT_IDLE,
+  initial: IDLE,
   reduce(state, ev, read) {
     return match(state)
       .with({ s: 'idle' }, (st) =>
@@ -58,10 +72,18 @@ export const selectTool: Tool<SelectState> = {
       .with({ s: 'pressing-shape' }, { s: 'moving' }, (st) => reduceClickMove(st, ev, read))
       .with({ s: 'pressing-empty' }, { s: 'marquee' }, (st) => reduceMarquee(st, ev, read))
       .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => reduceResize(st, ev, read))
-      .with({ s: 'nudging' }, (st) => reduceNudge(st, ev, SELECT_IDLE))
+      .with({ s: 'nudging' }, (st) => reduceNudge(st, ev, IDLE))
       .exhaustive()
   },
   isBusy: (state) => state.s !== 'idle',
+  gesture: (state, read) =>
+    match(state)
+      .with({ s: 'idle' }, () => null)
+      .with({ s: 'pressing-shape' }, { s: 'moving' }, (st) => moveGestureOf(st))
+      .with({ s: 'pressing-empty' }, { s: 'marquee' }, (st) => marqueeGestureOf(st, read))
+      .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => resizeGestureOf(st))
+      .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
+      .exhaustive(),
   capturesKey: nudgeCapturesKey,
   dragThreshold: (state) =>
     state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,

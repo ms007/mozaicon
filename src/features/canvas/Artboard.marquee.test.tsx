@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest'
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { PropertiesPanel } from '@/features/properties/PropertiesPanel'
 import type { ToolId } from '@/features/toolbar/tools/types'
-import { marqueeDraftAtom } from '@/store/atoms/gestures/marquee'
 import { paintPreviewDraftAtom } from '@/store/atoms/gestures/paintPreview'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { marqueeGestureAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { seedSelection } from '@/test/seedSelection'
 import type { Shape } from '@/types/shapes'
@@ -76,7 +76,7 @@ describe('Artboard: the marquee', () => {
     h.move(ACROSS_A_AND_B, { buttons: 2 })
     h.frames.flush()
 
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(marqueeRect(h)).toBeNull()
     expect(h.capture.setCapture).not.toHaveBeenCalled()
 
@@ -92,7 +92,7 @@ describe('Artboard: the marquee', () => {
     h.down(EMPTY, { button: 1, buttons: 4 })
     h.up(EMPTY, { button: 1 })
 
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])
     expect(countUndoSteps(h.store)).toBe(0)
   })
@@ -200,7 +200,7 @@ describe('Artboard: the marquee', () => {
     h.up(ACROSS_A_AND_B)
 
     expect(h.store.get(selectedIdsAtom)).toEqual(['a', 'b'])
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(marqueeRect(h)).toBeNull()
     expect(countUndoSteps(h.store)).toBe(1)
     expect(peekUndo(h.store).selection).toEqual([])
@@ -358,7 +358,7 @@ describe('Artboard: cancelling the marquee', () => {
     pressKey('Escape')
 
     expect(marqueeRect(h)).toBeNull()
-    expect(h.store.get(marqueeDraftAtom)).toBeNull()
+    expect(h.store.get(marqueeGestureAtom)).toBeNull()
     expect(selectionOverlay(h)).toEqual([0, 0, 4, 4])
 
     h.move(ACROSS_A_AND_B)

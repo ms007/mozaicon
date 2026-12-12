@@ -42,8 +42,6 @@ export const rectConfig: DragToolConfig<Rect> = {
     width: DEFAULT_SIZE,
     height: DEFAULT_SIZE,
   }),
-  geometryEquals: (a, b) =>
-    a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height,
   buildShape: (geo, styles) => ({
     type: 'rect' as const,
     ...styles,

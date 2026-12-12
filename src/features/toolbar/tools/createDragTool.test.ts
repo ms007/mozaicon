@@ -1,20 +1,22 @@
 import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
+import { switchTool } from '@/features/canvas/input/activeTool'
 import type { CanvasEvent } from '@/features/canvas/input/events'
-import { isGestureActiveAtom } from '@/store/atoms/gesture'
+import { DRAFT_SHAPE_ID } from '@/store/atoms/gestures/draw'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
-import { seedNudge } from '@/test/fixtures/nudge'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { drawDraftAtom } from '@/test/gestureViews'
 import { cancel, down, drag, dragStart, drive, hover, NO_MODS, up } from '@/test/toolEvents'
 
-import { rectTool } from './rect'
-import { selectTool } from './select'
+import { drawGestureOf } from './drawFragment'
+import { rectConfig, rectTool } from './rect'
 
 const STYLES = { fill: '#123456', stroke: '#abcdef', strokeWidth: 2 }
 
@@ -23,10 +25,11 @@ function setup() {
   const store = createStore()
   store.set(activeIconAtom, makeIcon([makeRect({ id: 'existing', x: 30, y: 30 })]))
   store.set(styleDefaultsAtom, STYLES)
+  switchTool(store, tool.id)
   const driver = drive(tool, store, { oneShot: true })
   const shapes = () => store.get(activeIconAtom).shapes
   const entries = () => store.get(activeHistoryAtom).undo.length
-  return { tool, store, ...driver, shapes, entries, draft: () => store.get(tool.draftAtom) }
+  return { tool, store, ...driver, shapes, entries, draft: () => store.get(drawDraftAtom) }
 }
 
 function startDrawing(t: ReturnType<typeof setup>) {
@@ -110,7 +113,7 @@ describe('createDragTool (rect): pressing', () => {
     const t = setup()
     t.send(down([2, 3]))
     expect(t.draft()).toBeNull()
-    expect(t.store.get(isGestureActiveAtom)).toBe(false)
+    expect(t.store.get(isFrozenAtom)).toBe(false)
   })
 
   it('R-05: up below the threshold commits a 4×4 rect at the press point, selected', () => {
@@ -164,7 +167,7 @@ describe('createDragTool (rect): drawing', () => {
     const t = setup()
     startDrawing(t)
     expect(t.draft()).toMatchObject({ type: 'rect', x: 2, y: 3, width: 2, height: 1, ...STYLES })
-    expect(t.store.get(isGestureActiveAtom)).toBe(true)
+    expect(t.store.get(isFrozenAtom)).toBe(true)
 
     t.store.set(selectShapesCommand, ['existing'])
     expect(t.entries()).toBe(0)
@@ -176,15 +179,6 @@ describe('createDragTool (rect): drawing', () => {
     t.send(drag([10, 9]))
     expect(t.state().s).toBe('drawing')
     expect(t.draft()).toMatchObject({ x: 2, y: 3, width: 8, height: 6 })
-  })
-
-  it('keeps the same draft object while the geometry does not change', () => {
-    const t = setup()
-    startDrawing(t)
-    t.send(drag([10, 9]))
-    const first = t.draft()
-    t.send(drag([10, 9], { screen: [101, 90] }))
-    expect(t.draft()).toBe(first)
   })
 
   it('R-03: Shift on a drag frame squares the draft', () => {
@@ -233,7 +227,7 @@ describe('createDragTool (rect): drawing', () => {
 
       expect(t.state()).toEqual({ s: 'idle' })
       expect(t.draft()).toBeNull()
-      expect(t.store.get(isGestureActiveAtom)).toBe(false)
+      expect(t.store.get(isFrozenAtom)).toBe(false)
       expect(t.shapes()).toHaveLength(1)
       expect(t.entries()).toBe(0)
       expect(result.completed).toBe(false)
@@ -254,18 +248,6 @@ describe('createDragTool (rect): drawing', () => {
     t.send(cancel())
     expect(t.send(up([10, 9], { wasDrag: true })).completed).toBe(false)
     expect(t.shapes()).toHaveLength(1)
-  })
-
-  it('R-08: a commit swallowed by another freezing draft keeps a one-shot tool active', () => {
-    const t = setup()
-    startDrawing(t)
-    seedNudge(t.store, selectTool, { ids: ['existing'], dx: 1, dy: 0 })
-
-    const result = t.send(up([10, 9], { wasDrag: true }))
-
-    expect(t.state()).toEqual({ s: 'idle' })
-    expect(t.shapes()).toHaveLength(1)
-    expect(result.completed).toBe(false)
   })
 })
 
@@ -294,5 +276,25 @@ describe('createDragTool (rect): I11', () => {
     expect(t.draft()).toMatchObject({ fill: '#ff0000' })
     t.send(up([6, 6], { wasDrag: true }))
     expect(t.shapes().at(-1)).toMatchObject({ fill: '#ff0000' })
+  })
+})
+
+describe('createDragTool (rect): drawGestureOf', () => {
+  it('is null in pressing', () => {
+    const t = setup()
+    t.send(down([2, 3]))
+    expect(drawGestureOf(rectConfig, t.state(), t.store.get)).toBeNull()
+  })
+
+  it('is a draw whose shape is the draft shape in drawing', () => {
+    const t = setup()
+    startDrawing(t)
+    t.send(drag([7, 9], { mods: { shift: true } }))
+    const gesture = drawGestureOf(rectConfig, t.state(), t.store.get)
+    expect(gesture).toEqual({ kind: 'draw', shape: t.draft() })
+    expect(gesture).toMatchObject({
+      kind: 'draw',
+      shape: { id: DRAFT_SHAPE_ID, x: 2, y: 3, width: 6, height: 6, fill: '#123456' },
+    })
   })
 })

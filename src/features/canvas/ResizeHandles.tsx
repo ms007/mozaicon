@@ -1,12 +1,23 @@
-import { useAtomValue } from 'jotai'
+import { atom, useAtomValue } from 'jotai'
+import { match } from 'ts-pattern'
 
 import type { Rect } from '@/lib/geometry/rect'
 import { viewBoxScaleAtom } from '@/store/atoms/canvas'
-import { isMarqueeActiveAtom } from '@/store/atoms/gestures/marquee'
-import { isMovingAtom } from '@/store/atoms/gestures/move'
-import { displayedSelectionBboxFromRegistryAtom as displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
+import { activeGestureAtom, displayedSelectionBboxAtom } from '@/store/atoms/gestures/registry'
 
 import { RESIZE_CURSOR } from './resizeCursors'
+
+const handlesInertAtom = atom((get) => {
+  const gesture = get(activeGestureAtom)
+  if (gesture === null) return false
+  return (
+    match(gesture)
+      .with({ kind: 'move' }, { kind: 'marquee' }, () => true)
+      // A nudge runs on keys and does not own the pointer.
+      .with({ kind: 'nudge' }, { kind: 'resize' }, { kind: 'draw' }, () => false)
+      .exhaustive()
+  )
+})
 
 function handlePositions(bbox: Rect) {
   const { x, y, width, height } = bbox
@@ -30,9 +41,7 @@ function handlePositions(bbox: Rect) {
 export function ResizeHandles() {
   const bbox = useAtomValue(displayedSelectionBboxAtom)
   const viewBoxScale = useAtomValue(viewBoxScaleAtom)
-  const isMoving = useAtomValue(isMovingAtom)
-  const isMarqueeActive = useAtomValue(isMarqueeActiveAtom)
-  const isInert = isMoving || isMarqueeActive
+  const isInert = useAtomValue(handlesInertAtom)
 
   if (!bbox) return null
 

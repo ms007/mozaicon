@@ -1,408 +1,270 @@
-import type { Getter, PrimitiveAtom } from 'jotai'
-import { atom, createStore } from 'jotai'
+import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
-import { rectTool } from '@/features/toolbar/tools/rect'
-import type { Rect } from '@/lib/geometry/rect'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
-import { seedDraw } from '@/test/fixtures/draw'
-import { seedMarquee } from '@/test/fixtures/marquee'
 import { seedMove } from '@/test/fixtures/move'
-import { seedNudge } from '@/test/fixtures/nudge'
-import { seedResize } from '@/test/fixtures/resize'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { down, drag, dragStart, driveActive, keyDown } from '@/test/toolEvents'
 
-import { type MarqueeDraft, marqueeDraftAtom } from './marquee'
+import { paintPreviewDraftAtom } from './paintPreview'
 import {
-  anyGestureDraftActiveAtom,
-  type DisplayContribution,
-  displayedSelectionBboxFromRegistryAtom,
-  type GestureAdapter,
-  gestureRegistry,
-  isAnyGestureActiveAtom,
-  setGestureRegistryForTest,
+  activeGestureAtom,
+  canStartNudgeAtom,
+  displayedSelectionBboxAtom,
+  isFrozenAtom,
+  renderedShapeAtom,
 } from './registry'
-import { resizeDraftAtom } from './resize'
 
-function makeAdapter(
-  name: string,
-  displayBbox?: (draft: string, get: Getter) => DisplayContribution,
-): { adapter: GestureAdapter<string>; draftAtom: PrimitiveAtom<string | null> } {
-  const draftAtom = atom<string | null>(null)
-  return {
-    adapter: { name, draftAtom, displayBbox },
-    draftAtom,
-  }
-}
+const R1 = { x: 2, y: 2, width: 4, height: 4 }
+const R2 = { x: 10, y: 10, width: 6, height: 6 }
 
-function withAdapters<D>(adapters: readonly GestureAdapter<D>[], fn: () => void) {
-  const restore = setGestureRegistryForTest(adapters)
-  try {
-    fn()
-  } finally {
-    restore()
-  }
-}
-
-describe('gestureRegistry', () => {
-  it('registers six adapters in Marquee > Resize > Move > Nudge > DrawTool > PaintPreview order', () => {
-    expect(gestureRegistry()).toHaveLength(6)
-    expect(gestureRegistry().map((a) => a.name)).toEqual([
-      'marquee',
-      'resize',
-      'move',
-      'nudge',
-      'drawTool',
-      'paintPreview',
-    ])
-  })
-})
-
-describe('isAnyGestureActiveAtom', () => {
-  it('returns false when no adapters are registered', () => {
-    const store = createStore()
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
-  })
-
-  it('returns false when all drafts are null', () => {
-    const { adapter: a } = makeAdapter('a')
-    const { adapter: b } = makeAdapter('b')
-    withAdapters([a, b], () => {
-      const store = createStore()
-      expect(store.get(isAnyGestureActiveAtom)).toBe(false)
-    })
-  })
-
-  it('returns true when exactly one draft is non-null', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a')
-    const { adapter: b } = makeAdapter('b')
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      expect(store.get(isAnyGestureActiveAtom)).toBe(true)
-    })
-  })
-
-  it('returns true when the second adapter is active', () => {
-    const { adapter: a } = makeAdapter('a')
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b')
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftB, 'active')
-      expect(store.get(isAnyGestureActiveAtom)).toBe(true)
-    })
-  })
-
-  it('returns false when only a blocksCommands:false adapter is active', () => {
-    const draftAtom = atom<string | null>(null)
-    const nonBlocking: GestureAdapter<string> = {
-      name: 'non-blocking',
-      draftAtom,
-      blocksCommands: false,
-    }
-    withAdapters([nonBlocking], () => {
-      const store = createStore()
-      store.set(draftAtom, 'active')
-      expect(store.get(isAnyGestureActiveAtom)).toBe(false)
-    })
-  })
-
-  it('an armed marquee does not make isAnyGestureActiveAtom true', () => {
-    const store = createStore()
-    seedMarquee(store, {
-      pointerId: 1,
-      startScreen: { x: 0, y: 0 },
-      startViewBox: { x: 0, y: 0 },
-      current: { x: 0, y: 0 },
-      additive: false,
-      baseSelection: [],
-    })
-    expect(store.get(isAnyGestureActiveAtom)).toBe(false)
-  })
-})
-
-describe('anyGestureDraftActiveAtom', () => {
-  it('is true for a non-blocking gesture like an armed marquee', () => {
-    const store = createStore()
-    expect(store.get(anyGestureDraftActiveAtom)).toBe(false)
-    seedMarquee(store, {
-      pointerId: 1,
-      startScreen: { x: 0, y: 0 },
-      startViewBox: { x: 0, y: 0 },
-      current: { x: 0, y: 0 },
-      additive: false,
-      baseSelection: [],
-    })
-    expect(store.get(anyGestureDraftActiveAtom)).toBe(true)
-  })
-})
-
-describe('displayedSelectionBboxFromRegistryAtom precedence', () => {
-  const rectA: Rect = { x: 0, y: 0, width: 10, height: 10 }
-  const rectB: Rect = { x: 20, y: 20, width: 5, height: 5 }
-
-  it('falls back to selectionBboxAtom when no adapter is active', () => {
-    const { adapter: a } = makeAdapter('a', () => ({ kind: 'rect', value: rectA }))
-    withAdapters([a], () => {
-      const store = createStore()
-      const result = store.get(displayedSelectionBboxFromRegistryAtom)
-      // Falls through to selectionBboxAtom (null when no shapes selected)
-      expect(result).toBeNull()
-    })
-  })
-
-  it('returns rect from the first active adapter with a rect contribution', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a', () => ({
-      kind: 'rect',
-      value: rectA,
-    }))
-    const { adapter: b } = makeAdapter('b', () => ({ kind: 'rect', value: rectB }))
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual(rectA)
-    })
-  })
-
-  it('respects list order: second adapter wins only when first is inactive', () => {
-    const { adapter: a } = makeAdapter('a', () => ({ kind: 'rect', value: rectA }))
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b', () => ({
-      kind: 'rect',
-      value: rectB,
-    }))
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftB, 'active')
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual(rectB)
-    })
-  })
-
-  it('hide contribution returns null', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a', () => ({ kind: 'hide' }))
-    withAdapters([a], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toBeNull()
-    })
-  })
-
-  it('passThrough skips adapter and continues to next', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a', () => ({ kind: 'passThrough' }))
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b', () => ({
-      kind: 'rect',
-      value: rectB,
-    }))
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      store.set(draftB, 'active')
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual(rectB)
-    })
-  })
-
-  it('falls back to selectionBbox when active adapter has no displayBbox', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a')
-    withAdapters([a], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      // No displayBbox → falls back to selectionBboxAtom (null with no shapes)
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toBeNull()
-    })
-  })
-
-  it('passThrough then fallback when no further adapter is active', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a', () => ({ kind: 'passThrough' }))
-    const { adapter: b } = makeAdapter('b', () => ({ kind: 'rect', value: rectB }))
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      // b is not active, so after a passes through, we fall back
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toBeNull()
-    })
-  })
-
-  it('passes the actual draft value to displayBbox', () => {
-    let received: unknown = undefined
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a', (draft) => {
-      received = draft
-      return { kind: 'rect', value: rectA }
-    })
-    withAdapters([a], () => {
-      const store = createStore()
-      store.set(draftA, 'my-draft')
-      store.get(displayedSelectionBboxFromRegistryAtom)
-      expect(received).toBe('my-draft')
-    })
-  })
-
-  it('active adapter without displayBbox shadows later active adapters', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a')
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b', () => ({
-      kind: 'rect',
-      value: rectB,
-    }))
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      store.set(draftB, 'active')
-      // a has no displayBbox → returns selectionBboxAtom, b is never consulted
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toBeNull()
-    })
-  })
-
-  it('chain of passThrough adapters falls through to selectionBboxAtom', () => {
-    const { adapter: a, draftAtom: draftA } = makeAdapter('a', () => ({ kind: 'passThrough' }))
-    const { adapter: b, draftAtom: draftB } = makeAdapter('b', () => ({ kind: 'passThrough' }))
-    withAdapters([a, b], () => {
-      const store = createStore()
-      store.set(draftA, 'active')
-      store.set(draftB, 'active')
-      expect(store.get(displayedSelectionBboxFromRegistryAtom)).toBeNull()
-    })
-  })
-})
-
-describe('at-most-one-active invariant across state space', () => {
-  it('verifies each adapter can be the sole active gesture', () => {
-    const adapters = Array.from({ length: 3 }, (_, i) => makeAdapter(`adapter-${String(i)}`))
-    const adapterList = adapters.map((a) => a.adapter)
-
-    withAdapters(adapterList, () => {
-      for (const target of adapters) {
-        const store = createStore()
-        store.set(target.draftAtom, 'active')
-
-        expect(store.get(isAnyGestureActiveAtom)).toBe(true)
-
-        const activeCount = adapters.filter((a) => store.get(a.draftAtom) !== null).length
-        expect(activeCount).toBe(1)
-      }
-    })
-  })
-})
-
-describe('GestureAdapter type constraint', () => {
-  it('accepts an adapter with only name and draftAtom (no second atom slot)', () => {
-    const draftAtom = atom<string | null>(null)
-    const adapter: GestureAdapter<string> = {
-      name: 'minimal',
-      draftAtom,
-    }
-    expect(adapter.name).toBe('minimal')
-    expect(adapter.draftAtom).toBe(draftAtom)
-    expect(adapter.displayBbox).toBeUndefined()
-  })
-})
-
-const testDoc = makeIcon([
-  makeRect({ id: 'r1', x: 2, y: 2, width: 4, height: 4 }),
-  makeRect({ id: 'r2', x: 10, y: 10, width: 6, height: 6 }),
-])
-
-function makeStore() {
+function setup(selection: string[] = ['r1']) {
   const store = createStore()
-  store.set(activeIconAtom, testDoc)
+  store.set(
+    activeIconAtom,
+    makeIcon([
+      makeRect({ id: 'r1', ...R1 }),
+      makeRect({ id: 'r2', ...R2 }),
+      makeRect({ id: 'hidden', x: 30, y: 30, width: 2, height: 2, visible: false }),
+    ]),
+  )
+  if (selection.length > 0) store.set(selectShapesCommand, selection)
   return store
 }
 
-const sampleMarquee: MarqueeDraft = {
-  pointerId: 1,
-  startScreen: { x: 0, y: 0 },
-  startViewBox: { x: 0, y: 0 },
-  current: { x: 8, y: 8 },
-  additive: false,
-  baseSelection: [],
+type Store = ReturnType<typeof setup>
+
+const onShape = (id: string) => ({ hit: { kind: 'shape' as const, id } })
+
+function move(store: Store, to: [number, number]) {
+  const select = driveActive(store, 'select')
+  select.send(down([3, 3], onShape('r1')), dragStart([3, 3], to, onShape('r1')))
+  return select
 }
 
-describe('real adapter precedence: Marquee > Resize > Move > Draw', () => {
-  it('resize draft wins over nudge draft', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    seedResize(store, { r1: { x: 0, y: 0, width: 20, height: 20 } })
-    seedNudge(store, rectTool, { ids: ['r1'], dx: 100, dy: 100 })
+function nudge(store: Store, tool: 'select' | 'rect' = 'select') {
+  driveActive(store, tool).send(keyDown('ArrowRight'))
+}
 
-    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
-      x: 0,
-      y: 0,
-      width: 20,
-      height: 20,
+function resize(store: Store) {
+  const handle = { hit: { kind: 'handle' as const, position: 'se' as const } }
+  driveActive(store, 'select').send(down([6, 6], handle), dragStart([6, 6], [10, 10], handle))
+}
+
+function draw(store: Store) {
+  driveActive(store, 'rect').send(down([3, 5]), dragStart([3, 5], [10, 14]))
+}
+
+function marquee(store: Store, from: [number, number], to: [number, number], shift = false) {
+  const mods = { shift }
+  driveActive(store, 'select').send(down(from, { mods }), dragStart(from, to, { mods }))
+}
+
+describe('displayedSelectionBboxAtom per gesture kind', () => {
+  it('no gesture: the visible selection bbox', () => {
+    const store = setup(['r1', 'hidden'])
+    expect(store.get(activeGestureAtom)).toBeNull()
+    expect(store.get(displayedSelectionBboxAtom)).toEqual(R1)
+  })
+
+  it('move: the bbox of the moved shapes, translated', () => {
+    const store = setup()
+    move(store, [8, 6])
+    expect(store.get(activeGestureAtom)?.kind).toBe('move')
+    expect(store.get(displayedSelectionBboxAtom)).toEqual({ x: 7, y: 5, width: 4, height: 4 })
+  })
+
+  it('move: hidden when none of the frozen ids is a visible shape', () => {
+    const store = setup([])
+    seedMove(store, { ids: ['hidden'], dx: 1, dy: 1 })
+    expect(store.get(displayedSelectionBboxAtom)).toBeNull()
+  })
+
+  it.each(['select', 'rect'] as const)(
+    'nudge in %s: the bbox of the nudged shapes, translated',
+    (tool) => {
+      const store = setup()
+      nudge(store, tool)
+      expect(store.get(activeGestureAtom)?.kind).toBe('nudge')
+      expect(store.get(displayedSelectionBboxAtom)).toEqual({ x: 3, y: 2, width: 4, height: 4 })
+    },
+  )
+
+  it('resize: the union of the draft rects', () => {
+    const store = setup()
+    resize(store)
+    expect(store.get(activeGestureAtom)?.kind).toBe('resize')
+    expect(store.get(displayedSelectionBboxAtom)).toEqual({ x: 2, y: 2, width: 8, height: 8 })
+  })
+
+  it('draw: the bbox of the draft shape', () => {
+    const store = setup()
+    draw(store)
+    expect(store.get(activeGestureAtom)?.kind).toBe('draw')
+    expect(store.get(displayedSelectionBboxAtom)).toEqual({ x: 3, y: 5, width: 7, height: 9 })
+  })
+
+  it('marquee: the bbox of the preview selection', () => {
+    const store = setup()
+    marquee(store, [9, 9], [17, 17])
+    expect(store.get(activeGestureAtom)?.kind).toBe('marquee')
+    expect(store.get(displayedSelectionBboxAtom)).toEqual(R2)
+  })
+
+  it('marquee without hits falls through to the selection bbox', () => {
+    const store = setup()
+    marquee(store, [40, 40], [41, 41])
+    expect(store.get(displayedSelectionBboxAtom)).toEqual(R1)
+  })
+
+  it('additive marquee without a preview hides the bbox', () => {
+    const store = setup([])
+    marquee(store, [40, 40], [41, 41], true)
+    expect(store.get(activeGestureAtom)).toMatchObject({ kind: 'marquee', additive: true })
+    expect(store.get(displayedSelectionBboxAtom)).toBeNull()
+  })
+
+  it('paint preview leaves the selection bbox; a gesture wins over it', () => {
+    const store = setup()
+    store.set(paintPreviewDraftAtom, { r1: { fill: '#ff0000' } })
+    expect(store.get(displayedSelectionBboxAtom)).toEqual(R1)
+
+    move(store, [8, 6])
+    expect(store.get(displayedSelectionBboxAtom)).toEqual({ x: 7, y: 5, width: 4, height: 4 })
+    expect(store.get(renderedShapeAtom('r1'))).toMatchObject({
+      shape: { fill: '#ff0000' },
+      offset: { dx: 5, dy: 3 },
     })
   })
 
-  it('marquee, resize and move are states of the Select tool, so one replaces the other', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    seedMarquee(store, sampleMarquee)
-    seedResize(store, { r1: { x: 0, y: 0, width: 99, height: 99 } })
+  it('keeps its value by reference while the bbox does not change', () => {
+    const store = setup()
+    const select = move(store, [8, 6])
+    const first = store.get(displayedSelectionBboxAtom)
+    select.send(drag([8, 6]))
+    expect(store.get(displayedSelectionBboxAtom)).toBe(first)
+  })
+})
 
-    expect(store.get(marqueeDraftAtom)).toBeNull()
-    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
-      x: 0,
-      y: 0,
-      width: 99,
-      height: 99,
-    })
-
-    seedMove(store, { ids: ['r1'], dx: 1, dy: 1 })
-
-    expect(store.get(resizeDraftAtom)).toBeNull()
+describe('isFrozenAtom', () => {
+  it.each([
+    ['move', (s: Store) => move(s, [8, 6])],
+    [
+      'nudge',
+      (s: Store) => {
+        nudge(s)
+      },
+    ],
+    ['resize', resize],
+    ['draw', draw],
+  ])('is true during a %s', (_kind, start) => {
+    const store = setup()
+    start(store)
+    expect(store.get(isFrozenAtom)).toBe(true)
   })
 
-  it('move draft wins over draw draft', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    seedMove(store, { ids: ['r1'], dx: 5, dy: 3 })
-    seedDraw(store, { x: 100, y: 100, width: 1, height: 1 })
+  it('is false without a gesture, during a marquee and during a paint preview', () => {
+    const store = setup()
+    expect(store.get(isFrozenAtom)).toBe(false)
 
-    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
-      x: 7,
-      y: 5,
-      width: 4,
-      height: 4,
+    store.set(paintPreviewDraftAtom, { r1: { fill: '#ff0000' } })
+    expect(store.get(isFrozenAtom)).toBe(false)
+    store.set(paintPreviewDraftAtom, null)
+
+    marquee(store, [9, 9], [17, 17])
+    expect(store.get(isFrozenAtom)).toBe(false)
+  })
+
+  it('is false during a press below the threshold', () => {
+    const store = setup()
+    driveActive(store, 'select').send(down([3, 3], onShape('r1')))
+    expect(store.get(isFrozenAtom)).toBe(false)
+  })
+})
+
+describe('canStartNudgeAtom', () => {
+  it('is true with no gesture and no paint preview', () => {
+    expect(setup().get(canStartNudgeAtom)).toBe(true)
+  })
+
+  it.each([
+    ['move', (s: Store) => move(s, [8, 6])],
+    [
+      'marquee',
+      (s: Store) => {
+        marquee(s, [9, 9], [17, 17])
+      },
+    ],
+    ['resize', resize],
+    ['draw', draw],
+    [
+      'nudge',
+      (s: Store) => {
+        nudge(s)
+      },
+    ],
+  ])('is false during a %s', (_kind, start) => {
+    const store = setup()
+    start(store)
+    expect(store.get(canStartNudgeAtom)).toBe(false)
+  })
+
+  it('is false while a paint preview is open', () => {
+    const store = setup()
+    store.set(paintPreviewDraftAtom, { r1: { fill: '#ff0000' } })
+    expect(store.get(canStartNudgeAtom)).toBe(false)
+  })
+})
+
+describe('renderedShapeAtom', () => {
+  it('is the stored shape without a gesture', () => {
+    const store = setup()
+    const r1 = store.get(activeIconAtom).shapes[0]
+    expect(store.get(renderedShapeAtom('r1'))).toEqual({ shape: r1, offset: null })
+    expect(store.get(renderedShapeAtom('missing'))).toBeUndefined()
+  })
+
+  it('applies the resize geometry', () => {
+    const store = setup()
+    resize(store)
+    expect(store.get(renderedShapeAtom('r1'))).toMatchObject({
+      shape: { id: 'r1', x: 2, y: 2, width: 8, height: 8 },
+      offset: null,
     })
   })
 
-  it('draw draft shows bboxOf(shape) when it is the only active gesture', () => {
-    const store = makeStore()
-    seedDraw(store, { x: 3, y: 5, width: 7, height: 9 })
-
-    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
-      x: 3,
-      y: 5,
-      width: 7,
-      height: 9,
+  it('applies the paint preview', () => {
+    const store = setup()
+    store.set(paintPreviewDraftAtom, { r1: { fill: '#ff0000', stroke: '#00ff00' } })
+    expect(store.get(renderedShapeAtom('r1'))).toMatchObject({
+      shape: { id: 'r1', ...R1, fill: '#ff0000', stroke: '#00ff00' },
+      offset: null,
     })
   })
 
-  it('additive-empty marquee suppresses the static bbox (hide path)', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    seedMarquee(store, {
-      ...sampleMarquee,
-      startViewBox: { x: 100, y: 100 },
-      current: { x: 101, y: 101 },
-      additive: true,
-      baseSelection: [],
+  it('carries the offset of a move that includes the shape', () => {
+    const store = setup()
+    move(store, [8, 6])
+    expect(store.get(renderedShapeAtom('r1'))).toMatchObject({
+      shape: { ...R1 },
+      offset: { dx: 5, dy: 3 },
     })
-
-    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toBeNull()
+    expect(store.get(renderedShapeAtom('r2'))?.offset).toBeNull()
   })
 
-  it('non-additive empty marquee falls through to static selection bbox', () => {
-    const store = makeStore()
-    store.set(selectShapesCommand, ['r1'])
-    seedMarquee(store, {
-      ...sampleMarquee,
-      startViewBox: { x: 100, y: 100 },
-      current: { x: 101, y: 101 },
-    })
+  it('carries the offset of a nudge that includes the shape', () => {
+    const store = setup()
+    nudge(store, 'rect')
+    expect(store.get(renderedShapeAtom('r1'))?.offset).toEqual({ dx: 1, dy: 0 })
+  })
 
-    expect(store.get(displayedSelectionBboxFromRegistryAtom)).toEqual({
-      x: 2,
-      y: 2,
-      width: 4,
-      height: 4,
-    })
+  it('keeps an unaffected shape by reference while another shape moves', () => {
+    const store = setup()
+    const before = store.get(renderedShapeAtom('r2'))
+    const select = move(store, [8, 6])
+    select.send(drag([9, 7]))
+    expect(store.get(renderedShapeAtom('r1'))?.offset).toEqual({ dx: 6, dy: 4 })
+    expect(store.get(renderedShapeAtom('r2'))).toBe(before)
   })
 })

@@ -1,10 +1,12 @@
-import { atom, createStore } from 'jotai'
+import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
+import { makeMarqueeDraft, seedMarquee } from '@/test/fixtures/marquee'
+import { seedMove } from '@/test/fixtures/move'
 import type { Icon } from '@/types/shapes'
 
-import { type GestureAdapter, setGestureRegistryForTest } from './gestures/registry'
+import { paintPreviewDraftAtom } from './gestures/paintPreview'
 import { effectiveHoveredShapeIdAtom, hoveredShapeIdAtom } from './hover'
 import { activeIconAtom } from './project'
 import { commitSelectionAtom } from './selection'
@@ -100,43 +102,27 @@ describe('effectiveHoveredShapeIdAtom', () => {
     expect(store.get(effectiveHoveredShapeIdAtom)).toBeNull()
   })
 
-  it('suppresses when any gesture is active', () => {
-    const draftAtom = atom<object | null>(null)
-    const fakeAdapter: GestureAdapter<object> = {
-      name: 'fake',
-      draftAtom,
-    }
-    const restore = setGestureRegistryForTest([fakeAdapter])
+  it('suppresses while a freezing gesture is active', () => {
+    const store = makeStore()
+    store.set(hoveredShapeIdAtom, 'r1')
+    expect(store.get(effectiveHoveredShapeIdAtom)).toBe('r1')
 
-    try {
-      const store = makeStore()
-      store.set(hoveredShapeIdAtom, 'r1')
-      expect(store.get(effectiveHoveredShapeIdAtom)).toBe('r1')
-
-      store.set(draftAtom, {})
-      expect(store.get(effectiveHoveredShapeIdAtom)).toBeNull()
-    } finally {
-      restore()
-    }
+    seedMove(store, { ids: ['r3'], dx: 1, dy: 1 })
+    expect(store.get(effectiveHoveredShapeIdAtom)).toBeNull()
   })
 
-  it('does not suppress for a non-blocking gesture (blocksCommands: false)', () => {
-    const draftAtom = atom<object | null>(null)
-    const nonBlockingAdapter: GestureAdapter<object> = {
-      name: 'non-blocking',
-      draftAtom,
-      blocksCommands: false,
-    }
-    const restore = setGestureRegistryForTest([nonBlockingAdapter])
+  it('does not suppress during a marquee', () => {
+    const store = makeStore()
+    store.set(hoveredShapeIdAtom, 'r1')
+    seedMarquee(store, makeMarqueeDraft({ current: { x: 1, y: 1 } }))
+    expect(store.get(effectiveHoveredShapeIdAtom)).toBe('r1')
+  })
 
-    try {
-      const store = makeStore()
-      store.set(hoveredShapeIdAtom, 'r1')
-      store.set(draftAtom, {})
-      expect(store.get(effectiveHoveredShapeIdAtom)).toBe('r1')
-    } finally {
-      restore()
-    }
+  it('does not suppress during a paint preview', () => {
+    const store = makeStore()
+    store.set(hoveredShapeIdAtom, 'r1')
+    store.set(paintPreviewDraftAtom, { r3: { fill: '#ff0000' } })
+    expect(store.get(effectiveHoveredShapeIdAtom)).toBe('r1')
   })
 
   it('shows highlight for non-selected shape during multi-selection', () => {

@@ -4,7 +4,8 @@ import type { CanvasEvent, KeyInput } from '@/features/canvas/input/events'
 import type { Modifiers } from '@/features/canvas/input/events'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import { isSelectable } from '@/lib/selection'
-import { anyGestureDraftActiveAtom } from '@/store/atoms/gestures/registry'
+import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
+import { canStartNudgeAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
 import { moveSelectionCommand } from '@/store/commands/moveSelection'
@@ -33,9 +34,14 @@ export function nudgeCapturesKey(state: { s: string }, { key }: KeyInput): boole
   return (state.s === 'idle' || isNudging(state)) && isArrowKey(key)
 }
 
-export function nudgeDraftOf(state: { s: string }): NudgeDraft | null {
+function nudgeDraftOf(state: { s: string }): NudgeDraft | null {
   if (!isNudging(state)) return null
   return { ids: state.ids, dx: state.delta.x, dy: state.delta.y }
+}
+
+export function nudgeGestureOf(state: { s: string }): ActiveGesture | null {
+  const draft = nudgeDraftOf(state)
+  return draft ? { kind: 'nudge', draft } : null
 }
 
 function step(key: string, mods: Modifiers, delta: Vec2): Vec2 {
@@ -46,7 +52,7 @@ function step(key: string, mods: Modifiers, delta: Vec2): Vec2 {
 
 // The first arrow key-down starts the draft, so the Nudge Set is read here (I11).
 export function startNudge(ev: CanvasEvent & { type: 'key-down' }, read: Read): NudgeState | null {
-  if (!isArrowKey(ev.key) || read(anyGestureDraftActiveAtom)) return null
+  if (!isArrowKey(ev.key) || !read(canStartNudgeAtom)) return null
   const shapes = read(activeIconAtom).shapes
   const ids = read(selectedIdsAtom).filter((id) => {
     const shape = shapes.find((s) => s.id === id)

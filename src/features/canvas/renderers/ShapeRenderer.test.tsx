@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { selectTool } from '@/features/toolbar/tools/select'
 import { effectiveHoveredShapeIdAtom } from '@/store/atoms/hover'
-import { activeIconAtom, shapeAtomsAtom } from '@/store/atoms/project'
+import { activeIconAtom, shapeIdsAtom } from '@/store/atoms/project'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { renderWithStore } from '@/test/renderWithStore'
 import { seedSelection } from '@/test/seedSelection'
@@ -16,17 +16,14 @@ import { ShapeRenderer } from './ShapeRenderer'
 const IDS = ['a', 'b', 'c']
 
 function ProfiledShapes({ renders }: { renders: Map<string, number> }) {
-  const shapeAtoms = useAtomValue(shapeAtomsAtom)
+  const shapeIds = useAtomValue(shapeIdsAtom)
   return (
     <svg>
-      {shapeAtoms.map((shapeAtom, i) => {
-        const id = IDS[i] ?? String(i)
-        return (
-          <Profiler key={id} id={id} onRender={() => renders.set(id, (renders.get(id) ?? 0) + 1)}>
-            <ShapeRenderer shapeAtom={shapeAtom} />
-          </Profiler>
-        )
-      })}
+      {shapeIds.map((id) => (
+        <Profiler key={id} id={id} onRender={() => renders.set(id, (renders.get(id) ?? 0) + 1)}>
+          <ShapeRenderer id={id} />
+        </Profiler>
+      ))}
     </svg>
   )
 }

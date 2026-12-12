@@ -26,6 +26,18 @@ const noSwitch = {
     "Use ts-pattern's match(...).exhaustive() instead of switch, so a new union member fails the build at every unhandled site.",
 }
 
+const noShadcnImport = {
+  group: ['@/components/ui/*'],
+  message:
+    'Import shadcn primitives from @/components/primitives/* instead. The ui/ folder is shadcn-generated output and is overwritten on regeneration; the primitives/ layer is a stable pass-through seam so that app-wide imports never drift with the shadcn update cadence.',
+}
+
+const noFeatureImport = {
+  group: ['@/features/*', '**/../features/*'],
+  message:
+    'The store does not depend on features (docs/adr/0003-store-does-not-depend-on-features.md). Move the shared code into src/store or src/lib, or let the feature register it, as registerToolView does.',
+}
+
 // Flat config replaces rule options per block instead of merging them, so
 // overrides that drop noKeyListener spread one of these lists.
 const restrictedSyntaxEverywhere = [noDangerouslySetInnerHTML]
@@ -75,13 +87,7 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            {
-              group: ['@/components/ui/*'],
-              message:
-                'Import shadcn primitives from @/components/primitives/* instead. The ui/ folder is shadcn-generated output and is overwritten on regeneration; the primitives/ layer is a stable pass-through seam so that app-wide imports never drift with the shadcn update cadence.',
-            },
-          ],
+          patterns: [noShadcnImport],
         },
       ],
     },
@@ -90,6 +96,12 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc, noKeyListener],
+    },
+  },
+  {
+    files: ['src/store/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noShadcnImport, noFeatureImport] }],
     },
   },
   {

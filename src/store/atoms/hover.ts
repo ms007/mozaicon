@@ -1,21 +1,20 @@
 import { atom } from 'jotai'
 import { atomFamily } from 'jotai-family'
 
-import { canvasHoverAtom } from '@/features/canvas/input/activeTool'
-
-import { isAnyGestureActiveAtom } from './gestures/registry'
+import { activeToolHoverAtom } from './gestures/activeGesture'
+import { isFrozenAtom } from './gestures/registry'
 import { shapeAtom } from './project'
 import { selectedIdsAtom } from './selection'
 
 // The layers-panel half of the Hover Highlight; the canvas half derives from
-// the active tool's state (canvasHoverAtom).
+// the active tool's state, read through the registered tool view.
 export const hoveredShapeIdAtom = atom<string | null>(null)
 
 export const effectiveHoveredShapeIdAtom = atom((get) => {
-  const id = get(canvasHoverAtom) ?? get(hoveredShapeIdAtom)
+  const id = get(activeToolHoverAtom) ?? get(hoveredShapeIdAtom)
   if (id == null) return null
 
-  if (get(isAnyGestureActiveAtom)) return null
+  if (get(isFrozenAtom)) return null
 
   const selectedIds = get(selectedIdsAtom)
   if (selectedIds.includes(id)) return null

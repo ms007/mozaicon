@@ -6,7 +6,7 @@ import { rectEqual } from '@/lib/geometry/rect'
 import { bboxOfMany } from '@/lib/svg/bbox'
 import type { Icon } from '@/types/shapes'
 
-import { moveDraftAtom } from './gestures/move'
+import { activeGestureAtom } from './gestures/activeGesture'
 import { activeIconIdAtom, shapeAtom } from './project'
 
 const EMPTY: string[] = []
@@ -31,9 +31,12 @@ const activeSelectionAtom = atom(
 
 // A select-and-move commits its selection only on pointerup (ADR 0002); until
 // then the draft's pending selection is what the user sees as selected.
-export const selectedIdsAtom = atom(
-  (get) => get(moveDraftAtom)?.selection ?? get(activeSelectionAtom),
-)
+export const selectedIdsAtom = atom((get) => {
+  const gesture = get(activeGestureAtom)
+  return (
+    (gesture?.kind === 'move' ? gesture.draft.selection : undefined) ?? get(activeSelectionAtom)
+  )
+})
 
 export const rememberedSelectionAtom = atom(
   (get) => (iconId: string) => get(selectionsByIconAtom).get(iconId) ?? EMPTY,
@@ -58,7 +61,7 @@ const visibleSelectedShapesAtom = atom((get) => {
 
 export const visibleSelectionBboxAtom = selectAtom(visibleSelectedShapesAtom, bboxOfMany, rectEqual)
 
-export function selectionEqual(a: string[], b: string[]): boolean {
+export function selectionEqual(a: readonly string[], b: readonly string[]): boolean {
   if (a === b) return true
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
