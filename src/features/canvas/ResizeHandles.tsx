@@ -1,4 +1,5 @@
 import { atom, useAtomValue } from 'jotai'
+import { match } from 'ts-pattern'
 
 import type { Rect } from '@/lib/geometry/rect'
 import { viewBoxScaleAtom } from '@/store/atoms/canvas'
@@ -6,10 +7,16 @@ import { activeGestureAtom, displayedSelectionBboxAtom } from '@/store/atoms/ges
 
 import { RESIZE_CURSOR } from './resizeCursors'
 
-// A nudge leaves the handles live: only a pointer gesture owns the pointer.
 const handlesInertAtom = atom((get) => {
-  const kind = get(activeGestureAtom)?.kind
-  return kind === 'move' || kind === 'marquee'
+  const gesture = get(activeGestureAtom)
+  if (gesture === null) return false
+  return (
+    match(gesture)
+      .with({ kind: 'move' }, { kind: 'marquee' }, () => true)
+      // A nudge runs on keys and does not own the pointer.
+      .with({ kind: 'nudge' }, { kind: 'resize' }, { kind: 'draw' }, () => false)
+      .exhaustive()
+  )
 })
 
 function handlePositions(bbox: Rect) {
