@@ -25,9 +25,10 @@ samplers, and per-gesture mechanics in full.
   and returns to `idle`. Paint Preview is the only written draft. See
   @docs/tools.md.
 - **The registry decides per kind.** `src/store/atoms/gestures/registry.ts`
-  derives the displayed bbox, `renderedShapeAtom`, `isFrozenAtom` and
-  `canStartNudgeAtom` from `activeGestureAtom` and the Paint Preview, each
-  with an exhaustive `match` on `kind`. No adapter list, no precedence.
+  derives the displayed bbox, `renderedShapeAtom` and `isFrozenAtom` from
+  `activeGestureAtom` and the Paint Preview, each with an exhaustive `match`
+  on `kind`. `canStartNudgeAtom` needs no `match`: any gesture or an open
+  Paint Preview blocks a nudge. No adapter list, no precedence.
 - **Commands freeze during a gesture.** Every dispatch no-ops while
   `isFrozenAtom` is true. Don't work around the freeze — commit on gesture
   end instead. The freeze follows the gesture, not the busy tool: a press
