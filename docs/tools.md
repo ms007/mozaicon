@@ -211,7 +211,7 @@ idle           ──down(shape)───► pressing-shape                     
 pressing-shape ──up──────────────► idle + click semantics                S-10..S-12
                (shape no longer selectable, or wasDrag) ► idle, no commit  S-15
 pressing-shape ──drag-start──────► moving (Move Set and pending selection read here)  S-13, S-14, I11
-               (shape no longer selectable, empty Move Set, another draft live) ► pressing-shape  S-15, S-16
+               (shape no longer selectable, empty Move Set) ► pressing-shape  S-15
 moving         ──drag────────────► moving                                S-17
 moving         ──up──────────────► idle + selectAndMove (pending) or moveSelection (dx ≠ 0 ∨ dy ≠ 0)  S-18
 pressing-shape ──cancel──────────► idle + the pending selection, read here, as one step  S-19, S-20
@@ -224,7 +224,7 @@ anything else ───────────────────► stay
 - The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
 - The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
 - The `move` case (`moveGestureOf`) carries a _Translation Draft_ `{ ids, dx, dy, selection? }`, only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the move is live. The move freezes commands (G-01).
-- `drag-start` stays a press while another freezing draft is live, so two drafts never fork (S-16). In the app a press during a nudge never gets that far: the dispatcher ignores a `down` while the tool is busy (K-12).
+- One gesture at a time: the dispatcher ignores a `down` while the tool is busy (K-12), and only the active tool has a gesture, so `drag-start` never meets another live draft.
 
 ### Resize (`resizeFragment.ts`, embedded in Select)
 
@@ -245,7 +245,7 @@ type ResizeState =
 idle            ──down(handle)──► pressing-handle                      S-30
 pressing-handle ──up────────────► idle, no commit                      S-31 (O6)
 pressing-handle ──drag-start────► resizing (selection and bbox read here)  S-31, I11
-                (empty selection, another draft live) ► pressing-handle
+                (empty selection) ► pressing-handle
 resizing        ──drag──────────► resizing                             S-32
 resizing        ──up────────────► idle + resizeShape at the release point  S-33
 pressing-handle, resizing ──cancel──► idle, no commit, selection kept  S-34, S-36
