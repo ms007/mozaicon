@@ -1,13 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="386.484 35.848 220 220">
-  <style>
-    path {
-      fill: #222;
-    }
-    @media (prefers-color-scheme: dark) {
-      path {
-        fill: #fff;
-      }
-    }
-  </style>
-  <path d="M543.46 231.736l19.712-40.704-66.304-19.2 51.712-78.336V59.96H432.356v42.752h57.088l-59.648 93.184z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 95 800 800">
+  <path d="M230 108H755V258L727 300H230Z" fill="#7C3AED"/>
+  <path d="M488 300H727L522 612L323 560Z" fill="#EC4899"/>
+  <path d="M323 560L522 612L820 700L732 882L220 720Z" fill="#F59E0B"/>
 </svg>
