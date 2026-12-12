@@ -50,6 +50,16 @@ describe('LayerThumbnail', () => {
     expect(((shape.x - x) * 16) / width).toBeCloseTo(1.5)
   })
 
+  it.each([
+    { width: 0, height: 8, drawn: ['1', '8'] },
+    { width: 10, height: 0, drawn: ['10', '1'] },
+    { width: 0, height: 0, drawn: ['1', '1'] },
+  ])('draws a $width x $height rect with sides of at least 1', ({ width, height, drawn }) => {
+    const { container } = render(<LayerThumbnail shape={{ ...rect, width, height }} />)
+    const rectEl = container.querySelector('rect')
+    expect([rectEl?.getAttribute('width'), rectEl?.getAttribute('height')]).toEqual(drawn)
+  })
+
   it('renders a rect with uniform radii as <rect>', () => {
     const shape: RectShape = { ...rect, corners: { ...DEFAULT_CORNERS, radii: [3, 3, 3, 3] } }
     const { container } = render(<LayerThumbnail shape={shape} />)
