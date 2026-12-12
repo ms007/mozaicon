@@ -269,7 +269,7 @@ pnpm test:e2e --ui     # Playwright UI mode
 2. `eslint` (lint)
 3. `prettier --check` (formatting)
 4. `vitest run --project unit` (unit + component)
-5. `vitest run --project tooling` (check script and runner helpers)
+5. `vitest run --project tooling` (check script, lint rules and runner helpers)
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request:
 

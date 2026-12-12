@@ -23,7 +23,7 @@ export default mergeConfig(
             exclude: ['e2e/**', 'node_modules/**'],
           },
         },
-        // The Sandcastle runner and the check script. Top level only, so the
+        // The Sandcastle runner, the check script and the lint rules. Top level only, so the
         // ticket worktrees under .sandcastle/worktrees never match.
         {
           extends: true,

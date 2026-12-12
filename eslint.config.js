@@ -17,8 +17,61 @@ const noKeyListener = {
   selector:
     "CallExpression:matches([callee.property.name='addEventListener'], [callee.name='addEventListener'])[arguments.0.value=/^key(down|up)$/]",
   message:
-    'One-shot shortcuts go through src/features/shortcuts/registry.ts. A held-key Gesture needs its listener allowlisted in eslint.config.js. Use onKeyDown/onKeyUp for component-local keys.',
+    'I9: the Keyboard Router (src/features/shortcuts/useGlobalShortcuts.ts) is the only key listener. One-shot shortcuts go through src/features/shortcuts/registry.ts, a held-key Gesture takes its keys through capturesKey. Use onKeyDown/onKeyUp for component-local keys.',
 }
+
+const pointerHandlerMessage =
+  'I1: only the Canvas Input Dispatcher (src/features/canvas/input/) registers pointer handlers on the canvas. Mark the element with data-hit and handle the event in a tool. See docs/tools.md.'
+
+const noCanvasPointerHandler = [
+  {
+    selector: 'JSXAttribute[name.name=/^on(Pointer|GotPointerCapture|LostPointerCapture)/]',
+    message: pointerHandlerMessage,
+  },
+  {
+    selector:
+      "CallExpression:matches([callee.property.name='addEventListener'], [callee.name='addEventListener'])[arguments.0.value=/^(pointer|gotpointercapture|lostpointercapture)/]",
+    message: pointerHandlerMessage,
+  },
+]
+
+const noStoppedEvent = {
+  selector: 'CallExpression[callee.property.name=/^stop(Immediate)?Propagation$/]',
+  message:
+    'I2: no stopPropagation on the canvas. The dispatcher listens in the capture phase and decides through isCanvasTarget and data-hit who gets an event. See docs/tools.md.',
+}
+
+const toolPurityMessage =
+  'I3: a tool reads only through read and changes the store only through returned commits. No DOM, no store, no module state. See docs/tools.md.'
+
+const noToolModuleState = [
+  {
+    selector: ':matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind=/^(let|var)$/]',
+    message: toolPurityMessage,
+  },
+  {
+    // An empty collection at module level is only useful when something fills it later.
+    selector:
+      ':matches(Program, ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > NewExpression[callee.name=/^(Weak)?(Map|Set)$/][arguments.length=0]',
+    message: toolPurityMessage,
+  },
+]
+
+// On top of no-restricted-imports, so the shadcn ban stays in force for tools.
+const noToolSideEffectImports = [
+  { group: ['jotai', 'jotai-*'], allowTypeImports: true, message: toolPurityMessage },
+  {
+    group: [
+      'react',
+      'react-dom',
+      '@/store/types',
+      '**/lib/svg/gestureSampler',
+      '**/canvas/input/*',
+      '!**/canvas/input/events',
+    ],
+    message: toolPurityMessage,
+  },
+]
 
 const noSwitch = {
   selector: 'SwitchStatement',
@@ -42,6 +95,7 @@ const noFeatureImport = {
 // overrides that drop noKeyListener spread one of these lists.
 const restrictedSyntaxEverywhere = [noDangerouslySetInnerHTML]
 const restrictedSyntaxInSrc = [...restrictedSyntaxEverywhere, noSwitch]
+const restrictedSyntaxInCanvas = [...restrictedSyntaxInSrc, noKeyListener, noStoppedEvent]
 
 export default defineConfig([
   globalIgnores([
@@ -99,6 +153,39 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/features/canvas/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...restrictedSyntaxInCanvas],
+    },
+  },
+  {
+    files: ['src/features/canvas/**/*.{ts,tsx}'],
+    ignores: ['src/features/canvas/input/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...restrictedSyntaxInCanvas, ...noCanvasPointerHandler],
+    },
+  },
+  {
+    files: ['src/features/toolbar/tools/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...restrictedSyntaxInSrc,
+        noKeyListener,
+        ...noToolModuleState,
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...['globalThis', ...Object.keys(globals.browser)].map((name) => ({
+          name,
+          message: toolPurityMessage,
+        })),
+      ],
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: noToolSideEffectImports }],
+    },
+  },
+  {
     files: ['src/store/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [noShadcnImport, noFeatureImport] }],
@@ -131,11 +218,8 @@ export default defineConfig([
     },
   },
   {
-    // Nudge is a held-key Gesture and needs keyup, which the registry can't express.
-    files: [
-      'src/features/shortcuts/useGlobalShortcuts.ts',
-      'src/features/canvas/useNudgeKeyboard.ts',
-    ],
+    // The Keyboard Router, the only file that may listen for keys (I9).
+    files: ['src/features/shortcuts/useGlobalShortcuts.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc],
     },
