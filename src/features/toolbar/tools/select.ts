@@ -88,4 +88,11 @@ export const selectTool: Tool<SelectState> = {
   dragThreshold: (state) =>
     state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,
   cursor: (state) => resizeCursorOf(state) ?? 'default',
+  // A pressed shape stays hovered until the press selects or moves it, so the
+  // highlight does not flicker between hover and selection.
+  hoveredId: (state) =>
+    match(state)
+      .with({ s: 'idle' }, (st) => st.hover ?? null)
+      .with({ s: 'pressing-shape' }, (st) => st.id)
+      .otherwise(() => null),
 }

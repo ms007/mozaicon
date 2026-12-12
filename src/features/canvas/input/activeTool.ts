@@ -76,12 +76,7 @@ export const canvasCursorAtom = atom((get) => {
   return descriptor ? descriptor.tool.cursor(get(toolStateAtom(descriptor.tool))) : undefined
 })
 
-// The Hover Highlight's canvas half: the hovered shape a tool keeps in `idle`.
-// A tool without hover in its idle state (every drag tool) yields none.
 export const canvasHoverAtom = atom((get) => {
   const descriptor = activeToolDescriptor(get)
-  if (!descriptor) return null
-  const state = get(toolStateAtom(descriptor.tool))
-  if (state.s !== 'idle' || !('hover' in state)) return null
-  return typeof state.hover === 'string' ? state.hover : null
+  return descriptor ? descriptor.tool.hoveredId(get(toolStateAtom(descriptor.tool))) : null
 })

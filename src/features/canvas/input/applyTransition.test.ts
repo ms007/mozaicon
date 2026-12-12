@@ -22,6 +22,7 @@ function stubTool(reduce: Tool<StubState>['reduce']): Tool<StubState> {
     gesture: () => null,
     capturesKey: () => false,
     dragThreshold: () => 3,
+    hoveredId: () => null,
     cursor: () => 'default',
   }
 }

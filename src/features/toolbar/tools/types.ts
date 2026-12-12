@@ -27,6 +27,7 @@ export interface Tool<S extends { s: string }> {
   capturesKey(state: S, input: KeyInput): boolean
   dragThreshold(state: S): number
   cursor(state: S): string
+  hoveredId(state: S): string | null
 }
 
 export type AnyTool = Tool<{ s: string }>
