@@ -98,7 +98,7 @@ describe('Artboard: canvas hover', () => {
     expect(h.row('b').dataset.hovered).toBe('false')
   })
 
-  it('H-04: no canvas hover while Select is busy', () => {
+  it('H-04: no canvas hover during a press on empty canvas', () => {
     const h = setup()
     h.hoverOver(h.shapeElement('b'), [24, 24])
 

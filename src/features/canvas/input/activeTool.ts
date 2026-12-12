@@ -76,7 +76,6 @@ export const canvasCursorAtom = atom((get) => {
   return descriptor ? descriptor.tool.cursor(get(toolStateAtom(descriptor.tool))) : undefined
 })
 
-// The Hover Highlight's canvas half.
 export const canvasHoverAtom = atom((get) => {
   const descriptor = activeToolDescriptor(get)
   return descriptor ? descriptor.tool.hoveredId(get(toolStateAtom(descriptor.tool))) : null

@@ -283,11 +283,11 @@ nudging ──down, drag, hover, …─► stay                                 
 
 ### Select (`select.ts`)
 
-`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle'; hover?: string } | ClickMoveState | MarqueeState | ResizeState | NudgeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, a nudge on an arrow `key-down`, sets or clears its hover on `hover` and `leave`, and stays on everything else. `capturesKey` is the nudge fragment's. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere.
+`selectTool` is the default tool (`'select'`, hotkey `V`, `mode: 'sticky'`). Its state is `{ s: 'idle'; hover?: string } | ClickMoveState | MarqueeState | ResizeState | NudgeState`; `idle` starts the marquee on `down(empty)`, a click or move on `down(shape)`, a resize on `down(handle)`, a nudge on an arrow `key-down`, sets or clears its hover on `hover` and `leave`, and stays on everything else. `capturesKey` is the nudge fragment's. `dragThreshold` is 5 in `pressing-handle` and 3 elsewhere; `cursor` is the handle's resize cursor in the resize states and `default` elsewhere. `hoveredId` is the hover in `idle`, the pressed shape in `pressing-shape` and `null` elsewhere.
 
 ## Canvas Hover
 
-Hover is not a gesture: no fragment, no draft, no freeze. It lives in `idle`.
+Hover is not a gesture: no fragment, no draft, no freeze. The stored `hover` lives in `idle`; a pressed shape counts as hovered too.
 
 ```
 idle ──hover(shape)─────────► idle { hover: id }    H-01
@@ -295,7 +295,7 @@ idle ──hover(empty, handle)─► idle                  H-02
 idle ──leave────────────────► idle                  H-05
 ```
 
-- An unchanged value returns the same state object, so a move across one shape stores and renders nothing. Every transition into `idle` from a busy state clears the hover (the fragments return a plain `{ s: 'idle' }`); the next `hover` sets it again. Busy states drop `hover` and `leave` (H-04). `pressing-shape` keeps the highlight on the pressed shape until the `up` or `drag-start` selects it, so its layer row goes from hovered to selected without a gap.
+- An unchanged value returns the same state object, so a move across one shape stores and renders nothing. Every transition into `idle` from a busy state clears the hover (the fragments return a plain `{ s: 'idle' }`); the next `hover` sets it again. Busy states drop `hover` and `leave` (H-04). `pressing-shape` keeps the highlight on the pressed shape until the `up`, `drag-start` or `cancel` selects it, so its layer row goes from hovered to selected without a gap.
 - `canvasHoverAtom` (`input/activeTool.ts`) asks the active tool for `hoveredId(state)`, so no code there names a tool or a state. Select returns the hover of `idle` and the pressed shape in `pressing-shape`. A drag tool returns `null`, so a draw tool shows no highlight (H-03).
 - `effectiveHoveredShapeIdAtom` (`src/store/atoms/hover.ts`) merges the canvas hover with the layers-panel hover (`hoveredShapeIdAtom`, written by `LayerItem` on pointer enter and leave) and filters frozen, selected, hidden and locked shapes (H-02, H-04, H-06). `HoverHighlightOverlay` draws it on the canvas as an outline without handles; `LayerItem` reads it through `isShapeHoveredAtom(id)` and shows its hover style, without scrolling the row into view.
 - No `ShapeRenderer` reads hover, so a hover change re-renders none of them (`ShapeRenderer.test.tsx`).
