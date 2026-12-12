@@ -33,18 +33,21 @@ describe('LayerThumbnail', () => {
     expect(svg.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('renders a rect silhouette with currentColor fill', () => {
-    const { container } = render(<LayerThumbnail shape={rect} />)
+  it('outlines a shape that has a fill and no stroke', () => {
+    const { container } = render(<LayerThumbnail shape={{ ...rect, fill: '#ff0000' }} />)
     const rectEl = container.querySelector('rect')
     expect(rectEl).toBeTruthy()
-    expect(rectEl?.getAttribute('fill')).toBe('currentColor')
+    expect(rectEl?.getAttribute('fill')).toBe('none')
+    expect(rectEl?.getAttribute('stroke')).toBe('currentColor')
+    expect(rectEl?.getAttribute('vector-effect')).toBe('non-scaling-stroke')
     expect(rectEl?.getAttribute('rx')).toBe('2')
   })
 
-  it('pads the viewBox around the shape bbox', () => {
-    const { container } = render(<LayerThumbnail shape={rect} />)
-    const svg = querySvg(container)
-    expect(svg.getAttribute('viewBox')).toBe('1 2 12 10')
+  it.each([1, 13, 500])('insets a shape of size %d by the same 1.5px', (size) => {
+    const shape: RectShape = { ...rect, width: size, height: size }
+    const { container } = render(<LayerThumbnail shape={shape} />)
+    const [x, , width] = (querySvg(container).getAttribute('viewBox') ?? '').split(' ').map(Number)
+    expect(((shape.x - x) * 16) / width).toBeCloseTo(1.5)
   })
 
   it('renders a rect with uniform radii as <rect>', () => {
@@ -60,7 +63,9 @@ describe('LayerThumbnail', () => {
     const { container } = render(<LayerThumbnail shape={shape} />)
     const path = container.querySelector('path')
     expect(path).toBeTruthy()
-    expect(path?.getAttribute('fill')).toBe('currentColor')
+    expect(path?.getAttribute('fill')).toBe('none')
+    expect(path?.getAttribute('stroke')).toBe('currentColor')
+    expect(path?.getAttribute('vector-effect')).toBe('non-scaling-stroke')
     expect(container.querySelector('rect')).toBeNull()
   })
 
