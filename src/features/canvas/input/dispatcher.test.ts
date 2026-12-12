@@ -461,18 +461,67 @@ describe('Canvas Input Dispatcher: no routing by propagation (I2)', () => {
 })
 
 describe('Canvas Input Dispatcher: one gesture at a time', () => {
-  it.each(['handle', 'shape'] as const)(
-    'while Select presses a %s, no other gesture can start',
-    (kind) => {
-      const h = harness('select')
-      h.store.set(selectShapesCommand, ['s1'])
-      h.down([4, 4], {}, kind === 'handle' ? h.handle : h.shape)
+  const PRESSES = [
+    { press: 'handle', own: 'resize' },
+    { press: 'shape', own: 'move' },
+  ] as const
+
+  function pressOnSelect(press: 'handle' | 'shape') {
+    const h = harness('select')
+    h.store.set(selectShapesCommand, ['s1'])
+    const selectReduce = vi.spyOn(selectTool, 'reduce')
+    const selectTypes = () => selectReduce.mock.calls.map(([, ev]) => ev.type)
+    h.down([4, 4], {}, press === 'handle' ? h.handle : h.shape)
+    const dragStart = () => {
+      h.move([30, 30])
+      h.scheduler.flush()
+    }
+    return { h, selectTypes, dragStart }
+  }
+
+  it.each(PRESSES)(
+    'press on a $press, then a nudge key: only Select’s $own is active at drag-start',
+    ({ press, own }) => {
+      const { h, selectTypes, dragStart } = pressOnSelect(press)
 
       expect(sendKeyToActiveTool(h.store, keyDown('ArrowRight') as KeyEvent)).toBe(false)
-      expect(h.store.get(activeGestureAtom)).toBeNull()
+      dragStart()
+
+      expect(selectTypes()).toEqual(['down', 'drag-start'])
+      expect(h.store.get(activeGestureAtom)).toMatchObject({ kind: own })
+      expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
+    },
+  )
+
+  it.each(PRESSES)(
+    'press on a $press, then a second press: only Select’s $own is active at drag-start',
+    ({ press, own }) => {
+      const { h, selectTypes, dragStart } = pressOnSelect(press)
+
+      h.down([20, 20], { pointerId: 2 }, h.shape)
+      h.down([20, 20], { pointerId: 2 }, h.artboard)
+      dragStart()
+
+      expect(selectTypes()).toEqual(['down', 'drag-start'])
+      expect(h.store.get(activeGestureAtom)).toMatchObject({ kind: own })
+      expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
+    },
+  )
+
+  it.each(PRESSES)(
+    'press on a $press, then a tool switch: no gesture is active at drag-start',
+    ({ press }) => {
+      const { h, selectTypes, dragStart } = pressOnSelect(press)
 
       switchTool(h.store, 'rect')
+      dragStart()
+
+      expect(selectTypes()).toEqual(['down', 'cancel'])
+      expect(h.types()).toEqual([])
       expect(h.store.get(toolStateAtom(selectTool))).toEqual(selectTool.initial)
+      expect(h.store.get(toolStateAtom(rectTool))).toEqual(rectTool.initial)
+      expect(h.store.get(activeGestureAtom)).toBeNull()
+
       expect(sendKeyToActiveTool(h.store, keyDown('ArrowRight') as KeyEvent)).toBe(true)
       expect(h.store.get(activeGestureAtom)).toMatchObject({ kind: 'nudge' })
     },

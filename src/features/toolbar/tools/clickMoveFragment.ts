@@ -4,14 +4,22 @@ import { computeMoveDraft } from '@/features/canvas/computeMoveDraft'
 import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
 import { isSelectable, symmetricDifference } from '@/lib/selection'
-import type { ActiveGesture, TranslationDraft } from '@/store/atoms/gestures/activeGesture'
 import { activeIconAtom } from '@/store/atoms/project'
 import { normalizeSelection, selectedIdsAtom } from '@/store/atoms/selection'
 import { moveSelectionCommand, selectAndMoveCommand } from '@/store/commands/moveSelection'
 import { selectShapesCommand, toggleSelectionCommand } from '@/store/commands/selectionCommands'
 
 import { IDLE, type Idle } from './idle'
-import { type Commit, commit, type Read, stay, to, type Transition } from './types'
+import {
+  type ActiveGesture,
+  type Commit,
+  commit,
+  type Read,
+  stay,
+  to,
+  type Transition,
+  type TranslationDraft,
+} from './types'
 
 export type ClickMoveState =
   | { s: 'pressing-shape'; origin: PointerInfo; id: string }

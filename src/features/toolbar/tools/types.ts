@@ -3,6 +3,8 @@ import type { Atom, WritableAtom } from 'jotai'
 import type { CanvasEvent, KeyInput } from '@/features/canvas/input/events'
 import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 
+export type { ActiveGesture, TranslationDraft } from '@/store/atoms/gestures/activeGesture'
+
 export type ToolId = 'select' | 'rect'
 
 export type ToolMode = 'oneShot' | 'sticky'

@@ -9,13 +9,12 @@ import {
   type HandlePosition,
 } from '@/features/canvas/resizeGeometry'
 import type { Rect } from '@/lib/geometry/rect'
-import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 import { selectedShapesAtom, visibleSelectionBboxAtom } from '@/store/atoms/selection'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import type { Shape } from '@/types/shapes'
 
 import { IDLE, type Idle } from './idle'
-import { commit, type Read, stay, to, type Transition } from './types'
+import { type ActiveGesture, commit, type Read, stay, to, type Transition } from './types'
 
 // Figma starts a resize later than a move (spec O6), so a click on a handle
 // that wobbles a little never resizes.
