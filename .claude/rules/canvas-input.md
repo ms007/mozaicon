@@ -20,8 +20,9 @@ types). No lint rule enforces them yet.
   listeners included.
 - **I3** Tool reducers read only through `read` and change the store only
   through returned commits. No DOM, no store, no module variables.
-- **I4** A tool in `idle` leaves every draft it derives `null`. Drafts are
-  derived from tool state, never written. Contract test per tool.
+- **I4** `gesture(state, read)` returns `null` exactly in `idle` and the
+  press states. Gestures are derived from tool state, never written. Contract
+  test per tool.
 - **I5** A finished gesture (`down` to `up`, or first arrow `keydown` to last
   `keyup`) writes at most one history entry. Contract test.
 - **I6** After `cancel` the shapes of the active icon are unchanged from before

@@ -18,5 +18,6 @@ After the Canvas Input Dispatcher (#274) every gesture draft derived from tool s
 
 ## Consequences
 
+- An ESLint `no-restricted-imports` rule enforces the direction, so a store import from features fails `pnpm check` instead of waiting for review.
 - Store tests reach tools only through `src/test/` helpers and fixtures, which activate the tool with `switchTool` before seeding it.
 - A new tool or gesture fragment touches no store file; a new gesture kind is added to `ActiveGesture` and the type checker lists every registry view that must decide it.
