@@ -17,7 +17,7 @@ describe('viewBoxScaleAtom', () => {
   it('returns screen pixels per viewBox unit for default 24×24 viewBox', () => {
     const store = createStore()
     store.set(activeIconAtom, baseDoc)
-    expect(store.get(viewBoxScaleAtom)).toBeCloseTo(CANVAS_SIZE / 24)
+    expect(store.get(viewBoxScaleAtom)).toBe(22)
   })
 
   it('updates when viewBox changes (simulating zoom)', () => {

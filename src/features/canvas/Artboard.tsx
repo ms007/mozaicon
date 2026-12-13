@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { CanvasStage } from '@/features/canvas/CanvasStage'
 import { canvasCursorAtom } from '@/features/canvas/input/activeTool'
 import { useCanvasDispatcher } from '@/features/canvas/input/useCanvasDispatcher'
+import { ARTBOARD_PADDING } from '@/store/atoms/canvas'
 
 export function Artboard() {
   const artboardRef = useRef<HTMLDivElement>(null)
@@ -14,8 +15,8 @@ export function Artboard() {
   return (
     <div
       ref={artboardRef}
-      className="bg-card rounded-xl p-[calc(512px/24)]"
-      style={cursor ? { cursor } : undefined}
+      className="bg-card rounded-xl"
+      style={{ padding: ARTBOARD_PADDING, cursor }}
     >
       <CanvasStage svgRef={svgRef} />
     </div>

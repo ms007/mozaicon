@@ -45,6 +45,17 @@ describe('Artboard', () => {
     expect(wrapper.className).not.toMatch(/shadow/)
   })
 
+  it('sizes the canvas to 528 pixels and pads it by one unit of a 24×24 icon', () => {
+    const { container } = renderWithStore(<Artboard />, (store) => {
+      store.set(activeIconAtom, seededDoc)
+    })
+
+    const svg = getCanvasSvg(container)
+    expect(svg.getAttribute('width')).toBe('528')
+    expect(svg.getAttribute('height')).toBe('528')
+    expect(getArtboardDiv(container)).toHaveStyle({ padding: '22px' })
+  })
+
   it('renders CanvasStage as a child', () => {
     const { container } = renderWithStore(<Artboard />, (store) => {
       store.set(activeIconAtom, seededDoc)

@@ -11,7 +11,7 @@ The canvas area is a three-layer surface stack, outermost in:
 │                                             │
 │  ┌── Artboard (bg-card, rounded-xl) ────────┐
 │  │  padding                                 │
-│  │  ┌── Canvas (bg-card, <svg>) ──────────┐ │
+│  │  ┌── Canvas (bg-card, <svg>, 528px) ───┐ │
 │  │  │  viewBox = document.viewBox         │ │
 │  │  │  1:1 with icon coordinate system    │ │
 │  │  └─────────────────────────────────────┘ │
@@ -35,11 +35,12 @@ Artboard and Canvas share `bg-card` and read as one raised surface; the surround
 The gesture-origin surface. A `<div>` that frames the canvas with padding. The **Canvas Input Dispatcher** (`src/features/canvas/input/`, see [`tools.md`](./tools.md) § Canvas Input Dispatcher) listens on it, captures the pointer on it and sets its cursor; the Artboard only mounts the dispatcher (`useCanvasDispatcher`). A press on the Artboard itself — the padding ring included — or inside the `<svg>` is a canvas press: Drag-to-Draw when a draw tool is active, Drag-to-Select (marquee) when Select is active. A press on chrome inside the Artboard never is. Coordinates map through the canvas CTM and are used unclamped; out-of-viewBox values in the padding produce off-canvas geometry, consistent with resize and move.
 
 ```
-bg-card  rounded-xl  p-[calc(512px/24)]  style.cursor from the active tool's cursor(state)
+bg-card  rounded-xl  style.padding = ARTBOARD_PADDING  style.cursor from the active tool's cursor(state)
 ```
 
 - **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the `bg-muted` page.
 - **`rounded-xl`** (10px) — the only DS-sanctioned use of this radius token. See [`design-tokens.md`](./design-tokens.md) → Radii.
+- **Padding** — `ARTBOARD_PADDING` (`store/atoms/canvas.ts`), derived as `CANVAS_SIZE / 24`: one unit of a 24×24 icon, 22px. It is set inline so it follows the canvas size instead of repeating it.
 - No border, no shadow.
 - **Cursor** — `cursor(state)` of the active tool (`canvasCursorAtom`), set inline on the Artboard div so it covers the padding; the canvas SVG inherits it. Rect returns `crosshair`. Select returns `default`, and the handle's resize cursor while a handle is pressed or resizing, because the pointer capture on the Artboard hides the handle's own CSS cursor; in `idle` the handles' CSS cursors apply.
 
@@ -55,40 +56,35 @@ The app shell mounts it in `App.tsx`:
 
 `src/features/canvas/PixelGrid.tsx`
 
-A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is not data — it has no effect on the document model or export. It only shows the positions; placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which is on by default and which drawing, moving and resizing honour while it is on — see [`tools.md`](./tools.md) § Draw. The setting is toggled from the [Canvas Settings Bar](#canvas-settings-bar) or with `Shift+G`, and holding `G` during a draw, move or resize inverts it for the moment ([`tools.md`](./tools.md) § Hold G).
+A thin solid line at every integer position of the document viewBox, both edges included, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the lines; transparent fills let them show through. The grid is not data — it has no effect on the document model or export, and it ignores pointer events. It only shows the positions; placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which is on by default and which drawing, moving and resizing honour while it is on — see [`tools.md`](./tools.md) § Draw. The setting is toggled from the [Canvas Settings Bar](#canvas-settings-bar) or with `Shift+G`, and holding `G` during a draw, move or resize inverts it for the moment ([`tools.md`](./tools.md) § Hold G).
+
+### Canvas size
+
+The canvas is `CANVAS_SIZE` = 528 screen pixels wide and high (`store/atoms/canvas.ts`), so one unit of a 24×24 icon is exactly 22 pixels and every grid line falls on a whole pixel. At 512 a unit was 21.33 pixels and most lines fell between two pixels. The Artboard padding is one such unit (see [Artboard](#artboard)).
 
 ### Implementation
 
-One SVG `<pattern>` (a single `<circle>` at the tile center, `r=0.09` viewBox units, `currentColor`) tiled across one covering `<rect>`. The DOM is two elements regardless of viewBox dimensions — O(1) nodes.
+One `<path>` inside one `<g>`: a `M x minY V maxY` segment per vertical line and a `M minX y H maxX` segment per horizontal line. The DOM is two elements regardless of viewBox dimensions — O(1) nodes; only the path data grows.
 
 ```
-<g class="text-foreground/25" pointer-events="none">
-  <defs>
-    <pattern id="pixel-grid" x="-0.5" y="-0.5" width="1" height="1" patternUnits="userSpaceOnUse">
-      <circle cx="0.5" cy="0.5" r="0.09" fill="currentColor" />
-    </pattern>
-  </defs>
-  <rect x="minX - 0.25" y="minY - 0.25"
-        width="width + 0.5" height="height + 0.5"
-        fill="url(#pixel-grid)" />
+<g class="text-foreground/12" pointer-events="none">
+  <path data-testid="pixel-grid" d="M 0 0 V 24 … M 0 24 H 24"
+        fill="none" stroke="currentColor"
+        stroke-width="1 / scale" transform="translate(0.5 / scale, 0.5 / scale)" />
 </g>
 ```
 
-### Edge handling
+### Line width and half-pixel shift
 
-The pattern tile is offset by `(-0.5, -0.5)` and the circle sits at the tile center, so each dot lands exactly on an integer position while staying fully inside its tile — no clipping, no `overflow` override needed on the pattern. The covering rect extends 0.25 units past the viewBox in each direction so the edge-row and edge-column tiles are still instantiated and their dots painted. The canvas SVG carries `overflow="visible"` so dots sitting on the viewBox boundary render in full, spilling ~1px into the Artboard padding.
+Line widths are screen pixels. The stroke is 1 screen pixel, converted to viewBox units with `viewBoxScaleAtom` (screen pixels per unit), so it stays 1 pixel for any viewBox. A 1px line centred on a pixel boundary would straddle two pixels and blur, so the path is shifted by half a screen pixel right and down and each line fills exactly one pixel. The shift is display only: shapes, snapping, hit-testing and the viewBox don't change. The last row and column of lines therefore lie just outside the viewBox; the canvas SVG carries `overflow="visible"` so they render.
 
 ### viewBox subscription
 
-The grid reads the document viewBox through the shared `viewBoxAtom` (`store/atoms/canvas.ts`), a focused `selectAtom` isolated from CanvasStage's other state. No custom comparator is needed: Immer keeps the `viewBox` array referentially stable across unrelated document mutations, so `selectAtom`'s default `Object.is` already suppresses spurious re-renders.
+The grid derives its path from the shared `viewBoxAtom` (`store/atoms/canvas.ts`) through a `selectAtom`, isolated from CanvasStage's other state. No custom comparator is needed: Immer keeps the `viewBox` array referentially stable across unrelated document mutations, so `selectAtom`'s default `Object.is` already suppresses spurious re-renders.
 
 ### Color
 
-`text-foreground/25` inherited via `currentColor`. Works in both light and dark mode without per-theme overrides.
-
-### Pattern id
-
-The `<pattern>`'s DOM id is generated per instance with React's `useId()` (shown as a literal `pixel-grid` in the sample above for readability), so multiple canvas instances — Storybook isolation, a future split view — never collide on a shared id or have `url(#…)` resolve to the wrong pattern. The `data-testid="pixel-grid"` on the covering rect stays static for unit/e2e selection.
+`text-foreground/12` (12 % foreground) inherited via `currentColor`. Works in both light and dark mode without per-theme overrides.
 
 ## Canvas Settings Bar
 
@@ -125,7 +121,7 @@ The dispatcher's `pointerdown` listener runs in the capture phase on the Artboar
 
 ### `overflow="visible"` soft invariant
 
-The canvas SVG sets `overflow="visible"` so Pixel Grid edge dots render in full. This means the canvas no longer acts as a hard clip rectangle for off-viewBox content. Several gesture flows do produce off-viewBox geometry — the marquee rect dragged past the edge, resize handles on edge-flush shapes, in-progress draw drafts, and padding-origin gestures (Drag-to-Draw or Drag-to-Select started in the Artboard padding) — and that geometry is intentionally left unclipped, spilling into the Artboard padding. Padding-origin coordinates map through the canvas CTM and are used unclamped. If a future feature needs hard clipping, apply a targeted `<clipPath>` on the affected layer rather than reverting `overflow`.
+The canvas SVG sets `overflow="visible"` so the Pixel Grid's last lines, shifted half a pixel past the viewBox edge, render in full. This means the canvas no longer acts as a hard clip rectangle for off-viewBox content. Several gesture flows do produce off-viewBox geometry — the marquee rect dragged past the edge, resize handles on edge-flush shapes, in-progress draw drafts, and padding-origin gestures (Drag-to-Draw or Drag-to-Select started in the Artboard padding) — and that geometry is intentionally left unclipped, spilling into the Artboard padding. Padding-origin coordinates map through the canvas CTM and are used unclamped. If a future feature needs hard clipping, apply a targeted `<clipPath>` on the affected layer rather than reverting `overflow`.
 
 ## Future Chrome
 

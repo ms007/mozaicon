@@ -72,7 +72,16 @@ describe('CanvasStage', () => {
     expect(container.querySelectorAll('rect[fill="#000"]')).toHaveLength(2)
   })
 
-  it('sets overflow visible so edge grid dots are not clipped', () => {
+  it('draws the Pixel Grid below every shape', () => {
+    const { container } = renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
+      store.set(activeIconAtom, seededDoc)
+    })
+
+    const svg = container.querySelector('svg')
+    expect(svg?.firstElementChild?.querySelector('[data-testid="pixel-grid"]')).not.toBeNull()
+  })
+
+  it('sets overflow visible so the edge grid lines are not clipped', () => {
     const { container } = renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
       store.set(activeIconAtom, seededDoc)
     })
@@ -87,7 +96,7 @@ describe('CanvasStage', () => {
       seedDraw(store, { x: 2, y: 2, width: 8, height: 6 })
     })
 
-    expect(container.querySelectorAll('rect:not([data-testid="pixel-grid"])')).toHaveLength(2)
+    expect(container.querySelectorAll('rect')).toHaveLength(2)
     expect(container.querySelector('rect[x="2"][y="2"][width="8"][height="6"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="selection-overlay"]')).not.toBeNull()
   })
