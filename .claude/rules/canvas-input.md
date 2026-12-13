@@ -44,31 +44,19 @@ tests or types). Review also covers what the lint rules don't catch:
   `activeToolAtom` and the tool state atoms. Everything else calls
   `switchTool`.
 - **I11** A tool reads the store for a gesture only at the transition that
-  starts its draft and at the gesture's end. Press states hold pointer input
-  only. Reducer test with a command between `down` and `drag-start`.
+  starts its draft and at the gesture's end. Press states hold pointer and
+  key input only. Reducer test with a command between `down` and `drag-start`.
 
-- **Snapping lives in the gesture fragment.** The dispatcher delivers raw
-  points; the draw fragment snaps its start and end points, not the tool
-  config. The setting is read at `drag-start` (a click: at the `up`) and kept
-  for the gesture, and draft and commit use the same geometry function. See
+- **Snapping lives in the gesture fragment**, never in the dispatcher or the
+  tool config. Draft and `up` use the same geometry function. See
   @docs/tools.md § Draw.
-- **A snapped move snaps the Move Set's Bbox.** Its top-left corner, from the
-  frozen ids at `drag-start` (never the selection bbox), goes through
-  `snapDragPoint`; Shift's axis is chosen on raw values and stays exactly 0.
+- **A snapped move aligns the Move Set's Bbox**, never the selection bbox.
   Nudges never snap. See @docs/tools.md § Click and move.
-- **A snapped resize snaps the dragged edge of the start Bbox.** Through
-  `snapDragPoint`, in `computeResizeDraft` for draft and `up` alike; the fixed
-  edge never moves. Shift's dominant axis is chosen on raw values. The
-  minimum size lives only in `MIN_SNAPPED_SIZE`, applies to snapped resizes
-  and the axes the handle changes, and never to the schema or the fields. See
+- **A snapped resize never moves the fixed edge.** Its minimum size lives only
+  in `MIN_SNAPPED_SIZE`, never in the schema or the fields. See
   @docs/tools.md § Resize.
-- **Holding `G` inverts snapping for the gesture.** Draw, move and resize
-  capture `G` from the press on through `invertSnapCapturesKey` (key `g`/`G`
-  or code `KeyG`, any Shift/Alt; never `Ctrl+G`/`Cmd+G`, never the marquee).
-  The state holds `invertSnap`; effective snapping is the `drag-start`
-  setting inverted while held, and the key events themselves update the
-  draft. While drawing, `G` affects the end point only. See @docs/tools.md
-  § Hold G.
+- **Holding `G` inverts snapping for the gesture, never the setting.** See
+  @docs/tools.md § Hold G.
 
 Apply transitions only through `applyTransition` / `sendToolEvent`: state
 first, then commits in order, then the one-shot compare.

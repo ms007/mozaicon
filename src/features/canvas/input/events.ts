@@ -26,7 +26,7 @@ export type KeyInput = { key: string; code: string; mods: Modifiers }
 export type CancelReason = 'escape' | 'pointercancel' | 'deactivate' | 'blur'
 
 export type CanvasEvent =
-  | ({ type: 'down'; hit: Hit } & PointerInfo)
+  | ({ type: 'down'; hit: Hit; heldKeys: readonly KeyInput[] } & PointerInfo)
   | ({ type: 'drag-start'; origin: PointerInfo; hit: Hit } & PointerInfo)
   | ({ type: 'drag' } & PointerInfo)
   | ({ type: 'up'; wasDrag: boolean } & PointerInfo)

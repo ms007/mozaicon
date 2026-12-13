@@ -13,7 +13,13 @@ import { moveSelectionCommand, selectAndMoveCommand } from '@/store/commands/mov
 import { selectShapesCommand, toggleSelectionCommand } from '@/store/commands/selectionCommands'
 
 import { IDLE, type Idle } from './idle'
-import { effectiveSnap, withInvertSnapKey } from './invertSnap'
+import {
+  effectiveSnap,
+  type GestureSnap,
+  type InvertSnap,
+  isInvertSnapHeld,
+  withInvertSnapKey,
+} from './invertSnap'
 import {
   type ActiveGesture,
   type Commit,
@@ -26,17 +32,15 @@ import {
 } from './types'
 
 export type ClickMoveState =
-  | { s: 'pressing-shape'; origin: PointerInfo; id: string; invertSnap: boolean }
-  | {
+  | ({ s: 'pressing-shape'; origin: PointerInfo; id: string } & InvertSnap)
+  | ({
       s: 'moving'
       origin: PointerInfo
       current: PointerInfo
       ids: string[]
       pending: string[] | null
       snapReference: Vec2 | null
-      snap: boolean
-      invertSnap: boolean
-    }
+    } & GestureSnap)
 
 type Out = Transition<ClickMoveState | Idle>
 
@@ -53,7 +57,7 @@ export function moveGestureOf(state: { s: string }): ActiveGesture | null {
 }
 
 function moveDelta(st: Extract<ClickMoveState, { s: 'moving' }>, end: PointerInfo) {
-  const reference = effectiveSnap(st.snap, st) ? st.snapReference : null
+  const reference = effectiveSnap(st) ? st.snapReference : null
   return computeMoveDraft(st.origin.point, end.point, end.mods.shift, reference)
 }
 
@@ -71,7 +75,8 @@ function isMovingState(state: { s: string }): state is Extract<ClickMoveState, {
 }
 
 export function startShapePress(ev: CanvasEvent & { type: 'down' }, id: string): ClickMoveState {
-  return { s: 'pressing-shape', origin: pointerInfo(ev), id, invertSnap: false }
+  const invertSnap = isInvertSnapHeld(ev.heldKeys)
+  return { s: 'pressing-shape', origin: pointerInfo(ev), id, invertSnap }
 }
 
 function isShapeSelectable(read: Read, id: string): boolean {

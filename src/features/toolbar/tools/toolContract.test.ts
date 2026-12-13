@@ -324,7 +324,7 @@ function dispatcherModel(tool: AnyTool, store: Store, send: (ev: CanvasEvent) =>
       if (press || busy()) return
       const origin = info(action.screen, action.mods, action.pointerId)
       press = { origin, hit: action.hit, dragging: false, dropped: false }
-      send({ type: 'down', hit: action.hit, ...origin })
+      send({ type: 'down', hit: action.hit, heldKeys: [], ...origin })
     } else if (action.kind === 'move') {
       if (!press || press.dropped) return
       const at = info(action.screen, action.mods, press.origin.pointerId)

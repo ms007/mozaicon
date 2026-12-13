@@ -7,16 +7,11 @@ import type { Vec2 } from '@/lib/geometry/vec2'
 import type { StyleDefaults } from '@/store/atoms/style-defaults'
 import type { AddShapePayload } from '@/store/commands/addShape'
 
+import { fragmentsCaptureKey } from './capturesKey'
 import { DRAW_IDLE, drawGestureOf, type DrawState, reduceDraw } from './drawFragment'
 import { IDLE } from './idle'
-import { invertSnapCapturesKey } from './invertSnap'
-import {
-  nudgeCapturesKey,
-  nudgeGestureOf,
-  type NudgeState,
-  reduceNudge,
-  startNudge,
-} from './nudgeFragment'
+import { isInvertSnapHeld } from './invertSnap'
+import { nudgeGestureOf, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
 import { stay, to, type Tool, type ToolId, type Transition } from './types'
 
 export type DragToolConfig<G> = {
@@ -39,7 +34,11 @@ export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
         .with({ s: 'idle' }, (st) =>
           match(ev)
             .with({ type: 'down' }, (e) =>
-              to<DragToolState>({ s: 'pressing', origin: pointerInfo(e), invertSnap: false }),
+              to<DragToolState>({
+                s: 'pressing',
+                origin: pointerInfo(e),
+                invertSnap: isInvertSnapHeld(e.heldKeys),
+              }),
             )
             .with({ type: 'key-down' }, (e) => {
               const nudging = startNudge(e, read)
@@ -58,8 +57,7 @@ export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
         .with({ s: 'pressing' }, { s: 'drawing' }, (st) => drawGestureOf(config, st, read))
         .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
         .exhaustive(),
-    capturesKey: (state, input) =>
-      nudgeCapturesKey(state, input) || invertSnapCapturesKey(state, input),
+    capturesKey: fragmentsCaptureKey,
     dragThreshold: () => DRAG_THRESHOLD_PX,
     cursor: () => 'crosshair',
     hoveredId: () => null,

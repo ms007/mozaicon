@@ -1,43 +1,19 @@
-import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import type { Hit, Modifiers } from '@/features/canvas/input/events'
-import { quantize } from '@/lib/util/number'
-import { isFrozenAtom, renderedShapeAtom } from '@/store/atoms/gestures/registry'
-import { activeIconAtom } from '@/store/atoms/project'
+import { isFrozenAtom } from '@/store/atoms/gestures/registry'
 import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
-import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { makeRect } from '@/test/fixtures/shapes'
 import { moveDraftAtom } from '@/test/gestureViews'
-import { countUndoSteps } from '@/test/history'
-import { seedSelection } from '@/test/seedSelection'
-import { cancel, down, drag, dragStart, drive, keyDown, keyUp, up } from '@/test/toolEvents'
+import { type Point, setupSelect } from '@/test/snapGestures'
+import { cancel, down, drag, dragStart, keyDown, keyUp, up } from '@/test/toolEvents'
 import type { Shape } from '@/types/shapes'
-
-import { selectTool } from './select'
-
-type Point = [number, number]
 
 const on = (id: string): { hit: Hit } => ({ hit: { kind: 'shape', id } })
 
 function setup(shapes: Shape[], selection: string[] = [], snap = true) {
-  const store = createStore()
-  store.set(activeIconAtom, makeIcon(shapes))
-  store.set(snapToPixelGridAtom, snap)
-  seedSelection(store, selection)
-  const tool = drive(selectTool, store)
-  const entries = countUndoSteps(store)
-  const at = (id: string): Point => {
-    const shape = store.get(activeIconAtom).shapes.find((s) => s.id === id)
-    if (!shape) throw new Error(`no shape ${id}`)
-    return [shape.x, shape.y]
-  }
-  const drawn = (id: string): Point => {
-    const rendered = store.get(renderedShapeAtom(id))
-    if (!rendered) throw new Error(`no shape ${id}`)
-    const { shape, offset } = rendered
-    return [quantize(shape.x + (offset?.dx ?? 0)), quantize(shape.y + (offset?.dy ?? 0))]
-  }
-  return { store, tool, at, drawn, newEntries: () => countUndoSteps(store) - entries }
+  const g = setupSelect(shapes, selection, snap)
+  return { ...g, at: g.positionOf, drawn: g.drawnPosition }
 }
 
 type Setup = ReturnType<typeof setup>

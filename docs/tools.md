@@ -19,7 +19,7 @@ type KeyInput = { key: string; code: string; mods: Modifiers } // code: the phys
 type CancelReason = 'escape' | 'pointercancel' | 'deactivate' | 'blur'
 
 type CanvasEvent =
-  | ({ type: 'down'; hit: Hit } & PointerInfo)
+  | ({ type: 'down'; hit: Hit; heldKeys: readonly KeyInput[] } & PointerInfo)
   | ({ type: 'drag-start'; origin: PointerInfo; hit: Hit } & PointerInfo)
   | ({ type: 'drag' } & PointerInfo)
   | ({ type: 'up'; wasDrag: boolean } & PointerInfo)
@@ -89,6 +89,8 @@ The only `keydown`/`keyup` listener (I9). It lives in `useGlobalShortcuts` (`src
 
 A `keyup` goes only to a busy tool that captures the key, wherever the focus is, so a held-key gesture always ends. A key-up of a key the tool no longer holds — after a cancel — finds it in `idle` and goes nowhere.
 
+The router also records which keys are down outside editable fields (`trackHeldKey`, `input/heldKeys.ts`), and the dispatcher puts them on the `down` as `heldKeys`. A window blur, a hidden tab and the release of Cmd (macOS sends no key-up for keys released while it is down) clear the record.
+
 Overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
@@ -117,7 +119,7 @@ stay(state, ...commits) // keep the state object; nothing is stored
 - `gesture` describes the tool's _Active Gesture_ as data (`ActiveGesture` in `src/store/atoms/gestures/activeGesture.ts`: `move`, `nudge`, `resize`, `draw`, `marquee`). Each fragment exports its case (`moveGestureOf`, `nudgeGestureOf`, `resizeGestureOf`, `drawGestureOf`, `marqueeGestureOf`), and the tool composes them with an exhaustive `match`. The marquee case carries its preview ids, computed with `read`, because the store may not import `marqueeSelection`.
 - `reduce` returns data. A commit is the only effect: no `ctx`, no `setDraft`, no store writes, no DOM, no module variables (I3).
 - `read` is `store.get`, and every read sees the store as it was before the transition.
-- A tool reads the store for a gesture only at the transition that starts its draft and at the gesture's end. Press states hold pointer input only (I11), so a command that runs during a press (a field's blur commit, Delete) is neither frozen nor overwritten by a stale snapshot.
+- A tool reads the store for a gesture only at the transition that starts its draft and at the gesture's end. Press states hold pointer and key input only (I11), so a command that runs during a press (a field's blur commit, Delete) is neither frozen nor overwritten by a stale snapshot.
 - Reducers match in two levels with ts-pattern (I7): the outer `match(state)` covers every `s` and ends in `.exhaustive()`; the inner `match(ev)` may end in `.otherwise(() => stay(state))`. No tuple match on `[state, ev]` with a catch-all.
 - A tool does not know whether it is one-shot. Its `ToolDescriptor` in `TOOL_REGISTRY` carries `mode`, and the applier acts on it.
 
@@ -224,7 +226,7 @@ moving         ──cancel──────────► idle + the pending 
 anything else ───────────────────► stay
 ```
 
-- Threshold `DRAG_THRESHOLD_PX` (3). The press holds pointer input only (origin with Shift, shape id); the selection, the Move Set and selectability are read at `drag-start`, the `up` and the `cancel` (I11).
+- Threshold `DRAG_THRESHOLD_PX` (3). The press holds pointer and key input only (origin with Shift, shape id, whether `G` is down); the selection, the Move Set and selectability are read at `drag-start`, the `up` and the `cancel` (I11).
 - Click semantics: with Shift `toggleSelectionCommand(id)`, without it `selectShapesCommand([id])`, nothing when the shape already is the only selection.
 - The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
 - The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
@@ -261,7 +263,7 @@ anything else ──────────────────► stay
 ```
 
 - Threshold `RESIZE_THRESHOLD_PX` (5) in `pressing-handle`, like Figma (O6): a handle click that wobbles a little never resizes. The draft measures from the `down`, so the first frame past the threshold already shows the full distance.
-- The press holds pointer input only (origin, handle); the selected shapes and the visible selection bbox are read at `drag-start` (I11).
+- The press holds pointer and key input only (origin, handle, whether `G` is down); the selected shapes and the visible selection bbox are read at `drag-start` (I11).
 - The `resize` case (`resizeGestureOf`) carries `computeResizeDraft` (`src/features/canvas/resizeGeometry.ts`) with the anchor opposite the handle, Alt anchoring on the bbox centre, Shift locking the aspect ratio on corners, modifiers from the latest pointer frame (S-32). Non-null only in `resizing`; it freezes commands. The `up` recomputes it at the release point; `resizeShapeCommand` writes no entry when nothing changed (S-33).
 - **Snap to Pixel Grid.** `drag-start` reads `snapToPixelGridAtom` into `snap` and keeps it (I11). With it on, `computeResizeDraft` corrects the pointer with `snapDragPoint`, the reference being the dragged edge or corner of the start Bbox (`handlePoint`), so the dragged edge lands on an integer; the fixed edge stays where it is, even off the grid, and Alt keeps the centre fixed while the dragged edge snaps. Shift on a corner picks the dominant axis on the raw scale factors; that edge snaps and the other side follows from the ratio, possibly fractional. Several shapes scale with the shared frame, so only the frame snaps. Draft and `up` call the same function. With `snap` off the helper is skipped and nothing changes.
 - **Minimum size.** Only a snapped resize has one, `MIN_SNAPPED_SIZE` (1, in `resizeGeometry.ts`, the one place to remove it once zero-size shapes are displayed), and only on the axes the handle changes. Below it the dragged edge takes the nearest grid position that leaves the frame at least 1 in size, on the side of the fixed edge (with Alt: the centre) the raw pointer is on, so dragging past the fixed edge still flips the shape. With Shift on a corner the minimum is the smallest snapped size whose shorter side is at least 1; a shorter side that starts below 1 doesn't shrink further. Shapes inside a multi-selection may become smaller than 1. The schema and the width and height fields still allow 0.
@@ -269,9 +271,9 @@ anything else ──────────────────► stay
 
 ### Hold G (`invertSnap.ts`, in draw, click and move, and resize)
 
-Holding `G` inverts _Snap to Pixel Grid_ for as long as the key is down; the stored setting doesn't change. The press states and the gesture states of draw, move and resize carry `invertSnap` (whether `G` is down), starting `false` at the `down`. Effective snapping is `snap !== invertSnap` (`effectiveSnap`), with `snap` the setting read at `drag-start`.
+Holding `G` inverts _Snap to Pixel Grid_ for as long as the key is down; the stored setting doesn't change. The press states and the gesture states of draw, move and resize carry `invertSnap` (whether `G` is down). It starts from the `heldKeys` of the `down` (`isInvertSnapHeld`), so a `G` pressed before the pointer counts from the first frame, without waiting for an auto-repeat. Effective snapping is `snap !== invertSnap` (`effectiveSnap`), with `snap` the setting read at `drag-start`.
 
-- **Keys.** `invertSnapCapturesKey` takes `G` from the press on, matched on the key (`g` or `G`) or the code `KeyG`, so Shift, and Alt where macOS's Option turns `G` into another character, still count. `Ctrl+G` and `Cmd+G` are not captured; once `G` is down, its key-up is taken whatever the modifiers. Idle, the marquee and the nudge don't capture `G`, so `Shift+G` there still toggles the setting.
+- **Keys.** `invertSnapCapturesKey` takes `G` from the press on, matched on the key (`g` or `G`) or the code `KeyG`, so Shift, and Alt where macOS's Option turns `G` into another character, still count. `Ctrl+G` and `Cmd+G` are not captured. Once `G` is down, its auto-repeats and its key-up are taken whatever the modifiers: pressing Ctrl during the drag must not open the browser's find bar, and the release must end the inversion. Idle, the marquee and the nudge don't capture `G`, so `Shift+G` there still toggles the setting.
 - **Draft.** `key-down` and `key-up` set `invertSnap` (`withInvertSnapKey`), and the derived draft follows at once, without pointer movement. A `G` pressed between the `down` and the `drag-start` counts; the `up` commits what the draft shows.
 
 ### Nudge (`nudgeFragment.ts`, embedded in Select and in every drag tool)

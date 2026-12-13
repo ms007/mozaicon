@@ -11,19 +11,13 @@ import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import { addShapeCommand, materializeShape } from '@/store/commands/addShape'
 
 import type { DragToolConfig } from './createDragTool'
-import { effectiveSnap, withInvertSnapKey } from './invertSnap'
+import { effectiveSnap, type GestureSnap, type InvertSnap, withInvertSnapKey } from './invertSnap'
 import { commit, type Read, stay, to, type Transition } from './types'
 
 export type DrawState =
   | { s: 'idle' }
-  | { s: 'pressing'; origin: PointerInfo; invertSnap: boolean }
-  | {
-      s: 'drawing'
-      origin: PointerInfo
-      current: PointerInfo
-      snap: boolean
-      invertSnap: boolean
-    }
+  | ({ s: 'pressing'; origin: PointerInfo } & InvertSnap)
+  | ({ s: 'drawing'; origin: PointerInfo; current: PointerInfo } & GestureSnap)
 
 export type DrawFragmentState = Exclude<DrawState, { s: 'idle' }>
 
@@ -44,7 +38,7 @@ function dragGeometry<G>(
 ): G {
   return config.geometryFromDrag(
     onGrid(st.origin.point, st.snap),
-    onGrid(end.point, effectiveSnap(st.snap, st)),
+    onGrid(end.point, effectiveSnap(st)),
     end.mods,
   )
 }

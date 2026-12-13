@@ -3,6 +3,7 @@ import { match } from 'ts-pattern'
 import type { Hit } from '@/features/canvas/input/events'
 import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 
+import { fragmentsCaptureKey } from './capturesKey'
 import {
   type ClickMoveState,
   moveGestureOf,
@@ -10,20 +11,13 @@ import {
   startShapePress,
 } from './clickMoveFragment'
 import { IDLE } from './idle'
-import { invertSnapCapturesKey } from './invertSnap'
 import {
   marqueeGestureOf,
   type MarqueeState,
   reduceMarquee,
   startMarqueePress,
 } from './marqueeFragment'
-import {
-  nudgeCapturesKey,
-  nudgeGestureOf,
-  type NudgeState,
-  reduceNudge,
-  startNudge,
-} from './nudgeFragment'
+import { nudgeGestureOf, type NudgeState, reduceNudge, startNudge } from './nudgeFragment'
 import {
   reduceResize,
   RESIZE_THRESHOLD_PX,
@@ -85,8 +79,7 @@ export const selectTool: Tool<SelectState> = {
       .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => resizeGestureOf(st))
       .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
       .exhaustive(),
-  capturesKey: (state, input) =>
-    nudgeCapturesKey(state, input) || invertSnapCapturesKey(state, input),
+  capturesKey: fragmentsCaptureKey,
   dragThreshold: (state) =>
     state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,
   cursor: (state) => resizeCursorOf(state) ?? 'default',

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import type { Rect } from '@/lib/geometry/rect'
-import type { RectShape } from '@/types/shapes'
+import type { Vec2 } from '@/lib/geometry/vec2'
+import type { RectShape, Shape } from '@/types/shapes'
 
-import { anchorForHandle, computeResizeDraft, type HandlePosition } from './resizeGeometry'
+import { computeResizeDraft, type HandlePosition, type ResizeInput } from './resizeGeometry'
 
 const rect: RectShape = {
   id: 'r1',
@@ -22,8 +23,16 @@ const rect: RectShape = {
 const bbox: Rect = { x: 0, y: 0, width: 100, height: 50 }
 const noMod = { shift: false, alt: false }
 
-function anchorFor(handle: HandlePosition, b: Rect = bbox) {
-  return anchorForHandle(handle, b)
+function resizeDraft(
+  handle: HandlePosition,
+  start: Vec2,
+  current: Vec2,
+  box: Rect,
+  shapes: readonly Shape[],
+  modifiers: ResizeInput['modifiers'],
+  snap = false,
+) {
+  return computeResizeDraft({ handle, start, current, bbox: box, shapes, modifiers, snap })
 }
 
 function draftRect(draft: Record<string, unknown>) {
@@ -35,7 +44,7 @@ describe('computeResizeDraft', () => {
     it('scales from corner handle', () => {
       const start = { x: 100, y: 50 }
       const current = { x: 130, y: 70 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], noMod)
+      const draft = resizeDraft('se', start, current, bbox, [rect], noMod)
 
       expect(draft.r1).toEqual({ x: 0, y: 0, width: 130, height: 70 })
     })
@@ -43,7 +52,7 @@ describe('computeResizeDraft', () => {
     it('scales from edge handle (horizontal only)', () => {
       const start = { x: 100, y: 25 }
       const current = { x: 120, y: 30 }
-      const draft = computeResizeDraft('e', start, current, bbox, anchorFor('e'), [rect], noMod)
+      const draft = resizeDraft('e', start, current, bbox, [rect], noMod)
 
       expect(draft.r1).toMatchObject({ width: 120, height: 50 })
     })
@@ -53,7 +62,7 @@ describe('computeResizeDraft', () => {
     it('locks aspect ratio on corner drag', () => {
       const start = { x: 100, y: 50 }
       const current = { x: 150, y: 60 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], {
+      const draft = resizeDraft('se', start, current, bbox, [rect], {
         shift: true,
         alt: false,
       })
@@ -66,7 +75,7 @@ describe('computeResizeDraft', () => {
     it('picks the axis with the larger scale change', () => {
       const start = { x: 100, y: 50 }
       const current = { x: 200, y: 55 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], {
+      const draft = resizeDraft('se', start, current, bbox, [rect], {
         shift: true,
         alt: false,
       })
@@ -79,19 +88,11 @@ describe('computeResizeDraft', () => {
     it('is ignored on edge handles', () => {
       const start = { x: 100, y: 25 }
       const current = { x: 130, y: 30 }
-      const withShift = computeResizeDraft('e', start, current, bbox, anchorFor('e'), [rect], {
+      const withShift = resizeDraft('e', start, current, bbox, [rect], {
         shift: true,
         alt: false,
       })
-      const withoutShift = computeResizeDraft(
-        'e',
-        start,
-        current,
-        bbox,
-        anchorFor('e'),
-        [rect],
-        noMod,
-      )
+      const withoutShift = resizeDraft('e', start, current, bbox, [rect], noMod)
 
       expect(withShift.r1).toEqual(withoutShift.r1)
     })
@@ -101,7 +102,7 @@ describe('computeResizeDraft', () => {
     it('scales from bbox center — both sides grow', () => {
       const start = { x: 100, y: 50 }
       const current = { x: 120, y: 60 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], {
+      const draft = resizeDraft('se', start, current, bbox, [rect], {
         shift: false,
         alt: true,
       })
@@ -116,7 +117,7 @@ describe('computeResizeDraft', () => {
     it('works on edge handles', () => {
       const start = { x: 100, y: 25 }
       const current = { x: 110, y: 25 }
-      const draft = computeResizeDraft('e', start, current, bbox, anchorFor('e'), [rect], {
+      const draft = resizeDraft('e', start, current, bbox, [rect], {
         shift: false,
         alt: true,
       })
@@ -132,7 +133,7 @@ describe('computeResizeDraft', () => {
     it('locks aspect ratio and anchors at center', () => {
       const start = { x: 100, y: 50 }
       const current = { x: 150, y: 55 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], {
+      const draft = resizeDraft('se', start, current, bbox, [rect], {
         shift: true,
         alt: true,
       })
@@ -151,7 +152,7 @@ describe('computeResizeDraft', () => {
     it('mirrors when dragged past anchor on corner', () => {
       const start = { x: 100, y: 50 }
       const current = { x: -20, y: -10 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], noMod)
+      const draft = resizeDraft('se', start, current, bbox, [rect], noMod)
 
       const r = draftRect(draft)
       expect(r.width).toBe(20)
@@ -163,7 +164,7 @@ describe('computeResizeDraft', () => {
     it('mirrors on a single axis when dragged past on edge', () => {
       const start = { x: 100, y: 25 }
       const current = { x: -20, y: 25 }
-      const draft = computeResizeDraft('e', start, current, bbox, anchorFor('e'), [rect], noMod)
+      const draft = resizeDraft('e', start, current, bbox, [rect], noMod)
 
       const r = draftRect(draft)
       expect(r.width).toBe(20)
@@ -175,7 +176,7 @@ describe('computeResizeDraft', () => {
     it('preserves mirror direction under Shift aspect-lock', () => {
       const start = { x: 100, y: 50 }
       const current = { x: -50, y: -20 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [rect], {
+      const draft = resizeDraft('se', start, current, bbox, [rect], {
         shift: true,
         alt: false,
       })
@@ -192,7 +193,7 @@ describe('computeResizeDraft', () => {
     it('scales from NW corner (both negative sign axes)', () => {
       const start = { x: 0, y: 0 }
       const current = { x: -20, y: -10 }
-      const draft = computeResizeDraft('nw', start, current, bbox, anchorFor('nw'), [rect], noMod)
+      const draft = resizeDraft('nw', start, current, bbox, [rect], noMod)
 
       expect(draftRect(draft)).toEqual({ x: -20, y: -10, width: 120, height: 60 })
     })
@@ -200,7 +201,7 @@ describe('computeResizeDraft', () => {
     it('scales vertically only from S edge handle', () => {
       const start = { x: 50, y: 50 }
       const current = { x: 60, y: 70 }
-      const draft = computeResizeDraft('s', start, current, bbox, anchorFor('s'), [rect], noMod)
+      const draft = resizeDraft('s', start, current, bbox, [rect], noMod)
 
       expect(draftRect(draft)).toEqual({ x: 0, y: 0, width: 100, height: 70 })
     })
@@ -208,7 +209,7 @@ describe('computeResizeDraft', () => {
     it('scales horizontally with negative sign from W edge handle', () => {
       const start = { x: 0, y: 25 }
       const current = { x: -10, y: 25 }
-      const draft = computeResizeDraft('w', start, current, bbox, anchorFor('w'), [rect], noMod)
+      const draft = resizeDraft('w', start, current, bbox, [rect], noMod)
 
       const r = draftRect(draft)
       expect(r.x).toBeCloseTo(-10)
@@ -223,15 +224,7 @@ describe('computeResizeDraft', () => {
       const rect2: RectShape = { ...rect, id: 'r2', x: 20, y: 10, width: 30, height: 20 }
       const start = { x: 100, y: 50 }
       const current = { x: 150, y: 75 }
-      const draft = computeResizeDraft(
-        'se',
-        start,
-        current,
-        bbox,
-        anchorFor('se'),
-        [rect, rect2],
-        noMod,
-      )
+      const draft = resizeDraft('se', start, current, bbox, [rect, rect2], noMod)
 
       expect(Object.keys(draft)).toHaveLength(2)
       expect(draft.r1).toEqual({ x: 0, y: 0, width: 150, height: 75 })
@@ -239,11 +232,58 @@ describe('computeResizeDraft', () => {
     })
   })
 
+  describe('Snap to Pixel Grid', () => {
+    const snapped = (
+      box: Rect,
+      handle: HandlePosition,
+      by: Vec2,
+      modifiers: ResizeInput['modifiers'] = noMod,
+    ) =>
+      resizeDraft(
+        handle,
+        { x: 50, y: 50 },
+        { x: 50 + by.x, y: 50 + by.y },
+        box,
+        [{ ...rect, ...box }],
+        modifiers,
+        true,
+      ).r1
+
+    it('lands the dragged edge on the grid and leaves an off-grid fixed edge alone', () => {
+      const box = { x: 2.3, y: 0, width: 4, height: 4 }
+      expect(snapped(box, 'e', { x: 0.8, y: 0 })).toEqual({ ...box, width: 4.7 })
+    })
+
+    it('keeps the centre with Alt', () => {
+      const box = { x: 2.3, y: 0, width: 4, height: 4 }
+      expect(snapped(box, 'e', { x: 0.8, y: 0 }, { shift: false, alt: true })).toEqual({
+        ...box,
+        x: 1.6,
+        width: 5.4,
+      })
+    })
+
+    it('snaps the dominant axis with Shift and derives the other from the ratio', () => {
+      const box = { x: 0, y: 0, width: 4, height: 3 }
+      expect(snapped(box, 'se', { x: 1.1, y: 0.2 }, { shift: true, alt: false })).toEqual({
+        ...box,
+        width: 5,
+        height: 3.75,
+      })
+    })
+
+    it('stops at the minimum size, then flips past the fixed edge', () => {
+      const box = { x: 2, y: 0, width: 4, height: 4 }
+      expect(snapped(box, 'e', { x: -3.7, y: 0 })).toEqual({ ...box, width: 1 })
+      expect(snapped(box, 'e', { x: -4.8, y: 0 })).toEqual({ ...box, x: 1, width: 1 })
+    })
+  })
+
   describe('edge cases', () => {
     it('returns empty record for empty shapes array', () => {
       const start = { x: 100, y: 50 }
       const current = { x: 150, y: 75 }
-      const draft = computeResizeDraft('se', start, current, bbox, anchorFor('se'), [], noMod)
+      const draft = resizeDraft('se', start, current, bbox, [], noMod)
 
       expect(draft).toEqual({})
     })
@@ -253,15 +293,7 @@ describe('computeResizeDraft', () => {
       const zeroRect: RectShape = { ...rect, x: 50, width: 0 }
       const start = { x: 50, y: 50 }
       const current = { x: 70, y: 70 }
-      const draft = computeResizeDraft(
-        'se',
-        start,
-        current,
-        zeroBbox,
-        anchorFor('se', zeroBbox),
-        [zeroRect],
-        noMod,
-      )
+      const draft = resizeDraft('se', start, current, zeroBbox, [zeroRect], noMod)
 
       const r = draft[zeroRect.id]
       expect(r.width).toBe(0)

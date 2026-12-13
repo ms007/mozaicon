@@ -1,49 +1,23 @@
-import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import type { Hit, Modifiers } from '@/features/canvas/input/events'
 import type { HandlePosition } from '@/features/canvas/resizeGeometry'
-import { quantize } from '@/lib/util/number'
 import { isFrozenAtom } from '@/store/atoms/gestures/registry'
-import { activeIconAtom } from '@/store/atoms/project'
 import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
-import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { makeRect } from '@/test/fixtures/shapes'
 import { resizeDraftAtom } from '@/test/gestureViews'
-import { countUndoSteps } from '@/test/history'
-import { seedSelection } from '@/test/seedSelection'
-import { cancel, down, drag, dragStart, drive, up } from '@/test/toolEvents'
+import { type Box, type Point, setupSelect } from '@/test/snapGestures'
+import { cancel, down, drag, dragStart, up } from '@/test/toolEvents'
 import type { Shape } from '@/types/shapes'
-
-import { selectTool } from './select'
-
-type Point = [number, number]
-type Box = [number, number, number, number]
 
 const on = (position: HandlePosition): { hit: Hit } => ({ hit: { kind: 'handle', position } })
 
 const box = (id: string, [x, y, width, height]: Box): Shape => makeRect({ id, x, y, width, height })
 
 function setup(shapes: Shape[], snap = true) {
-  const store = createStore()
-  store.set(activeIconAtom, makeIcon(shapes))
-  store.set(snapToPixelGridAtom, snap)
-  seedSelection(
-    store,
-    shapes.map((s) => s.id),
-  )
-  const tool = drive(selectTool, store)
-  const entries = countUndoSteps(store)
-  const at = (id: string): Box => {
-    const shape = store.get(activeIconAtom).shapes.find((s) => s.id === id)
-    if (!shape) throw new Error(`no shape ${id}`)
-    return [shape.x, shape.y, shape.width, shape.height]
-  }
-  const drawn = (id: string): Box | null => {
-    const rect = store.get(resizeDraftAtom)?.[id]
-    if (!rect) return null
-    return [quantize(rect.x), quantize(rect.y), quantize(rect.width), quantize(rect.height)]
-  }
-  return { store, tool, at, drawn, newEntries: () => countUndoSteps(store) - entries }
+  const ids = shapes.map((s) => s.id)
+  const g = setupSelect(shapes, ids, snap)
+  return { ...g, at: g.committedBox, drawn: g.resizedBox }
 }
 
 type Setup = ReturnType<typeof setup>

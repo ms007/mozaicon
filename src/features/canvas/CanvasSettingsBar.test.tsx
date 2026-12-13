@@ -152,6 +152,32 @@ describe('holding G on the canvas', () => {
     expect(h.store.get(snapToPixelGridAtom)).toBe(true)
   })
 
+  it('inverts snapping from the first frame when G is already down at the press', () => {
+    const h = setup()
+    act(() => {
+      h.store.set(snapToPixelGridAtom, true)
+    })
+    keyboard('keydown', 'g')
+    startDraw(h)
+    expect(draftBox(h)).toEqual([3, 6, 7.1, 3.9])
+
+    keyboard('keyup', 'g')
+    expect(draftBox(h)).toEqual([3, 6, 7, 4])
+  })
+
+  it('forgets a held G on a window blur', () => {
+    const h = setup()
+    act(() => {
+      h.store.set(snapToPixelGridAtom, true)
+    })
+    keyboard('keydown', 'g')
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    startDraw(h)
+    expect(draftBox(h)).toEqual([3, 6, 7, 4])
+  })
+
   it('matches the physical key when Option turns G into another character', () => {
     const h = setup()
     startDraw(h, { altKey: true })

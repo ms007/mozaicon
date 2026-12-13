@@ -2,7 +2,13 @@ import type { createStore } from 'jotai'
 
 import { activeToolDescriptor, sendToTool, switchTool } from '@/features/canvas/input/activeTool'
 import { sendToolEvent, toolStateAtom } from '@/features/canvas/input/applyTransition'
-import type { CancelReason, CanvasEvent, Hit, PointerInfo } from '@/features/canvas/input/events'
+import type {
+  CancelReason,
+  CanvasEvent,
+  Hit,
+  KeyInput,
+  PointerInfo,
+} from '@/features/canvas/input/events'
 import type { Modifiers } from '@/features/canvas/input/events'
 import type { Tool, ToolId } from '@/features/toolbar/tools/types'
 
@@ -25,8 +31,16 @@ export function pointer(at: [number, number], opts: PointerOpts = {}): PointerIn
 
 export const EMPTY: Hit = { kind: 'empty' }
 
-export function down(at: [number, number], opts: PointerOpts & { hit?: Hit } = {}): CanvasEvent {
-  return { type: 'down', hit: opts.hit ?? EMPTY, ...pointer(at, opts) }
+export function down(
+  at: [number, number],
+  opts: PointerOpts & { hit?: Hit; heldKeys?: readonly KeyInput[] } = {},
+): CanvasEvent {
+  return {
+    type: 'down',
+    hit: opts.hit ?? EMPTY,
+    heldKeys: opts.heldKeys ?? [],
+    ...pointer(at, opts),
+  }
 }
 
 export function dragStart(

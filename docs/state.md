@@ -284,4 +284,4 @@ The atom is channel-neutral by design: every `ColorControl` instance receives it
 
 ### Snap to Pixel Grid
 
-`snapToPixelGridAtom` (`src/store/atoms/snapToPixelGrid.ts`) is the _Snap to Pixel Grid_ setting, a session-local boolean, `true` by default, so the first shape drawn after opening Mozaicon already lands on the grid. It is UI state: not part of the Project, written directly without a command, no _History Entry_, untouched by undo, redo and switching the active icon, not persisted. Tools read it through `read` at the start of a gesture and keep it for the gesture (I11); see [`tools.md`](./tools.md) § Draw.
+`snapToPixelGridAtom` (`src/store/atoms/snapToPixelGrid.ts`) is the _Snap to Pixel Grid_ setting, a session-local boolean, `true` by default, so the first shape drawn after opening Mozaicon already lands on the grid. It is UI state: not part of the Project, written directly without a command, no _History Entry_, untouched by undo, redo and switching the active icon, not persisted. Tools read it through `read` at the `drag-start` and keep it for the gesture (I11); a click with a draw tool reads it at the `up`; see [`tools.md`](./tools.md) § Draw.
