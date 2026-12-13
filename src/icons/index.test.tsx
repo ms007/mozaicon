@@ -80,13 +80,13 @@ describe('headerIcons catalog', () => {
 })
 
 describe('utilityIcons catalog', () => {
-  it('contains exactly 3 entries', () => {
-    expect(utilityIcons).toHaveLength(3)
+  it('contains exactly 4 entries', () => {
+    expect(utilityIcons).toHaveLength(4)
   })
 
   it('contains the expected utility names in order', () => {
     const names = utilityIcons.map((i) => i.name)
-    expect(names).toEqual(['Eye', 'EyeOff', 'SnapGrid'])
+    expect(names).toEqual(['Eye', 'EyeOff', 'SnapGrid', 'DesignGrid'])
   })
 
   it.each(utilityIcons)('$name renders an SVG with strokeWidth 1.3', ({ component: C }) => {

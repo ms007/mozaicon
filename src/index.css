@@ -76,6 +76,17 @@
   --checker-a: oklch(0.885 0.011 286.2); /* #d8d8e0 */
   --checker-b: oklch(0.921 0.011 286.2); /* #e4e4ec */
 
+  /* Design Grid — feature-scoped, not Tailwind colors. The colors are the same
+   * in both themes; only the Padding opacity differs. */
+  --design-grid-padding: oklch(0.801 0.089 19.2); /* #f2a7a7 */
+  --design-grid-padding-opacity: 0.35;
+  --design-grid-path-boundary: oklch(0.626 0.193 23); /* #e5484d */
+  --design-grid-keyline-landscape: oklch(0.606 0.219 292.7); /* #8b5cf6 */
+  --design-grid-keyline-portrait: oklch(0.769 0.165 70.1); /* #f59e0b */
+  --design-grid-keyline-square: oklch(0.696 0.149 162.5); /* #10b981 */
+  --design-grid-keyline-circle: oklch(0.623 0.188 259.8); /* #3b82f6 */
+  --design-grid-spacing-gauge: oklch(0.656 0.212 354.3); /* #ec4899 */
+
   /* Motion — cubic-bezier(0.23, 1, 0.32, 1). Rebinds Tailwind's ease-out utility
    * via @theme inline below. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -141,6 +152,8 @@
 
   --checker-a: oklch(0.211 0.008 285.7); /* #18181c */
   --checker-b: oklch(0.193 0.006 285.8); /* #141417 */
+
+  --design-grid-padding-opacity: 0.15;
 
   --sidebar: oklch(0.179 0.004 286);
   --sidebar-foreground: oklch(0.944 0.005 286.3);

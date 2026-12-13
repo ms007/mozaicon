@@ -26,6 +26,10 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   `text-[oklch(...)]`, and inline hex are red flags. If the colour you need
   isn't in the table, the answer is almost always "use the token that is".
 
+- **Feature-scoped colours stay scoped.** The Design Grid's fixed colours
+  are `--design-grid-*` tokens on `:root` (the Padding opacity differs per
+  theme), referenced as `stroke-(--design-grid-…)`, never as hex.
+
 ## Defaults to know
 
 - **Radii:** buttons and compact controls — including the 28px (`h-7`)

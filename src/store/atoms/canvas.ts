@@ -3,7 +3,10 @@ import { selectAtom } from 'jotai/utils'
 
 import { activeIconAtom } from './project'
 
-export const CANVAS_SIZE = 512
+export const CANVAS_SIZE = 528
+
+// One unit of a 24×24 icon, so the padding ring is as wide as one grid cell.
+export const ARTBOARD_PADDING = CANVAS_SIZE / 24
 
 // Single source for the canvas coordinate system. Immer keeps the viewBox array
 // referentially stable across unrelated document mutations, so the default

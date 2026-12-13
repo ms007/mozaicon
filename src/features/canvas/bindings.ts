@@ -2,6 +2,11 @@ import type { createStore } from 'jotai'
 
 import { runEscapeLadder } from '@/features/canvas/input/escapeLadder'
 import {
+  SHOW_DESIGN_GRID_HINT,
+  SHOW_DESIGN_GRID_LABEL,
+  toggleDesignGrid,
+} from '@/features/canvas/toggleDesignGrid'
+import {
   SNAP_TO_PIXEL_GRID_HINT,
   SNAP_TO_PIXEL_GRID_LABEL,
   toggleSnapToPixelGrid,
@@ -50,6 +55,17 @@ export function createCanvasBindings(store: ReturnType<typeof createStore>): Sho
       hint: SNAP_TO_PIXEL_GRID_HINT,
       run: () => {
         toggleSnapToPixelGrid(store)
+      },
+    },
+    {
+      id: 'canvas.toggleDesignGrid',
+      key: 'k',
+      code: 'KeyK',
+      modifiers: ['shift'],
+      label: SHOW_DESIGN_GRID_LABEL,
+      hint: SHOW_DESIGN_GRID_HINT,
+      run: () => {
+        toggleDesignGrid(store)
       },
     },
   ]
