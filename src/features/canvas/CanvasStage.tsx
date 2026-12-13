@@ -31,11 +31,12 @@ export function CanvasStage({ svgRef }: { svgRef: React.RefObject<SVGSVGElement 
       className="bg-card block"
       overflow="visible"
     >
-      {designGridShown ? <DesignGrid /> : <PixelGrid />}
+      {!designGridShown && <PixelGrid />}
       {shapeIds.map((id) => (
         <ShapeRenderer key={id} id={id} />
       ))}
       <DraftLayer />
+      {designGridShown && <DesignGrid />}
       <HoverHighlightOverlay />
       <MarqueeHighlightOverlay />
       <SelectionOverlay />

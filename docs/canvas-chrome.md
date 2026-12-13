@@ -90,7 +90,7 @@ The grid derives its path from the shared `viewBoxAtom` (`store/atoms/canvas.ts`
 
 `src/features/canvas/DesignGrid.tsx`
 
-A built-in Lucide-style template for a 24×24 icon, shown in place of the Pixel Grid while `showDesignGridAtom` is on ([`state.md`](./state.md) § Design Grid). It is off on load. `CanvasStage` renders either grid, never both, from `designGridShownAtom`, which is only true for a viewBox of `0 0 24 24`: for any other viewBox the Pixel Grid stays, even with the setting on. Like the Pixel Grid it is the deepest layer of the `<svg>`, below every shape, inside a `<g pointer-events="none">`; it is not data, never exported (export prints the Icon, not the DOM) and shapes don't snap to it. It is one template, built as a component, not loaded from a file.
+A built-in Lucide-style template for a 24×24 icon, shown in place of the Pixel Grid while `showDesignGridAtom` is on ([`state.md`](./state.md) § Design Grid). It is off on load. `CanvasStage` renders either grid, never both, from `designGridShownAtom`, which is only true for a viewBox of `0 0 24 24`: for any other viewBox the Pixel Grid stays, even with the setting on. Unlike the Pixel Grid it is drawn above every shape and the draft shape, so opaque fills don't hide it, and below the highlights, the selection bounding box and the resize handles. It sits inside a `<g pointer-events="none">`; it is not data, never exported (export prints the Icon, not the DOM) and shapes don't snap to it. It is one template, built as a component, not loaded from a file.
 
 Parts in viewBox units, back to front (boxes are `x, y, width, height`):
 
@@ -128,9 +128,11 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 
 **Inside the SVG** (coordinate-space layers):
 
-1. Pixel Grid or Design Grid (deepest, `pointer-events: none`; never both)
+1. Pixel Grid (deepest, `pointer-events: none`; absent while the Design Grid is shown)
 2. Document shapes (via `shapeIdsAtom` / `ShapeRenderer`)
-3. Gesture-driven draft and overlay layers (draft shape, hover highlight, marquee highlight, selection overlay, marquee overlay)
+3. Draft shape
+4. Design Grid (`pointer-events: none`; only while shown)
+5. Gesture-driven overlays (hover highlight, marquee highlight, selection overlay, marquee overlay)
 
 **Outside the SVG** (app-space chrome):
 
@@ -138,7 +140,7 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 - Canvas Settings Bar (outside the Artboard, in the main area)
 - Future chrome: rulers, zoom HUD, pixel inspector
 
-Chrome that frames or annotates the canvas mounts as a sibling or ancestor of the `<svg>` under the Artboard — never inside it. This keeps the SVG a pure projection of the icon coordinate system.
+Chrome that frames or annotates the canvas mounts as a sibling or ancestor of the `<svg>` under the Artboard — never inside it. The Pixel Grid and the Design Grid are the only exceptions: they mark positions in the icon coordinate system, so they are drawn inside the `<svg>`. This keeps the SVG a pure projection of that coordinate system.
 
 ### The dispatcher decides what is canvas
 

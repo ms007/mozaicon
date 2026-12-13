@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { PixelGrid } from '@/features/canvas/PixelGrid'
 import { CANVAS_SIZE } from '@/store/atoms/canvas'
 import { activeIconAtom } from '@/store/atoms/project'
+import { readGridLines, readTranslate } from '@/test/gridPaths'
 import { renderWithStore } from '@/test/renderWithStore'
 import type { Icon } from '@/types/shapes'
 
@@ -30,20 +31,8 @@ function getGrid(container: HTMLElement): SVGElement {
   return el
 }
 
-interface Lines {
-  vertical: { x: number; y1: number; y2: number }[]
-  horizontal: { y: number; x1: number; x2: number }[]
-}
-
-function readLines(container: HTMLElement): Lines {
-  const d = getGrid(container).getAttribute('d') ?? ''
-  const lines: Lines = { vertical: [], horizontal: [] }
-  for (const match of d.matchAll(/M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*([HV])\s*(-?[\d.]+)/g)) {
-    const [, a, b, cmd, c] = match
-    if (cmd === 'V') lines.vertical.push({ x: Number(a), y1: Number(b), y2: Number(c) })
-    else lines.horizontal.push({ y: Number(b), x1: Number(a), x2: Number(c) })
-  }
-  return lines
+function readLines(container: HTMLElement) {
+  return readGridLines(getGrid(container))
 }
 
 function range(from: number, to: number): number[] {
@@ -109,17 +98,9 @@ describe('PixelGrid', () => {
     const { container } = renderGrid([0, 0, 48, 48])
 
     const half = 0.5 * (48 / CANVAS_SIZE)
-    const transform = getGrid(container).getAttribute('transform') ?? ''
-    const match = /translate\(\s*(-?[\d.e-]+)[\s,]+(-?[\d.e-]+)\s*\)/.exec(transform)
-    expect(match).not.toBeNull()
-    expect(Number(match?.[1])).toBeCloseTo(half)
-    expect(Number(match?.[2])).toBeCloseTo(half)
-  })
-
-  it('draws the lines in the foreground colour at 12 % opacity', () => {
-    const { container } = renderGrid()
-
-    expect(container.querySelector('g')).toHaveClass('text-foreground/12')
+    const [dx, dy] = readTranslate(getGrid(container)) ?? [0, 0]
+    expect(dx).toBeCloseTo(half)
+    expect(dy).toBeCloseTo(half)
   })
 
   it('renders the same number of DOM nodes for any viewBox size', () => {

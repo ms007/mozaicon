@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 
+import { halfPixelShift } from '@/features/canvas/halfPixelShift'
 import { viewBoxAtom, viewBoxScaleAtom } from '@/store/atoms/canvas'
 
 const TESTID = 'pixel-grid'
@@ -17,8 +18,6 @@ const gridPathAtom = selectAtom(viewBoxAtom, ([minX, minY, width, height]) => {
 export function PixelGrid() {
   const d = useAtomValue(gridPathAtom)
   const unitsPerPixel = 1 / useAtomValue(viewBoxScaleAtom)
-  // Half a screen pixel puts each 1px line on exactly one device pixel instead of straddling two.
-  const shift = unitsPerPixel / 2
 
   return (
     <g className="text-foreground/12" pointerEvents="none">
@@ -28,7 +27,7 @@ export function PixelGrid() {
         fill="none"
         stroke="currentColor"
         strokeWidth={unitsPerPixel}
-        transform={`translate(${String(shift)} ${String(shift)})`}
+        transform={halfPixelShift(unitsPerPixel)}
       />
     </g>
   )

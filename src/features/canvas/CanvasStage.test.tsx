@@ -160,11 +160,33 @@ describe('CanvasStage', () => {
       expect(pixelGrid(container)).not.toBeNull()
     })
 
-    it('is drawn below every shape', () => {
-      const { container } = renderStage(true)
+    it('is drawn above every shape and below the selection overlay', () => {
+      const { container } = renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
+        store.set(activeIconAtom, seededDoc)
+        store.set(showDesignGridAtom, true)
+        store.set(selectShapesCommand, ['r1'])
+      })
 
-      const svg = container.querySelector('svg')
-      expect(svg?.firstElementChild).toBe(designGrid(container))
+      const layers = [...container.querySelectorAll('*')]
+      const gridIndex = layers.findIndex((el) => el === designGrid(container))
+      const shapeIndex = layers.findIndex((el) => el.matches(SHAPE_RECTS))
+      const overlayIndex = layers.findIndex((el) => el.matches('[data-testid="selection-overlay"]'))
+      expect(shapeIndex).toBeGreaterThan(-1)
+      expect(gridIndex).toBeGreaterThan(shapeIndex)
+      expect(overlayIndex).toBeGreaterThan(gridIndex)
+    })
+
+    it('is drawn above the draw draft', () => {
+      const { container } = renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
+        store.set(activeIconAtom, { ...seededDoc, shapes: [] })
+        store.set(showDesignGridAtom, true)
+        seedDraw(store, { x: 2, y: 2, width: 8, height: 6 })
+      })
+
+      const layers = [...container.querySelectorAll('*')]
+      const draftIndex = layers.findIndex((el) => el.matches(SHAPE_RECTS))
+      expect(draftIndex).toBeGreaterThan(-1)
+      expect(layers.findIndex((el) => el === designGrid(container))).toBeGreaterThan(draftIndex)
     })
 
     it('ignores pointer events', () => {

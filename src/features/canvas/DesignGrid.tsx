@@ -1,5 +1,6 @@
 import { useAtomValue } from 'jotai'
 
+import { halfPixelShift } from '@/features/canvas/halfPixelShift'
 import { viewBoxScaleAtom } from '@/store/atoms/canvas'
 
 const SIZE = 24
@@ -35,7 +36,7 @@ const KEYLINES = [
 export function DesignGrid() {
   const px = 1 / useAtomValue(viewBoxScaleAtom)
   // Same half-pixel shift as the Pixel Grid; the Padding is a fill, so it stays on the unit edges.
-  const transform = `translate(${String(px / 2)} ${String(px / 2)})`
+  const transform = halfPixelShift(px)
   const hairline = { transform, strokeWidth: px }
   const keyline = { transform, strokeWidth: 1.5 * px }
 
