@@ -28,6 +28,8 @@ export function seedDraw(store: Store, rect: Rect | null): void {
       s: 'drawing',
       origin: pointer([rect.x, rect.y]),
       current: pointer([rect.x + rect.width, rect.y + rect.height]),
+      snap: false,
+      invertSnap: false,
     }),
     { oneShot: false },
   )

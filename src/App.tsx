@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { TopBar } from '@/components/TopBar'
 import { Artboard } from '@/features/canvas/Artboard'
 import { createCanvasBindings } from '@/features/canvas/bindings'
+import { CanvasSettingsBar } from '@/features/canvas/CanvasSettingsBar'
 import { createExportBindings } from '@/features/export/bindings'
 import { createHistoryBindings } from '@/features/history/bindings'
 import { IconsPanel } from '@/features/icons/IconsPanel'
@@ -44,6 +45,7 @@ export default function App() {
             <LayersPanel />
           </aside>
           <main className="relative flex flex-1 items-center justify-center p-8 pl-16">
+            <CanvasSettingsBar />
             <Toolbar />
             <Artboard />
           </main>

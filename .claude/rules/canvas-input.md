@@ -44,8 +44,19 @@ tests or types). Review also covers what the lint rules don't catch:
   `activeToolAtom` and the tool state atoms. Everything else calls
   `switchTool`.
 - **I11** A tool reads the store for a gesture only at the transition that
-  starts its draft and at the gesture's end. Press states hold pointer input
-  only. Reducer test with a command between `down` and `drag-start`.
+  starts its draft and at the gesture's end. Press states hold pointer and
+  key input only. Reducer test with a command between `down` and `drag-start`.
+
+- **Snapping lives in the gesture fragment**, never in the dispatcher or the
+  tool config. Draft and `up` use the same geometry function. See
+  @docs/tools.md § Draw.
+- **A snapped move aligns the Move Set's Bbox**, never the selection bbox.
+  Nudges never snap. See @docs/tools.md § Click and move.
+- **A snapped resize never moves the fixed edge.** Its minimum size lives only
+  in `MIN_SNAPPED_SIZE`, never in the schema or the fields. See
+  @docs/tools.md § Resize.
+- **Holding `G` inverts snapping for the gesture, never the setting.** See
+  @docs/tools.md § Hold G.
 
 Apply transitions only through `applyTransition` / `sendToolEvent`: state
 first, then commits in order, then the one-shot compare.

@@ -57,8 +57,8 @@ describe('createDragTool (rect): contract', () => {
   it('asks for the 3 px drag threshold and captures arrow keys for the nudge fragment', () => {
     const { tool, state } = setup()
     expect(tool.dragThreshold(state())).toBe(3)
-    expect(tool.capturesKey(state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(true)
-    expect(tool.capturesKey(state(), { key: 'Enter', mods: NO_MODS })).toBe(false)
+    expect(tool.capturesKey(state(), { key: 'ArrowLeft', code: '', mods: NO_MODS })).toBe(true)
+    expect(tool.capturesKey(state(), { key: 'Enter', code: '', mods: NO_MODS })).toBe(false)
   })
 })
 
@@ -74,6 +74,7 @@ describe('createDragTool (rect): idle', () => {
         mods: { shift: true, alt: false, meta: false, ctrl: false },
         pointerId: 1,
       },
+      invertSnap: false,
     })
   })
 
@@ -94,6 +95,7 @@ describe('createDragTool (rect): idle', () => {
       {
         type: 'key-down',
         key: 'ArrowLeft',
+        code: 'ArrowLeft',
         repeat: false,
         mods: { shift: false, alt: false, meta: false, ctrl: false },
       },

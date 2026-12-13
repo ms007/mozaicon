@@ -27,7 +27,16 @@ export function seedResize(store: Store, draft: Record<string, Rect> | null): vo
   applyTransition(
     store,
     selectTool,
-    to({ s: 'resizing', origin: corner, current: corner, handle: 'se', startBox, shapes }),
+    to({
+      s: 'resizing',
+      origin: corner,
+      current: corner,
+      handle: 'se',
+      startBox,
+      shapes,
+      snap: false,
+      invertSnap: false,
+    }),
     { oneShot: false },
   )
 }

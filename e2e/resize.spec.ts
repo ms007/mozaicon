@@ -1,6 +1,14 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { CANVAS_SELECTOR, drawRect, getBox, SHAPE_RECT_SELECTOR } from './helpers'
+import {
+  activateRectTool,
+  CANVAS_SELECTOR,
+  dragInViewBox,
+  drawRect,
+  getBox,
+  rectGeometry,
+  SHAPE_RECT_SELECTOR,
+} from './helpers'
 
 type HandlePosition = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 
@@ -130,6 +138,19 @@ test.describe('Resize gesture', () => {
     await expect(rect).toHaveAttribute('y', origY)
     await expect(rect).toHaveAttribute('width', origWidth)
     await expect(rect).toHaveAttribute('height', origHeight)
+  })
+
+  test('with snapping on, the dragged corner lands on the grid', async ({ page }) => {
+    const canvas = page.locator(CANVAS_SELECTOR)
+    const rect = canvas.locator(SHAPE_RECT_SELECTOR)
+    await activateRectTool(page)
+    await dragInViewBox(page, [2.2, 1.8], [6.1, 5.9])
+    expect(await rectGeometry(rect)).toEqual({ x: 2, y: 2, width: 4, height: 4 })
+    await expect(canvas.locator('[data-handle-hit="se"]')).toBeVisible()
+
+    await dragInViewBox(page, [6, 6], [8.6, 7.3])
+
+    expect(await rectGeometry(rect)).toEqual({ x: 2, y: 2, width: 7, height: 5 })
   })
 
   test('Shift mid-corner-drag locks aspect ratio', async ({ page }) => {

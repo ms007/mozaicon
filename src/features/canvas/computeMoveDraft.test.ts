@@ -55,3 +55,32 @@ describe('computeMoveDraft', () => {
     expect(result).toEqual({ dx: 0, dy: 0 })
   })
 })
+
+describe('computeMoveDraft with a snap reference', () => {
+  it('moves the reference onto the nearest integer position', () => {
+    expect(computeMoveDraft({ x: 3, y: 3 }, { x: 6.4, y: 4.6 }, false, { x: 2, y: 2 })).toEqual({
+      dx: 3,
+      dy: 2,
+    })
+  })
+
+  it('quantizes the delta, so drift from the subtraction disappears', () => {
+    const delta = computeMoveDraft({ x: 0, y: 0 }, { x: 1, y: 0 }, false, { x: 2.3, y: 2.3 })
+    expect(delta).toEqual({ dx: 0.7, dy: -0.3 })
+  })
+
+  it('normalises -0 to 0', () => {
+    const delta = computeMoveDraft({ x: 0.3, y: 0.3 }, { x: 0.4, y: 0.4 }, false, { x: 2, y: 2 })
+    expect(Object.is(delta.dx, 0)).toBe(true)
+    expect(Object.is(delta.dy, 0)).toBe(true)
+  })
+
+  it('chooses the locked axis on the raw values and keeps it at exactly 0', () => {
+    const delta = computeMoveDraft({ x: 0, y: 0 }, { x: 0.4, y: 0.35 }, true, { x: 2, y: 2.4 })
+    expect(delta).toEqual({ dx: 0, dy: 0 })
+    expect(computeMoveDraft({ x: 0, y: 0 }, { x: 1, y: 0 }, true, { x: 2.3, y: 2.3 })).toEqual({
+      dx: 0.7,
+      dy: 0,
+    })
+  })
+})

@@ -55,7 +55,12 @@ describe('resize: idle ──down(handle)──► pressing-handle', () => {
 
     tool.send(down(SE, on('se')))
 
-    expect(tool.state()).toEqual({ s: 'pressing-handle', origin: pointer(SE), handle: 'se' })
+    expect(tool.state()).toEqual({
+      s: 'pressing-handle',
+      origin: pointer(SE),
+      handle: 'se',
+      invertSnap: false,
+    })
     expect(selectTool.isBusy(tool.state())).toBe(true)
     expect(store.get(resizeDraftAtom)).toBeNull()
     expect(store.get(isFrozenAtom)).toBe(false)

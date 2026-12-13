@@ -16,6 +16,7 @@ import {
 } from './activeTool'
 import { toolStateAtom } from './applyTransition'
 import type { CanvasEvent, Hit, PointerInfo } from './events'
+import { clearHeldKeys, heldKeysAtom } from './heldKeys'
 import { hitTest, isCanvasTarget } from './hitTest'
 
 export type CanvasDispatcherOptions = {
@@ -149,7 +150,7 @@ export function attachCanvasDispatcher({
       sampler,
     }
     press = p
-    send(p, { type: 'down', hit, ...origin })
+    send(p, { type: 'down', hit, heldKeys: store.get(heldKeysAtom), ...origin })
     if (!livePress(e.pointerId)) return
     p.threshold = descriptor.tool.dragThreshold(store.get(toolStateAtom(descriptor.tool)))
   }
@@ -204,6 +205,7 @@ export function attachCanvasDispatcher({
   }
 
   const onBlur = () => {
+    clearHeldKeys(store)
     try {
       cancelActiveTool(store, 'blur')
     } finally {

@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 
 import { type KeyEvent, sendKeyToActiveTool } from '@/features/canvas/input/activeTool'
 import type { Modifiers } from '@/features/canvas/input/events'
+import { trackHeldKey } from '@/features/canvas/input/heldKeys'
 
 import { isEditableTarget, matches } from './match'
 import type { ShortcutBinding } from './registry'
@@ -34,9 +35,11 @@ export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
         const ev: KeyEvent = {
           type: 'key-down',
           key: event.key,
+          code: event.code,
           mods: modsOf(event),
           repeat: event.repeat,
         }
+        trackHeldKey(store, ev)
         if (sendKeyToActiveTool(store, ev)) {
           event.preventDefault()
           return
@@ -47,7 +50,14 @@ export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
 
     // A busy tool gets its key-up wherever the focus is, so a held-key gesture always ends.
     function handleKeyUp(event: KeyboardEvent) {
-      sendKeyToActiveTool(store, { type: 'key-up', key: event.key, mods: modsOf(event) })
+      const ev: KeyEvent = {
+        type: 'key-up',
+        key: event.key,
+        code: event.code,
+        mods: modsOf(event),
+      }
+      trackHeldKey(store, ev)
+      sendKeyToActiveTool(store, ev)
     }
 
     window.addEventListener('keydown', handleKeyDown)

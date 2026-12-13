@@ -11,6 +11,7 @@ import { screenDistance } from '@/lib/geometry/distance'
 import { activeGestureAtom } from '@/store/atoms/gestures/registry'
 import { activeHistoryAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { cancel, down, drag, dragStart, keyDown, keyUp, NO_MODS, up } from '@/test/toolEvents'
@@ -24,8 +25,9 @@ const SHAPE_IDS = ['a', 'b', 'c']
 const HANDLES: HandlePosition[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 const REASONS: CancelReason[] = ['escape', 'pointercancel', 'deactivate', 'blur']
 
-function seededStore(): Store {
+function seededStore(snap: boolean): Store {
   const store = createStore()
+  store.set(snapToPixelGridAtom, snap)
   store.set(
     activeIconAtom,
     makeIcon([
@@ -83,103 +85,173 @@ const shapeHit = (id: string): Hit => ({ kind: 'shape', id })
 const handleHit = (position: HandlePosition): Hit => ({ kind: 'handle', position })
 const HAND_HITS: Hit[] = [{ kind: 'empty' }, shapeHit('a'), shapeHit('b'), handleHit('se')]
 
-describe.each(TOOL_REGISTRY.map((d) => [d.id, d.tool] as const))(
-  'tool contract: %s',
-  (_id, tool) => {
-    it('I4: a tool starts in idle with no draft', () => {
-      const store = seededStore()
+const SNAP_SETTINGS = [false, true]
+
+describe.each(
+  TOOL_REGISTRY.flatMap((d) => SNAP_SETTINGS.map((snap) => [d.id, snap, d.tool] as const)),
+)('tool contract: %s, Snap to Pixel Grid %s', (_id, snap, tool) => {
+  it('I4: a tool starts in idle with no draft', () => {
+    const store = seededStore(snap)
+    expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+    expect(store.get(activeGestureAtom)).toBeNull()
+    expect(tool.gesture(store.get(toolStateAtom(tool)), store.get)).toBeNull()
+  })
+
+  describe.each(
+    HAND_HITS.map((hit) => [hit.kind === 'shape' ? `shape ${hit.id}` : hit.kind, hit] as const),
+  )('press on %s', (_name, hit) => {
+    it('I4, I5: a click returns to idle with at most one entry', () => {
+      const store = seededStore(snap)
+      const send = contractProbe(tool, store)
+      send(down([2, 2], { hit }))
+      send(up([2, 2]))
       expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-      expect(store.get(activeGestureAtom)).toBeNull()
-      expect(tool.gesture(store.get(toolStateAtom(tool)), store.get)).toBeNull()
     })
 
-    describe.each(
-      HAND_HITS.map((hit) => [hit.kind === 'shape' ? `shape ${hit.id}` : hit.kind, hit] as const),
-    )('press on %s', (_name, hit) => {
-      it('I4, I5: a click returns to idle with at most one entry', () => {
-        const store = seededStore()
+    it('I4, I5: a drag returns to idle with at most one entry', () => {
+      const store = seededStore(snap)
+      const send = contractProbe(tool, store)
+      send(down([2, 2], { hit }))
+      send(dragStart([2, 2], [6, 5], { hit }))
+      send(drag([9, 8]))
+      send(up([9, 8], { wasDrag: true }))
+      expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+    })
+
+    it('a drag places every shape it repositions on the grid exactly when snapping is on', () => {
+      const store = seededStore(snap)
+      const before = new Map(shapes(store).map((shape) => [shape.id, shape]))
+      const send = contractProbe(tool, store)
+      send(down([2.3, 2.3], { hit }))
+      send(dragStart([2.3, 2.3], [6.45, 5.1], { hit }))
+      send(drag([9.65, 8.45]))
+      send(up([9.65, 8.45], { wasDrag: true }))
+      const repositioned = shapes(store).filter((shape) => {
+        const old = before.get(shape.id)
+        return old?.x !== shape.x || old.y !== shape.y
+      })
+      for (const shape of repositioned) {
+        const onGrid = Number.isInteger(shape.x) && Number.isInteger(shape.y)
+        expect(onGrid, `shape ${shape.id} at ${String(shape.x)}, ${String(shape.y)}`).toBe(snap)
+      }
+    })
+
+    it('holding G places the repositioned shapes on the grid exactly when snapping is off', () => {
+      const store = seededStore(snap)
+      const before = new Map(shapes(store).map((shape) => [shape.id, shape]))
+      const send = contractProbe(tool, store)
+      send(down([2.3, 2.3], { hit }))
+      send(keyDown('g', { code: 'KeyG' }))
+      send(dragStart([2.3, 2.3], [6.45, 5.1], { hit }))
+      send(drag([9.65, 8.45]))
+      send(keyUp('g', { code: 'KeyG' }))
+      send(keyDown('g', { code: 'KeyG' }))
+      send(up([9.65, 8.45], { wasDrag: true }))
+      expect(store.get(snapToPixelGridAtom), 'G leaves the setting alone').toBe(snap)
+      for (const shape of shapes(store)) {
+        const old = before.get(shape.id)
+        // While drawing, G affects the end point only.
+        const [x, y] = old ? [shape.x, shape.y] : [shape.x + shape.width, shape.y + shape.height]
+        if (old?.x === shape.x && old.y === shape.y) continue
+        const onGrid = Number.isInteger(x) && Number.isInteger(y)
+        expect(onGrid, `shape ${shape.id} at ${String(x)}, ${String(y)}`).toBe(!snap)
+      }
+    })
+
+    it.each(REASONS)(
+      'I4, I6: cancel (%s) below the threshold leaves the shapes as they were',
+      (reason) => {
+        const store = seededStore(snap)
         const send = contractProbe(tool, store)
         send(down([2, 2], { hit }))
-        send(up([2, 2]))
+        send(cancel(reason))
         expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-      })
+      },
+    )
 
-      it('I4, I5: a drag returns to idle with at most one entry', () => {
-        const store = seededStore()
+    it.each(REASONS)(
+      'I4, I6: cancel (%s) past the threshold leaves the shapes as they were',
+      (reason) => {
+        const store = seededStore(snap)
         const send = contractProbe(tool, store)
         send(down([2, 2], { hit }))
         send(dragStart([2, 2], [6, 5], { hit }))
         send(drag([9, 8]))
-        send(up([9, 8], { wasDrag: true }))
+        send(cancel(reason))
         expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-      })
+      },
+    )
+  })
 
-      it.each(REASONS)(
-        'I4, I6: cancel (%s) below the threshold leaves the shapes as they were',
-        (reason) => {
-          const store = seededStore()
-          const send = contractProbe(tool, store)
-          send(down([2, 2], { hit }))
-          send(cancel(reason))
-          expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-        },
-      )
+  it.each(HANDLES)(
+    'a resize from %s puts the dragged edges on the grid exactly when snapping is on',
+    (handle) => {
+      const store = seededStore(snap)
+      const send = contractProbe(tool, store)
+      const start = shapes(store).find((shape) => shape.id === 'a')
+      if (!start) throw new Error('no shape a')
+      const from: [number, number] = [
+        handle.includes('w') ? start.x : start.x + start.width,
+        handle.includes('n') ? start.y : start.y + start.height,
+      ]
+      const to: [number, number] = [from[0] + 1.35, from[1] + 1.45]
+      const hit = handleHit(handle)
+      send(down(from, { hit }))
+      send(dragStart(from, to, { hit }))
+      send(drag(to))
+      send(up(to, { wasDrag: true }))
+      const resized = shapes(store).find((shape) => shape.id === 'a')
+      if (!resized || resized === start) return
+      const edges = [
+        ...(handle.includes('w') ? [resized.x] : []),
+        ...(handle.includes('e') ? [resized.x + resized.width] : []),
+        ...(handle.includes('n') ? [resized.y] : []),
+        ...(handle.includes('s') ? [resized.y + resized.height] : []),
+      ]
+      for (const edge of edges) expect(Number.isInteger(edge), `edge at ${String(edge)}`).toBe(snap)
+    },
+  )
 
-      it.each(REASONS)(
-        'I4, I6: cancel (%s) past the threshold leaves the shapes as they were',
-        (reason) => {
-          const store = seededStore()
-          const send = contractProbe(tool, store)
-          send(down([2, 2], { hit }))
-          send(dragStart([2, 2], [6, 5], { hit }))
-          send(drag([9, 8]))
-          send(cancel(reason))
-          expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-        },
-      )
+  describe('arrow keys', () => {
+    it('I4, I5: a nudge from the first key-down to the last key-up writes one entry', () => {
+      const store = seededStore(snap)
+      const send = contractProbe(tool, store)
+      send(keyDown('ArrowRight'))
+      expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(true)
+      send(keyDown('ArrowRight', { repeat: true }))
+      send(keyDown('ArrowDown', { mods: { shift: true } }))
+      send(keyUp('ArrowRight'))
+      send(keyUp('ArrowDown'))
+      expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
+      expect(entries(store)).toHaveLength(2)
     })
 
-    describe('arrow keys', () => {
-      it('I4, I5: a nudge from the first key-down to the last key-up writes one entry', () => {
-        const store = seededStore()
+    it.each(REASONS)(
+      'I4, I6: cancel (%s) during a nudge leaves the shapes as they were',
+      (reason) => {
+        const store = seededStore(snap)
         const send = contractProbe(tool, store)
-        send(keyDown('ArrowRight'))
-        expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(true)
-        send(keyDown('ArrowRight', { repeat: true }))
-        send(keyDown('ArrowDown', { mods: { shift: true } }))
-        send(keyUp('ArrowRight'))
-        send(keyUp('ArrowDown'))
+        send(keyDown('ArrowLeft'))
+        send(keyDown('ArrowUp', { repeat: true }))
+        send(cancel(reason))
         expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-        expect(entries(store)).toHaveLength(2)
-      })
+        expect(entries(store)).toHaveLength(1)
+      },
+    )
+  })
 
-      it.each(REASONS)(
-        'I4, I6: cancel (%s) during a nudge leaves the shapes as they were',
-        (reason) => {
-          const store = seededStore()
-          const send = contractProbe(tool, store)
-          send(keyDown('ArrowLeft'))
-          send(keyDown('ArrowUp', { repeat: true }))
-          send(cancel(reason))
-          expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
-          expect(entries(store)).toHaveLength(1)
-        },
-      )
-    })
-
-    it('I4 to I6 hold for random event sequences', () => {
-      fc.assert(
-        fc.property(fc.array(actionArb, { maxLength: 40 }), (actions) => {
-          const store = seededStore()
-          const send = contractProbe(tool, store)
-          const dispatch = dispatcherModel(tool, store, send)
-          for (const action of actions) dispatch(action)
-        }),
-        { numRuns: 200 },
-      )
-    })
-  },
-)
+  it('I4 to I6 hold for random event sequences', () => {
+    fc.assert(
+      fc.property(fc.array(actionArb, { maxLength: 40 }), (actions) => {
+        const store = seededStore(snap)
+        const send = contractProbe(tool, store)
+        const dispatch = dispatcherModel(tool, store, send)
+        for (const action of actions) dispatch(action)
+      }),
+      { numRuns: 200 },
+    )
+  })
+})
 
 type Action =
   | { kind: 'press'; screen: [number, number]; hit: Hit; mods: Modifiers; pointerId: number }
@@ -188,7 +260,7 @@ type Action =
   | { kind: 'hover'; screen: [number, number]; hit: Hit }
   | { kind: 'leave' }
   | { kind: 'cancel'; reason: CancelReason }
-  | { kind: 'key'; key: string; up: boolean; repeat: boolean; mods: Modifiers }
+  | { kind: 'key'; key: [string, string]; up: boolean; repeat: boolean; mods: Modifiers }
 
 const screenArb = fc.tuple(fc.integer({ min: 0, max: 300 }), fc.integer({ min: 0, max: 300 }))
 const modsArb = fc.record({
@@ -218,14 +290,17 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ kind: fc.constant('cancel' as const), reason: fc.constantFrom(...REASONS) }),
   fc.record({
     kind: fc.constant('key' as const),
-    key: fc.constantFrom(
-      'ArrowLeft',
-      'ArrowUp',
-      'ArrowRight',
-      'ArrowDown',
-      'Enter',
-      'Backspace',
-      'a',
+    key: fc.constantFrom<[string, string]>(
+      ['ArrowLeft', 'ArrowLeft'],
+      ['ArrowUp', 'ArrowUp'],
+      ['ArrowRight', 'ArrowRight'],
+      ['ArrowDown', 'ArrowDown'],
+      ['Enter', 'Enter'],
+      ['Backspace', 'Backspace'],
+      ['a', 'KeyA'],
+      ['g', 'KeyG'],
+      ['G', 'KeyG'],
+      ['©', 'KeyG'],
     ),
     up: fc.boolean(),
     repeat: fc.boolean(),
@@ -249,7 +324,7 @@ function dispatcherModel(tool: AnyTool, store: Store, send: (ev: CanvasEvent) =>
       if (press || busy()) return
       const origin = info(action.screen, action.mods, action.pointerId)
       press = { origin, hit: action.hit, dragging: false, dropped: false }
-      send({ type: 'down', hit: action.hit, ...origin })
+      send({ type: 'down', hit: action.hit, heldKeys: [], ...origin })
     } else if (action.kind === 'move') {
       if (!press || press.dropped) return
       const at = info(action.screen, action.mods, press.origin.pointerId)
@@ -278,7 +353,8 @@ function dispatcherModel(tool: AnyTool, store: Store, send: (ev: CanvasEvent) =>
       if (press) press.dropped = true
       send({ type: 'cancel', reason: action.reason })
     } else {
-      const input = { key: action.key, mods: action.mods }
+      const [key, code] = action.key
+      const input = { key, code, mods: action.mods }
       if (!tool.capturesKey(state(), input)) return
       send(
         action.up

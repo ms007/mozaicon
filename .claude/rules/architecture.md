@@ -62,6 +62,9 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
   It is remembered per icon (ADR 0002): `selectedIdsAtom` is the active
   icon's entry; switching restores the target's, normalised against it. See
   @docs/state.md § Selection Atom.
+- **Snap to Pixel Grid is UI state.** `snapToPixelGridAtom` is session-local
+  and on by default: not in the Project, no command, no History Entry, untouched by undo, redo
+  and switching icons. See @docs/state.md § Snap to Pixel Grid.
 - **Evict `atomFamily` entries when their key dies.** A command that deletes
   a shape also calls `shapeAtom.remove(id)`, otherwise the family leaks.
 - **Per-shape canvas components stay stateless** (undo can remount them).

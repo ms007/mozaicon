@@ -1,6 +1,15 @@
 import { expect, test } from '@playwright/test'
 
-import { activateRectTool, CANVAS_SELECTOR, getBox, SHAPE_RECT_SELECTOR } from './helpers'
+import {
+  activateRectTool,
+  CANVAS_SELECTOR,
+  dragInViewBox,
+  getBox,
+  rectGeometry,
+  SHAPE_RECT_SELECTOR,
+  snapToggle,
+  viewBoxToClient,
+} from './helpers'
 
 test.describe('Drag-to-Draw rect tool', () => {
   test.beforeEach(async ({ page }) => {
@@ -77,5 +86,38 @@ test.describe('Drag-to-Draw rect tool', () => {
 
     const rects = canvas.locator(SHAPE_RECT_SELECTOR)
     await expect(rects).toHaveCount(0)
+  })
+
+  test('snapping is on by default, so a drawn rect lands on the pixel grid', async ({ page }) => {
+    const rect = page.locator(CANVAS_SELECTOR).locator(SHAPE_RECT_SELECTOR)
+    await expect(snapToggle(page)).toHaveAttribute('aria-pressed', 'true')
+
+    await dragInViewBox(page, [3.4, 5.7], [10.1, 9.9])
+
+    await expect(rect).toHaveCount(1)
+    expect(await rectGeometry(rect)).toEqual({ x: 3, y: 6, width: 7, height: 4 })
+  })
+
+  test('holding G during the drag frees the end point and leaves the setting on', async ({
+    page,
+  }) => {
+    const rect = page.locator(CANVAS_SELECTOR).locator(SHAPE_RECT_SELECTOR)
+    const start = await viewBoxToClient(page, 3.4, 5.7)
+    const end = await viewBoxToClient(page, 10.4, 9.6)
+
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(end.x, end.y, { steps: 5 })
+    await page.keyboard.down('g')
+    await page.mouse.up()
+    await page.keyboard.up('g')
+
+    await expect(rect).toHaveCount(1)
+    const drawn = await rectGeometry(rect)
+    expect(drawn.x).toBe(3)
+    expect(drawn.y).toBe(6)
+    expect(drawn.width).toBeCloseTo(7.4, 1)
+    expect(drawn.height).toBeCloseTo(3.6, 1)
+    await expect(snapToggle(page)).toHaveAttribute('aria-pressed', 'true')
   })
 })

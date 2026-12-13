@@ -20,3 +20,6 @@ Read @docs/canvas-chrome.md before adding chrome around or inside the canvas.
 - **Don't revert `overflow="visible"`.** Off-viewBox gesture geometry spills
   into the Artboard padding on purpose. If a feature needs clipping, apply a
   targeted `<clipPath>` on that layer.
+- **Canvas settings live outside the Artboard.** The Canvas Settings Bar
+  floats at the top left of the main area, so a press on it is never a
+  canvas press. See @docs/canvas-chrome.md § Canvas Settings Bar.

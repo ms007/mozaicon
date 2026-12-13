@@ -6,6 +6,7 @@ import type { CancelReason } from '@/features/canvas/input/events'
 import { isFrozenAtom, renderedShapeAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { deleteShapesCommand } from '@/store/commands/deleteShapes'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { toggleShapeVisibilityCommand } from '@/store/commands/toggleShapeVisibility'
@@ -31,6 +32,7 @@ const on = (id: string): { hit: Hit } => ({ hit: { kind: 'shape', id } })
 function setup(selection: string[] = []) {
   const store = createStore()
   store.set(activeIconAtom, makeIcon([a, b, c, locked]))
+  store.set(snapToPixelGridAtom, false)
   seedSelection(store, selection)
   const tool = drive(selectTool, store)
   const entries = countUndoSteps(store)
@@ -195,6 +197,9 @@ describe('click and move: pressing-shape ──drag-start──► moving', () =
       current: pointer([12, 11]),
       ids: ['a', 'b'],
       pending: null,
+      snapReference: { x: 0, y: 0 },
+      snap: false,
+      invertSnap: false,
     })
     expect(s.store.get(moveDraftAtom)).toEqual({ ids: ['a', 'b'], dx: 1, dy: 0 })
     expect(s.store.get(selectedIdsAtom)).toEqual(['a', 'b'])

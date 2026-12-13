@@ -3,17 +3,21 @@ import { match } from 'ts-pattern'
 import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
 import { RESIZE_CURSOR } from '@/features/canvas/resizeCursors'
-import {
-  anchorForHandle,
-  computeResizeDraft,
-  type HandlePosition,
-} from '@/features/canvas/resizeGeometry'
+import { computeResizeDraft, type HandlePosition } from '@/features/canvas/resizeGeometry'
 import type { Rect } from '@/lib/geometry/rect'
 import { selectedShapesAtom, visibleSelectionBboxAtom } from '@/store/atoms/selection'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import type { Shape } from '@/types/shapes'
 
 import { IDLE, type Idle } from './idle'
+import {
+  effectiveSnap,
+  type GestureSnap,
+  type InvertSnap,
+  isInvertSnapHeld,
+  withInvertSnapKey,
+} from './invertSnap'
 import { type ActiveGesture, commit, type Read, stay, to, type Transition } from './types'
 
 // Figma starts a resize later than a move (spec O6), so a click on a handle
@@ -21,29 +25,29 @@ import { type ActiveGesture, commit, type Read, stay, to, type Transition } from
 export const RESIZE_THRESHOLD_PX = 5
 
 export type ResizeState =
-  | { s: 'pressing-handle'; origin: PointerInfo; handle: HandlePosition }
-  | {
+  | ({ s: 'pressing-handle'; origin: PointerInfo; handle: HandlePosition } & InvertSnap)
+  | ({
       s: 'resizing'
       origin: PointerInfo
       current: PointerInfo
       handle: HandlePosition
       startBox: Rect
       shapes: readonly Shape[]
-    }
+    } & GestureSnap)
 
 type Out = Transition<ResizeState | Idle>
 type Resizing = Extract<ResizeState, { s: 'resizing' }>
 
 function geometryAt(st: Resizing, at: PointerInfo): Record<string, Rect> {
-  return computeResizeDraft(
-    st.handle,
-    st.origin.point,
-    at.point,
-    st.startBox,
-    anchorForHandle(st.handle, st.startBox),
-    st.shapes,
-    at.mods,
-  )
+  return computeResizeDraft({
+    handle: st.handle,
+    start: st.origin.point,
+    current: at.point,
+    bbox: st.startBox,
+    shapes: st.shapes,
+    modifiers: at.mods,
+    snap: effectiveSnap(st),
+  })
 }
 
 function isResizingState(state: { s: string }): state is Resizing {
@@ -66,7 +70,8 @@ export function startHandlePress(
   ev: CanvasEvent & { type: 'down' },
   handle: HandlePosition,
 ): ResizeState {
-  return { s: 'pressing-handle', origin: pointerInfo(ev), handle }
+  const invertSnap = isInvertSnapHeld(ev.heldKeys)
+  return { s: 'pressing-handle', origin: pointerInfo(ev), handle, invertSnap }
 }
 
 function reducePressing(
@@ -79,8 +84,10 @@ function reducePressing(
       const shapes = read(selectedShapesAtom)
       const startBox = read(visibleSelectionBboxAtom)
       if (shapes.length === 0 || !startBox) return stay(st)
-      return to({ ...st, s: 'resizing', current: pointerInfo(e), startBox, shapes })
+      const snap = read(snapToPixelGridAtom)
+      return to({ ...st, s: 'resizing', current: pointerInfo(e), startBox, shapes, snap })
     })
+    .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
     .with({ type: 'up' }, { type: 'cancel' }, (): Out => to(IDLE))
     .otherwise(() => stay(st))
 }
@@ -88,6 +95,7 @@ function reducePressing(
 function reduceResizing(st: Resizing, ev: CanvasEvent): Out {
   return match(ev)
     .with({ type: 'drag' }, (e): Out => to({ ...st, current: pointerInfo(e) }))
+    .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
     .with({ type: 'up' }, (e): Out => to(IDLE, commit(resizeShapeCommand, geometryAt(st, e))))
     .with({ type: 'cancel' }, (): Out => to(IDLE))
     .otherwise(() => stay(st))

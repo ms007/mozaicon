@@ -5,6 +5,7 @@ import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { toggleShapeVisibilityCommand } from '@/store/commands/toggleShapeVisibility'
 import { mockScreenCTM, pressKey, renderArtboard, setVisibility } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
@@ -27,6 +28,7 @@ const ON_B: [number, number] = [24, 24]
 function setup(selection: string[] = [], icon: Shape[] = shapes) {
   return renderArtboard((store) => {
     store.set(activeIconAtom, makeIcon(icon))
+    store.set(snapToPixelGridAtom, false)
     switchTool(store, 'select')
     seedSelection(store, selection)
   })

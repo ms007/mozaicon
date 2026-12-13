@@ -20,12 +20,13 @@ export type PointerInfo = {
   pointerId: number
 }
 
-export type KeyInput = { key: string; mods: Modifiers }
+// `code` is the physical key: on macOS, Option turns `key` into another character.
+export type KeyInput = { key: string; code: string; mods: Modifiers }
 
 export type CancelReason = 'escape' | 'pointercancel' | 'deactivate' | 'blur'
 
 export type CanvasEvent =
-  | ({ type: 'down'; hit: Hit } & PointerInfo)
+  | ({ type: 'down'; hit: Hit; heldKeys: readonly KeyInput[] } & PointerInfo)
   | ({ type: 'drag-start'; origin: PointerInfo; hit: Hit } & PointerInfo)
   | ({ type: 'drag' } & PointerInfo)
   | ({ type: 'up'; wasDrag: boolean } & PointerInfo)
