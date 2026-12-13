@@ -161,6 +161,35 @@ describe.each(
     )
   })
 
+  it.each(HANDLES)(
+    'a resize from %s puts the dragged edges on the grid exactly when snapping is on',
+    (handle) => {
+      const store = seededStore(snap)
+      const send = contractProbe(tool, store)
+      const start = shapes(store).find((shape) => shape.id === 'a')
+      if (!start) throw new Error('no shape a')
+      const from: [number, number] = [
+        handle.includes('w') ? start.x : start.x + start.width,
+        handle.includes('n') ? start.y : start.y + start.height,
+      ]
+      const to: [number, number] = [from[0] + 1.35, from[1] + 1.45]
+      const hit = handleHit(handle)
+      send(down(from, { hit }))
+      send(dragStart(from, to, { hit }))
+      send(drag(to))
+      send(up(to, { wasDrag: true }))
+      const resized = shapes(store).find((shape) => shape.id === 'a')
+      if (!resized || resized === start) return
+      const edges = [
+        ...(handle.includes('w') ? [resized.x] : []),
+        ...(handle.includes('e') ? [resized.x + resized.width] : []),
+        ...(handle.includes('n') ? [resized.y] : []),
+        ...(handle.includes('s') ? [resized.y + resized.height] : []),
+      ]
+      for (const edge of edges) expect(Number.isInteger(edge), `edge at ${String(edge)}`).toBe(snap)
+    },
+  )
+
   describe('arrow keys', () => {
     it('I4, I5: a nudge from the first key-down to the last key-up writes one entry', () => {
       const store = seededStore(snap)

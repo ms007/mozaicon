@@ -56,6 +56,12 @@ tests or types). Review also covers what the lint rules don't catch:
   frozen ids at `drag-start` (never the selection bbox), goes through
   `snapDragPoint`; Shift's axis is chosen on raw values and stays exactly 0.
   Nudges never snap. See @docs/tools.md § Click and move.
+- **A snapped resize snaps the dragged edge of the start Bbox.** Through
+  `snapDragPoint`, in `computeResizeDraft` for draft and `up` alike; the fixed
+  edge never moves. Shift's dominant axis is chosen on raw values. The
+  minimum size lives only in `MIN_SNAPPED_SIZE`, applies to snapped resizes
+  and the axes the handle changes, and never to the schema or the fields. See
+  @docs/tools.md § Resize.
 
 Apply transitions only through `applyTransition` / `sendToolEvent`: state
 first, then commits in order, then the one-shot compare.

@@ -242,13 +242,14 @@ type ResizeState =
       handle: HandlePosition
       startBox: Rect // the visible selection bbox, read at drag-start
       shapes: readonly Shape[] // the selected shapes, read at drag-start
+      snap: boolean // Snap to Pixel Grid, read at drag-start
     }
 ```
 
 ```
 idle            ──down(handle)──► pressing-handle                      S-30
 pressing-handle ──up────────────► idle, no commit                      S-31 (O6)
-pressing-handle ──drag-start────► resizing (selection and bbox read here)  S-31, I11
+pressing-handle ──drag-start────► resizing (selection, bbox and snap setting read here)  S-31, I11
                 (empty selection) ► pressing-handle
 resizing        ──drag──────────► resizing                             S-32
 resizing        ──up────────────► idle + resizeShape at the release point  S-33
@@ -259,6 +260,8 @@ anything else ──────────────────► stay
 - Threshold `RESIZE_THRESHOLD_PX` (5) in `pressing-handle`, like Figma (O6): a handle click that wobbles a little never resizes. The draft measures from the `down`, so the first frame past the threshold already shows the full distance.
 - The press holds pointer input only (origin, handle); the selected shapes and the visible selection bbox are read at `drag-start` (I11).
 - The `resize` case (`resizeGestureOf`) carries `computeResizeDraft` (`src/features/canvas/resizeGeometry.ts`) with the anchor opposite the handle, Alt anchoring on the bbox centre, Shift locking the aspect ratio on corners, modifiers from the latest pointer frame (S-32). Non-null only in `resizing`; it freezes commands. The `up` recomputes it at the release point; `resizeShapeCommand` writes no entry when nothing changed (S-33).
+- **Snap to Pixel Grid.** `drag-start` reads `snapToPixelGridAtom` into `snap` and keeps it (I11). With it on, `computeResizeDraft` corrects the pointer with `snapDragPoint`, the reference being the dragged edge or corner of the start Bbox (`handlePoint`), so the dragged edge lands on an integer; the fixed edge stays where it is, even off the grid, and Alt keeps the centre fixed while the dragged edge snaps. Shift on a corner picks the dominant axis on the raw scale factors; that edge snaps and the other side follows from the ratio, possibly fractional. Several shapes scale with the shared frame, so only the frame snaps. Draft and `up` call the same function. With `snap` off the helper is skipped and nothing changes.
+- **Minimum size.** Only a snapped resize has one, `MIN_SNAPPED_SIZE` (1, in `resizeGeometry.ts`, the one place to remove it once zero-size shapes are displayed), and only on the axes the handle changes. Below it the dragged edge takes the nearest grid position that leaves the frame at least 1 in size, on the side of the fixed edge (with Alt: the centre) the raw pointer is on, so dragging past the fixed edge still flips the shape. With Shift on a corner the minimum is the smallest snapped size whose shorter side is at least 1; a shorter side that starts below 1 doesn't shrink further. Shapes inside a multi-selection may become smaller than 1. The schema and the width and height fields still allow 0.
 - No cancel commits anything: the selection was not touched by the press (S-34, S-36).
 
 ### Nudge (`nudgeFragment.ts`, embedded in Select and in every drag tool)

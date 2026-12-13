@@ -10,6 +10,7 @@ import {
 } from '@/features/canvas/resizeGeometry'
 import type { Rect } from '@/lib/geometry/rect'
 import { selectedShapesAtom, visibleSelectionBboxAtom } from '@/store/atoms/selection'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import type { Shape } from '@/types/shapes'
 
@@ -29,6 +30,7 @@ export type ResizeState =
       handle: HandlePosition
       startBox: Rect
       shapes: readonly Shape[]
+      snap: boolean
     }
 
 type Out = Transition<ResizeState | Idle>
@@ -43,6 +45,7 @@ function geometryAt(st: Resizing, at: PointerInfo): Record<string, Rect> {
     anchorForHandle(st.handle, st.startBox),
     st.shapes,
     at.mods,
+    st.snap,
   )
 }
 
@@ -79,7 +82,8 @@ function reducePressing(
       const shapes = read(selectedShapesAtom)
       const startBox = read(visibleSelectionBboxAtom)
       if (shapes.length === 0 || !startBox) return stay(st)
-      return to({ ...st, s: 'resizing', current: pointerInfo(e), startBox, shapes })
+      const snap = read(snapToPixelGridAtom)
+      return to({ ...st, s: 'resizing', current: pointerInfo(e), startBox, shapes, snap })
     })
     .with({ type: 'up' }, { type: 'cancel' }, (): Out => to(IDLE))
     .otherwise(() => stay(st))

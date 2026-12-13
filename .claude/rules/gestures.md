@@ -27,7 +27,7 @@ samplers, and per-gesture mechanics in full.
 - **Snapped drafts match their commit.** With Snap to Pixel Grid on, the
   draft already shows the snapped geometry and the `up` commits exactly it;
   the setting read at `drag-start` holds for the whole gesture. See
-  @docs/tools.md § Draw and § Click and move.
+  @docs/tools.md § Draw, § Click and move and § Resize.
 - **The registry decides per kind.** `src/store/atoms/gestures/registry.ts`
   derives the displayed bbox, `renderedShapeAtom` and `isFrozenAtom` from
   `activeGestureAtom` and the Paint Preview, each with an exhaustive `match`
