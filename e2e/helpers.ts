@@ -3,9 +3,10 @@ import type { Locator, Page } from '@playwright/test'
 export const CANVAS_SELECTOR = 'svg[aria-label="Icon canvas"]'
 
 // Selects only shape rects, excluding the chrome/overlay rects that share the
-// `<rect>` tag: the SelectionOverlay bbox, the marquee, and marquee highlights.
+// `<rect>` tag: the SelectionOverlay bbox, the marquee, marquee highlights, and the
+// Path Boundary and Keylines of the Design Grid.
 export const SHAPE_RECT_SELECTOR =
-  'rect:not([data-testid="selection-overlay"]):not([data-testid="marquee-overlay"]):not([data-testid^="marquee-highlight-"])'
+  'rect:not([data-testid="selection-overlay"]):not([data-testid="marquee-overlay"]):not([data-testid^="marquee-highlight-"]):not([data-testid^="design-grid-"])'
 
 export async function getBox(locator: Locator) {
   const box = await locator.boundingBox()
@@ -58,6 +59,10 @@ export async function drawRect(
 
 export function snapToggle(page: Page) {
   return page.getByRole('button', { name: 'Snap to pixel grid' })
+}
+
+export function designGridToggle(page: Page) {
+  return page.getByRole('button', { name: 'Show design grid' })
 }
 
 // Maps viewBox units to client px the way the default preserveAspectRatio

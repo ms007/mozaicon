@@ -86,13 +86,41 @@ The grid derives its path from the shared `viewBoxAtom` (`store/atoms/canvas.ts`
 
 `text-foreground/12` (12 % foreground) inherited via `currentColor`. Works in both light and dark mode without per-theme overrides.
 
+## Design Grid
+
+`src/features/canvas/DesignGrid.tsx`
+
+A built-in Lucide-style template for a 24×24 icon, shown in place of the Pixel Grid while `showDesignGridAtom` is on ([`state.md`](./state.md) § Design Grid). It is off on load. `CanvasStage` renders either grid, never both, from `designGridShownAtom`, which is only true for a viewBox of `0 0 24 24`: for any other viewBox the Pixel Grid stays, even with the setting on. Like the Pixel Grid it is the deepest layer of the `<svg>`, below every shape, inside a `<g pointer-events="none">`; it is not data, never exported (export prints the Icon, not the DOM) and shapes don't snap to it. It is one template, built as a component, not loaded from a file.
+
+Parts in viewBox units, back to front (boxes are `x, y, width, height`):
+
+| Part (`data-testid`)                                | Geometry                                       | Colour                            | Width | Opacity               |
+| --------------------------------------------------- | ---------------------------------------------- | --------------------------------- | ----- | --------------------- |
+| Fine grid lines (`design-grid-fine`)                | every integer position not a multiple of 4     | foreground                        | 1px   | 25 %                  |
+| Major grid lines (`design-grid-major`)              | every multiple of 4, edges included            | foreground                        | 1px   | 50 %                  |
+| Padding (`design-grid-padding`)                     | band between the 24×24 edge and `1, 1, 22, 22` | `--design-grid-padding`           | fill  | 35 % light, 15 % dark |
+| Path Boundary (`design-grid-path-boundary`)         | `2, 2, 20, 20`, dashes 0.3 with gaps 0.2       | `--design-grid-path-boundary`     | 1.5px | 100 %                 |
+| Axes (`design-grid-axes`)                           | both centre lines and both diagonals           | foreground                        | 1px   | 50 %                  |
+| Keyline landscape (`design-grid-keyline-landscape`) | `2, 5, 20, 14`, radius 2                       | `--design-grid-keyline-landscape` | 1.5px | 100 %                 |
+| Keyline portrait (`design-grid-keyline-portrait`)   | `5, 2, 14, 20`, radius 2                       | `--design-grid-keyline-portrait`  | 1.5px | 100 %                 |
+| Keyline square (`design-grid-keyline-square`)       | `3, 3, 18, 18`, radius 2                       | `--design-grid-keyline-square`    | 1.5px | 100 %                 |
+| Keyline circle (`design-grid-keyline-circle`)       | centre `12, 12`, radius 10                     | `--design-grid-keyline-circle`    | 1.5px | 100 %                 |
+| Spacing Gauge (`design-grid-spacing-gauge`)         | centre `12, 12`, radius 1                      | `--design-grid-spacing-gauge`     | 1px   | 100 %, fill 25 %      |
+
+- **Widths** are screen pixels, converted with `viewBoxScaleAtom` like the Pixel Grid's.
+- **Half-pixel shift.** Grid lines, Path Boundary, axes, Keylines and Spacing Gauge carry the Pixel Grid's half-pixel shift right and down. The Padding is a fill on the unit edges and is not shifted.
+- **Colours.** Grid lines and axes are `currentColor` under `text-foreground`, so they follow the theme. The fixed colours are scoped tokens ([`design-tokens.md`](./design-tokens.md) § Scoped Tokens), the same in both themes; only the Padding opacity differs per theme.
+- **Shape counts.** Path Boundary and Keylines are `<rect>`s, like shapes. Every part carries a `data-testid` starting with `design-grid-`, so the shape selectors of the tests exclude them: `shapeElements()` in `src/test/artboard.tsx` takes only `<rect>`s without a test id, and `SHAPE_RECT_SELECTOR` in `e2e/helpers.ts` excludes `design-grid-*`.
+
 ## Canvas Settings Bar
 
 `src/features/canvas/CanvasSettingsBar.tsx`
 
 A small `bg-card` bar floating at the top left of the main area (`absolute top-3 left-3`, `role="toolbar"`, label "Canvas settings"). It holds settings for working on the canvas; the toolbar (left edge, vertically centred) chooses the tool and the properties panel edits the selection. `App` mounts it in `<main>` next to the Toolbar, **outside the Artboard**, so a press on it never reaches the dispatcher and never starts a gesture.
 
-It holds one toggle today, **Snap to pixel grid**, pressed on load because snapping is on by default: a `primitives/Button` (`variant="ghost"`, `size="icon"`) whose `pressed` prop follows `snapToPixelGridAtom`, so it exposes `aria-pressed` and takes the DS pressed styling while snapping is on. Its tooltip shows the label, `Shift+G` and "Hold G while dragging to turn it off" (`holdGHint`), ending in "to turn it on" while snapping is off. Clicking it and the `canvas.toggleSnapToPixelGrid` binding (`canvas/bindings.ts`) both call `toggleSnapToPixelGrid`, which flips the atom directly: no command, no _History Entry_, no shape change.
+It holds two toggles. The first, **Snap to pixel grid**, is pressed on load because snapping is on by default: a `primitives/Button` (`variant="ghost"`, `size="icon"`) whose `pressed` prop follows `snapToPixelGridAtom`, so it exposes `aria-pressed` and takes the DS pressed styling while snapping is on. Its tooltip shows the label, `Shift+G` and "Hold G while dragging to turn it off" (`holdGHint`), ending in "to turn it on" while snapping is off. Clicking it and the `canvas.toggleSnapToPixelGrid` binding (`canvas/bindings.ts`) both call `toggleSnapToPixelGrid`, which flips the atom directly: no command, no _History Entry_, no shape change.
+
+Next to it sits **Show design grid**, unpressed on load, built the same way with its own icon (`src/icons/DesignGrid.tsx`); `pressed` follows `showDesignGridAtom`. Its tooltip shows the label and `Shift+K`. Clicking it and the `canvas.toggleDesignGrid` binding both call `toggleDesignGrid`, which flips the atom directly. No tool captures `K`, so `Shift+K` works during a gesture too.
 
 ## Canvas-is-SVG Invariant
 
@@ -100,7 +128,7 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 
 **Inside the SVG** (coordinate-space layers):
 
-1. Pixel Grid (deepest, `pointer-events: none`)
+1. Pixel Grid or Design Grid (deepest, `pointer-events: none`; never both)
 2. Document shapes (via `shapeIdsAtom` / `ShapeRenderer`)
 3. Gesture-driven draft and overlay layers (draft shape, hover highlight, marquee highlight, selection overlay, marquee overlay)
 

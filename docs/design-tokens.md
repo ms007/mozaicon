@@ -117,6 +117,24 @@ checkerboard reads the CSS variables directly via `var(--checker-a)`. No
 component consumes them yet: the Color Picker's alpha track hard-codes its own
 checkerboard colours (`src/components/ColorPicker.css`).
 
+The **Design Grid** tokens are scoped the same way. Its fixed colours are the
+same in both themes and live on `:root` only; the Padding opacity is the one
+value that differs per theme. The component (`src/features/canvas/DesignGrid.tsx`)
+references them with Tailwind's CSS-variable shorthand (`stroke-(--design-grid-path-boundary)`),
+not with arbitrary values. Grid lines and axes use `currentColor` under
+`text-foreground`, so they follow the theme without a token of their own.
+
+| CSS var                           | Part              | Light                                  | Dark   |
+| --------------------------------- | ----------------- | -------------------------------------- | ------ |
+| `--design-grid-padding`           | Padding fill      | `oklch(0.801 0.089 19.2)` · `#f2a7a7`  | same   |
+| `--design-grid-padding-opacity`   | Padding opacity   | `0.35`                                 | `0.15` |
+| `--design-grid-path-boundary`     | Path Boundary     | `oklch(0.626 0.193 23)` · `#e5484d`    | same   |
+| `--design-grid-keyline-landscape` | Keyline landscape | `oklch(0.606 0.219 292.7)` · `#8b5cf6` | same   |
+| `--design-grid-keyline-portrait`  | Keyline portrait  | `oklch(0.769 0.165 70.1)` · `#f59e0b`  | same   |
+| `--design-grid-keyline-square`    | Keyline square    | `oklch(0.696 0.149 162.5)` · `#10b981` | same   |
+| `--design-grid-keyline-circle`    | Keyline circle    | `oklch(0.623 0.188 259.8)` · `#3b82f6` | same   |
+| `--design-grid-spacing-gauge`     | Spacing Gauge     | `oklch(0.656 0.212 354.3)` · `#ec4899` | same   |
+
 Rule of thumb: a token that belongs to exactly one feature and has no business
 leaking into other components stays scoped like this. Keep it out of
 `@theme inline`.

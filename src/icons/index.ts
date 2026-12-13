@@ -3,6 +3,7 @@ import { CornerBottomRight } from './CornerBottomRight'
 import { CornersAll } from './CornersAll'
 import { CornerTopLeft } from './CornerTopLeft'
 import { CornerTopRight } from './CornerTopRight'
+import { DesignGrid } from './DesignGrid'
 import { Draw } from './Draw'
 import { Ellipse } from './Ellipse'
 import { Erase } from './Erase'
@@ -24,6 +25,7 @@ export {
   CornersAll,
   CornerTopLeft,
   CornerTopRight,
+  DesignGrid,
   Draw,
   Ellipse,
   Erase,
@@ -61,6 +63,7 @@ export const utilityIcons = [
   { name: 'Eye', component: Eye },
   { name: 'EyeOff', component: EyeOff },
   { name: 'SnapGrid', component: SnapGrid },
+  { name: 'DesignGrid', component: DesignGrid },
 ] as const
 
 export const cornerIcons = [

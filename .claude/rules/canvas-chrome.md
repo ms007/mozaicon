@@ -20,6 +20,11 @@ Read @docs/canvas-chrome.md before adding chrome around or inside the canvas.
 - **Don't revert `overflow="visible"`.** Off-viewBox gesture geometry spills
   into the Artboard padding on purpose. If a feature needs clipping, apply a
   targeted `<clipPath>` on that layer.
+- **One grid at a time, display only.** The Design Grid replaces the Pixel
+  Grid while it is shown (viewBox `0 0 24 24` only), sits below every shape,
+  ignores pointer events and is never exported. Every helper `<rect>` or
+  `<circle>` carries a `data-testid`, so shape counts can exclude it. See
+  @docs/canvas-chrome.md § Design Grid.
 - **Canvas settings live outside the Artboard.** The Canvas Settings Bar
   floats at the top left of the main area, so a press on it is never a
   canvas press. See @docs/canvas-chrome.md § Canvas Settings Bar.

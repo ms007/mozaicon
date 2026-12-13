@@ -18,11 +18,21 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Artboard** — The gesture-origin surface: a `<div>` wrapper that frames the Canvas. A press on the Artboard itself, the padding ring included, or on the Canvas begins a gesture; a press on chrome inside the Artboard never does. It owns no tool lifecycle or pointer bridge: the _Canvas Input Dispatcher_ listens on it. Boundary: _Canvas_ (the `<svg>` it wraps) and _Page_ (the surrounding app chrome). See [`canvas-chrome.md`](./canvas-chrome.md).
 
-**Pixel Grid** — The thin solid lines at every integer position, both edges included, rendered as the deepest layer inside the 528px Canvas, so one unit of a 24×24 icon is 22 screen pixels. The lines are 1 screen pixel wide and shifted half a screen pixel right and down so each fills exactly one pixel; the shift is display only. It ignores pointer events; it only shows the positions, which _Snap to Pixel Grid_ places shapes on — not part of the document model, never exported. See [`canvas-chrome.md`](./canvas-chrome.md).
+**Pixel Grid** — The thin solid lines at every integer position, both edges included, rendered as the deepest layer inside the 528px Canvas, so one unit of a 24×24 icon is 22 screen pixels. The lines are 1 screen pixel wide and shifted half a screen pixel right and down so each fills exactly one pixel; the shift is display only. It ignores pointer events; it only shows the positions, which _Snap to Pixel Grid_ places shapes on — not part of the document model, never exported. Hidden while the _Design Grid_ is shown. See [`canvas-chrome.md`](./canvas-chrome.md).
+
+**Design Grid** — The optional Lucide-style template for a 24×24 icon: grid lines, _Padding_, _Path Boundary_, axes, _Keylines_ and _Spacing Gauge_, shown below the shapes in place of the _Pixel Grid_. Off on load; a session-local setting toggled from the _Canvas Settings Bar_ or with `Shift+K`, and not a _History Entry_. Only shown for a viewBox of `0 0 24 24`; any other viewBox keeps the _Pixel Grid_. Display only: not part of the _Icon_, never exported, and shapes do not snap to it. Boundary: the _Pixel Grid_ marks integer positions only; the Design Grid also shows the recommended proportions of an icon. _Avoid_: "overlay", "icon grid". See [`canvas-chrome.md`](./canvas-chrome.md).
+
+**Padding** — In the _Design Grid_, the outer band, 1 unit wide, that no stroke should paint into. Distinct from the padding ring of the _Artboard_, which lies outside the icon.
+
+**Path Boundary** — In the _Design Grid_, the dashed square 2 units inside the icon's edge. With a stroke of 2, a path on it paints exactly up to the _Padding_.
+
+**Keylines** — The four basic shapes in the _Design Grid_ (landscape, portrait, square, circle) that icons are sized against, so that they look equally large side by side. They mark the centre of the stroke, not its outer edge.
+
+**Spacing Gauge** — The circle at the centre of the _Design Grid_, 2 units in diameter: the smallest gap to leave between two strokes.
 
 **Snap to Pixel Grid** — The session-local setting under which pointer gestures place shapes on the integer positions the _Pixel Grid_ draws. On by default. Moving aligns the top-left corner of the moved shapes' shared _Bbox_, so a shape off the grid lands on it. Boundary: the _Pixel Grid_ only shows the positions; toggling the setting changes no shape and is not a _History Entry_.
 
-**Canvas Settings Bar** — The bar at the top left of the main area holding settings for working on the canvas, such as _Snap to Pixel Grid_. Boundary: the toolbar chooses the tool, the properties panel edits the selected shapes; the bar does neither.
+**Canvas Settings Bar** — The bar at the top left of the main area holding settings for working on the canvas, such as _Snap to Pixel Grid_ and the _Design Grid_. Boundary: the toolbar chooses the tool, the properties panel edits the selected shapes; the bar does neither.
 
 ## Rendering
 

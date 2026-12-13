@@ -1,7 +1,9 @@
+import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { CanvasStage } from '@/features/canvas/CanvasStage'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
+import { showDesignGridAtom } from '@/store/atoms/designGrid'
 import { activeIconAtom } from '@/store/atoms/project'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedDraw } from '@/test/fixtures/draw'
@@ -28,6 +30,9 @@ const seededDoc: Icon = {
     },
   ],
 }
+
+// Shapes are the <rect>s that aren't canvas helpers; every helper carries a test id.
+const SHAPE_RECTS = 'rect:not([data-testid])'
 
 function makeSvgRef(): React.RefObject<SVGSVGElement | null> {
   return { current: null }
@@ -96,7 +101,7 @@ describe('CanvasStage', () => {
       seedDraw(store, { x: 2, y: 2, width: 8, height: 6 })
     })
 
-    expect(container.querySelectorAll('rect')).toHaveLength(2)
+    expect(container.querySelectorAll(SHAPE_RECTS)).toHaveLength(1)
     expect(container.querySelector('rect[x="2"][y="2"][width="8"][height="6"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="selection-overlay"]')).not.toBeNull()
   })
@@ -108,5 +113,71 @@ describe('CanvasStage', () => {
     })
 
     expect(container.querySelector('rect[vector-effect="non-scaling-stroke"]')).not.toBeNull()
+  })
+
+  describe('Design Grid', () => {
+    function renderStage(show: boolean, doc: Icon = seededDoc) {
+      return renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
+        store.set(activeIconAtom, doc)
+        store.set(showDesignGridAtom, show)
+      })
+    }
+
+    const designGrid = (c: HTMLElement) => c.querySelector('[data-testid="design-grid"]')
+    const pixelGrid = (c: HTMLElement) => c.querySelector('[data-testid="pixel-grid"]')
+
+    it('is hidden on load and the Pixel Grid is shown', () => {
+      const { container } = renderWithStore(<CanvasStage svgRef={makeSvgRef()} />, (store) => {
+        store.set(activeIconAtom, seededDoc)
+      })
+
+      expect(designGrid(container)).toBeNull()
+      expect(pixelGrid(container)).not.toBeNull()
+    })
+
+    it('replaces the Pixel Grid while the setting is on', () => {
+      const { container } = renderStage(true)
+
+      expect(designGrid(container)).not.toBeNull()
+      expect(pixelGrid(container)).toBeNull()
+    })
+
+    it('gives the Pixel Grid back when the setting is turned off', () => {
+      const { container, store } = renderStage(true)
+
+      act(() => {
+        store.set(showDesignGridAtom, false)
+      })
+
+      expect(designGrid(container)).toBeNull()
+      expect(pixelGrid(container)).not.toBeNull()
+    })
+
+    it('shows the Pixel Grid for a viewBox other than 0 0 24 24, even with the setting on', () => {
+      const { container } = renderStage(true, { ...seededDoc, viewBox: [0, 0, 32, 32] })
+
+      expect(designGrid(container)).toBeNull()
+      expect(pixelGrid(container)).not.toBeNull()
+    })
+
+    it('is drawn below every shape', () => {
+      const { container } = renderStage(true)
+
+      const svg = container.querySelector('svg')
+      expect(svg?.firstElementChild).toBe(designGrid(container))
+    })
+
+    it('ignores pointer events', () => {
+      const { container } = renderStage(true)
+
+      expect(designGrid(container)?.getAttribute('pointer-events')).toBe('none')
+    })
+
+    it('adds no element that counts as a shape', () => {
+      const { container } = renderStage(true)
+
+      expect(container.querySelectorAll('rect').length).toBeGreaterThan(1)
+      expect(container.querySelectorAll(SHAPE_RECTS)).toHaveLength(1)
+    })
   })
 })
