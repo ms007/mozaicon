@@ -6,6 +6,7 @@ import { TopBar } from '@/components/TopBar'
 import { Artboard } from '@/features/canvas/Artboard'
 import { createCanvasBindings } from '@/features/canvas/bindings'
 import { CanvasSettingsBar } from '@/features/canvas/CanvasSettingsBar'
+import { ProtoPanel } from '@/features/canvas/prototype/ProtoPanel'
 import { createExportBindings } from '@/features/export/bindings'
 import { createHistoryBindings } from '@/features/history/bindings'
 import { IconsPanel } from '@/features/icons/IconsPanel'
@@ -51,6 +52,7 @@ export default function App() {
           </main>
           <PropertiesPanel />
         </div>
+        {import.meta.env.DEV && <ProtoPanel />}
       </div>
     </TooltipProvider>
   )

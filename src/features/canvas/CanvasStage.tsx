@@ -5,16 +5,17 @@ import { DraftLayer } from '@/features/canvas/DraftLayer'
 import { HoverHighlightOverlay } from '@/features/canvas/HoverHighlightOverlay'
 import { MarqueeHighlightOverlay } from '@/features/canvas/MarqueeHighlightOverlay'
 import { MarqueeOverlay } from '@/features/canvas/MarqueeOverlay'
-import { PixelGrid } from '@/features/canvas/PixelGrid'
+import { ProtoGrid } from '@/features/canvas/prototype/ProtoGrid'
 import { ShapeRenderer } from '@/features/canvas/renderers/ShapeRenderer'
 import { SelectionOverlay } from '@/features/canvas/SelectionOverlay'
-import { CANVAS_SIZE, viewBoxAtom } from '@/store/atoms/canvas'
+import { canvasSizeAtom, viewBoxAtom } from '@/store/atoms/canvas'
 import { shapeIdsAtom } from '@/store/atoms/project'
 
 const viewBoxStringAtom = selectAtom(viewBoxAtom, (vb) => vb.join(' '))
 
 export function CanvasStage({ svgRef }: { svgRef: React.RefObject<SVGSVGElement | null> }) {
   const viewBox = useAtomValue(viewBoxStringAtom)
+  const canvasSize = useAtomValue(canvasSizeAtom)
   const shapeIds = useAtomValue(shapeIdsAtom)
 
   return (
@@ -23,12 +24,12 @@ export function CanvasStage({ svgRef }: { svgRef: React.RefObject<SVGSVGElement 
       aria-label="Icon canvas"
       role="img"
       viewBox={viewBox}
-      width={CANVAS_SIZE}
-      height={CANVAS_SIZE}
+      width={canvasSize}
+      height={canvasSize}
       className="bg-card block"
       overflow="visible"
     >
-      <PixelGrid />
+      <ProtoGrid />
       {shapeIds.map((id) => (
         <ShapeRenderer key={id} id={id} />
       ))}

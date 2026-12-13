@@ -14,7 +14,7 @@ export function Artboard() {
   return (
     <div
       ref={artboardRef}
-      className="bg-card rounded-xl p-[calc(512px/24)]"
+      className="bg-card rounded-xl p-[22px]"
       style={cursor ? { cursor } : undefined}
     >
       <CanvasStage svgRef={svgRef} />
