@@ -52,6 +52,10 @@ tests or types). Review also covers what the lint rules don't catch:
   config. The setting is read at `drag-start` (a click: at the `up`) and kept
   for the gesture, and draft and commit use the same geometry function. See
   @docs/tools.md § Draw.
+- **A snapped move snaps the Move Set's Bbox.** Its top-left corner, from the
+  frozen ids at `drag-start` (never the selection bbox), goes through
+  `snapDragPoint`; Shift's axis is chosen on raw values and stays exactly 0.
+  Nudges never snap. See @docs/tools.md § Click and move.
 
 Apply transitions only through `applyTransition` / `sendToolEvent`: state
 first, then commits in order, then the one-shot compare.

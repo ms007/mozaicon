@@ -118,6 +118,24 @@ describe.each(
       expect(tool.isBusy(store.get(toolStateAtom(tool)))).toBe(false)
     })
 
+    it('a drag places every shape it repositions on the grid exactly when snapping is on', () => {
+      const store = seededStore(snap)
+      const before = new Map(shapes(store).map((shape) => [shape.id, shape]))
+      const send = contractProbe(tool, store)
+      send(down([2.3, 2.3], { hit }))
+      send(dragStart([2.3, 2.3], [6.45, 5.1], { hit }))
+      send(drag([9.65, 8.45]))
+      send(up([9.65, 8.45], { wasDrag: true }))
+      const repositioned = shapes(store).filter((shape) => {
+        const old = before.get(shape.id)
+        return old?.x !== shape.x || old.y !== shape.y
+      })
+      for (const shape of repositioned) {
+        const onGrid = Number.isInteger(shape.x) && Number.isInteger(shape.y)
+        expect(onGrid, `shape ${shape.id} at ${String(shape.x)}, ${String(shape.y)}`).toBe(snap)
+      }
+    })
+
     it.each(REASONS)(
       'I4, I6: cancel (%s) below the threshold leaves the shapes as they were',
       (reason) => {

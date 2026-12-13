@@ -55,7 +55,7 @@ The app shell mounts it in `App.tsx`:
 
 `src/features/canvas/PixelGrid.tsx`
 
-A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is a spatial reference, not data — it has no effect on the document model or export. It only shows the positions: placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which drawing honours today — see [`tools.md`](./tools.md) § Draw.
+A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is a spatial reference, not data — it has no effect on the document model or export. It only shows the positions: placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which drawing and moving honour today — see [`tools.md`](./tools.md) § Draw.
 
 ### Implementation
 

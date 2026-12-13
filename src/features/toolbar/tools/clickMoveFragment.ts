@@ -3,9 +3,12 @@ import { match } from 'ts-pattern'
 import { computeMoveDraft } from '@/features/canvas/computeMoveDraft'
 import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
+import type { Vec2 } from '@/lib/geometry/vec2'
 import { isSelectable, symmetricDifference } from '@/lib/selection'
+import { bboxOfMany } from '@/lib/svg/bbox'
 import { activeIconAtom } from '@/store/atoms/project'
 import { normalizeSelection, selectedIdsAtom } from '@/store/atoms/selection'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { moveSelectionCommand, selectAndMoveCommand } from '@/store/commands/moveSelection'
 import { selectShapesCommand, toggleSelectionCommand } from '@/store/commands/selectionCommands'
 
@@ -29,17 +32,14 @@ export type ClickMoveState =
       current: PointerInfo
       ids: string[]
       pending: string[] | null
+      snapReference: Vec2 | null
     }
 
 type Out = Transition<ClickMoveState | Idle>
 
 function moveDraftOf(state: { s: string }): TranslationDraft | null {
   if (!isMovingState(state)) return null
-  const { dx, dy } = computeMoveDraft(
-    state.origin.point,
-    state.current.point,
-    state.current.mods.shift,
-  )
+  const { dx, dy } = moveDelta(state, state.current)
   const { ids, pending } = state
   return pending ? { ids, dx, dy, selection: pending } : { ids, dx, dy }
 }
@@ -47,6 +47,19 @@ function moveDraftOf(state: { s: string }): TranslationDraft | null {
 export function moveGestureOf(state: { s: string }): ActiveGesture | null {
   const draft = moveDraftOf(state)
   return draft ? { kind: 'move', draft } : null
+}
+
+function moveDelta(st: Extract<ClickMoveState, { s: 'moving' }>, end: PointerInfo) {
+  return computeMoveDraft(st.origin.point, end.point, end.mods.shift, st.snapReference)
+}
+
+// The Move Set's Bbox, not the selection bbox: during select-and-move the
+// selection is still the old one, and it can include locked shapes.
+function snapReferenceFor(read: Read, ids: readonly string[]): Vec2 | null {
+  if (!read(snapToPixelGridAtom)) return null
+  const shapes = read(activeIconAtom).shapes.filter((s) => ids.includes(s.id))
+  const bbox = bboxOfMany(shapes)
+  return bbox ? { x: bbox.x, y: bbox.y } : null
 }
 
 function isMovingState(state: { s: string }): state is Extract<ClickMoveState, { s: 'moving' }> {
@@ -93,7 +106,14 @@ function reducePressing(
       const pending = pendingSelectionFor(read, st.id, shift)
       const ids = (pending ?? read(selectedIdsAtom)).filter((id) => isShapeSelectable(read, id))
       if (ids.length === 0) return stay(st)
-      return to({ s: 'moving', origin: st.origin, current: pointerInfo(e), ids, pending })
+      return to({
+        s: 'moving',
+        origin: st.origin,
+        current: pointerInfo(e),
+        ids,
+        pending,
+        snapReference: snapReferenceFor(read, ids),
+      })
     })
     .with({ type: 'up' }, (e): Out => {
       if (e.wasDrag || !isShapeSelectable(read, st.id)) return to(IDLE)
@@ -110,7 +130,7 @@ function reduceMoving(st: Extract<ClickMoveState, { s: 'moving' }>, ev: CanvasEv
   return match(ev)
     .with({ type: 'drag' }, (e): Out => to({ ...st, current: pointerInfo(e) }))
     .with({ type: 'up' }, (e): Out => {
-      const { dx, dy } = computeMoveDraft(st.origin.point, e.point, e.mods.shift)
+      const { dx, dy } = moveDelta(st, pointerInfo(e))
       const { ids, pending } = st
       if (pending)
         return to(IDLE, commit(selectAndMoveCommand, { ids, dx, dy, selection: pending }))

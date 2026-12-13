@@ -205,6 +205,7 @@ type ClickMoveState =
       current: PointerInfo
       ids: string[] // the Move Set, frozen at drag-start
       pending: string[] | null // the pending selection, read at drag-start
+      snapReference: Vec2 | null // top-left of the Move Set's Bbox with snapping on, read at drag-start
     }
 ```
 
@@ -226,6 +227,7 @@ anything else ───────────────────► stay
 - The _pending selection_ (`pendingSelectionFor`) is `null` when the pressed shape is already selected, otherwise `[id]`, or with Shift at the `down` the selection with `id` toggled in. The _Move Set_ is the pending selection, or the selection, filtered to _Selectable Shapes_.
 - The press decides the selection, the gesture decides the geometry: every `cancel` (Escape, `pointercancel`, blur, a hidden tab, a tool switch) commits the pending selection as one `selectShapesCommand`, so a cancel never deselects and never moves.
 - The `move` case (`moveGestureOf`) carries a _Translation Draft_ `{ ids, dx, dy, selection? }`, only in `moving`. `dx`/`dy` come from `computeMoveDraft` with Shift of the latest pointer frame (axis lock, S-17); the `up` recomputes them at the release point. `selection` carries the pending selection, which `selectedIdsAtom` shows while the move is live. The move freezes commands (G-01).
+- **Snap to Pixel Grid.** `drag-start` reads `snapToPixelGridAtom` and, with it on, keeps the top-left corner of the Move Set's Bbox as `snapReference` (I11); changing the setting mid-drag doesn't affect the drag. The Bbox comes from the frozen ids, never the selection bbox: during select-and-move that still describes the old selection, and it includes locked shapes. `computeMoveDraft` then corrects the pointer with `snapDragPoint` (`src/lib/geometry/snap.ts`) so the reference, moved by the drag, lands on an integer, and derives the delta from the corrected point. Shift picks the locked axis on the raw delta, before rounding, and the locked axis stays exactly 0; with snapping off the order stays quantize, then compare. The delta is quantized (the drift comes from the subtraction: `2 - 2.3` is `-0.2999999999999998`) and `-0` becomes `0`. Draft and `up` call the same function, so the draft shows what the `up` commits. Several shapes move by one delta and keep their spacing; arrow-key nudges never snap.
 - One gesture at a time: the dispatcher ignores a `down` while the tool is busy (K-12), and only the active tool has a gesture, so `drag-start` never meets another live draft.
 
 ### Resize (`resizeFragment.ts`, embedded in Select)

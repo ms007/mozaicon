@@ -195,6 +195,7 @@ describe('click and move: pressing-shape ──drag-start──► moving', () =
       current: pointer([12, 11]),
       ids: ['a', 'b'],
       pending: null,
+      snapReference: null,
     })
     expect(s.store.get(moveDraftAtom)).toEqual({ ids: ['a', 'b'], dx: 1, dy: 0 })
     expect(s.store.get(selectedIdsAtom)).toEqual(['a', 'b'])
