@@ -8,24 +8,49 @@ interface LayerThumbnailProps {
   shape: Shape
 }
 
-const PADDING = 1
+const SIZE_PX = 16
+// Puts the 1px stroke of the longer side on whole pixels, so it stays sharp and unclipped.
+const INSET_PX = 1.5
 
-function renderSilhouette(shape: Shape) {
+// SVG draws nothing for a rect with a zero side.
+const MIN_SIDE = 1
+
+const OUTLINE = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1,
+  vectorEffect: 'non-scaling-stroke',
+} as const
+
+function withMinSize(shape: Shape): Shape {
+  return match(shape)
+    .returnType<Shape>()
+    .with({ type: 'rect' }, (rect) => ({
+      ...rect,
+      width: Math.max(MIN_SIDE, rect.width),
+      height: Math.max(MIN_SIDE, rect.height),
+    }))
+    .exhaustive()
+}
+
+function renderOutline(shape: Shape) {
   return match(shape)
     .with({ type: 'rect' }, (rect) => {
       const element = chooseRectElement(rect)
       return element.tag === 'path' ? (
-        <path d={element.attrs.d} fill="currentColor" />
+        <path d={element.attrs.d} {...OUTLINE} />
       ) : (
-        <rect {...element.attrs} fill="currentColor" />
+        <rect {...element.attrs} {...OUTLINE} />
       )
     })
     .exhaustive()
 }
 
 export function LayerThumbnail({ shape }: LayerThumbnailProps) {
-  const bb = bboxOf(shape)
-  const vb = [bb.x - PADDING, bb.y - PADDING, bb.width + PADDING * 2, bb.height + PADDING * 2].join(
+  const drawn = withMinSize(shape)
+  const bb = bboxOf(drawn)
+  const padding = (Math.max(bb.width, bb.height) * INSET_PX) / (SIZE_PX - INSET_PX * 2)
+  const vb = [bb.x - padding, bb.y - padding, bb.width + padding * 2, bb.height + padding * 2].join(
     ' ',
   )
   return (
@@ -35,7 +60,7 @@ export function LayerThumbnail({ shape }: LayerThumbnailProps) {
       viewBox={vb}
       preserveAspectRatio="xMidYMid meet"
     >
-      {renderSilhouette(shape)}
+      {renderOutline(drawn)}
     </svg>
   )
 }
