@@ -119,8 +119,8 @@ describe('click and move: Snap to Pixel Grid on', () => {
 
   it('the delta is never -0', () => {
     const s = setup([box('a', 2, 2)], ['a'])
-    s.tool.send(down([3, 3], on('a')))
-    s.tool.send(dragStart([3, 3], [2.7, 2.8], on('a')))
+    s.tool.send(down([0.3, 0.3], on('a')))
+    s.tool.send(dragStart([0.3, 0.3], [0.4, 0.4], on('a')))
     const draft = s.store.get(moveDraftAtom)
     expect(Object.is(draft?.dx, 0)).toBe(true)
     expect(Object.is(draft?.dy, 0)).toBe(true)

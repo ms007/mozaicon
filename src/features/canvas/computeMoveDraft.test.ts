@@ -70,7 +70,7 @@ describe('computeMoveDraft with a snap reference', () => {
   })
 
   it('normalises -0 to 0', () => {
-    const delta = computeMoveDraft({ x: 3, y: 3 }, { x: 2.7, y: 2.8 }, false, { x: 2, y: 2 })
+    const delta = computeMoveDraft({ x: 0.3, y: 0.3 }, { x: 0.4, y: 0.4 }, false, { x: 2, y: 2 })
     expect(Object.is(delta.dx, 0)).toBe(true)
     expect(Object.is(delta.dy, 0)).toBe(true)
   })
