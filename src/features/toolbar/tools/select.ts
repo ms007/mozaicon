@@ -10,6 +10,7 @@ import {
   startShapePress,
 } from './clickMoveFragment'
 import { IDLE } from './idle'
+import { invertSnapCapturesKey } from './invertSnap'
 import {
   marqueeGestureOf,
   type MarqueeState,
@@ -84,7 +85,8 @@ export const selectTool: Tool<SelectState> = {
       .with({ s: 'pressing-handle' }, { s: 'resizing' }, (st) => resizeGestureOf(st))
       .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
       .exhaustive(),
-  capturesKey: nudgeCapturesKey,
+  capturesKey: (state, input) =>
+    nudgeCapturesKey(state, input) || invertSnapCapturesKey(state, input),
   dragThreshold: (state) =>
     state.s === 'pressing-handle' ? RESIZE_THRESHOLD_PX : DRAG_THRESHOLD_PX,
   cursor: (state) => resizeCursorOf(state) ?? 'default',

@@ -35,6 +35,7 @@ export function seedResize(store: Store, draft: Record<string, Rect> | null): vo
       startBox,
       shapes,
       snap: false,
+      invertSnap: false,
     }),
     { oneShot: false },
   )

@@ -136,6 +136,28 @@ describe.each(
       }
     })
 
+    it('holding G places the repositioned shapes on the grid exactly when snapping is off', () => {
+      const store = seededStore(snap)
+      const before = new Map(shapes(store).map((shape) => [shape.id, shape]))
+      const send = contractProbe(tool, store)
+      send(down([2.3, 2.3], { hit }))
+      send(keyDown('g', { code: 'KeyG' }))
+      send(dragStart([2.3, 2.3], [6.45, 5.1], { hit }))
+      send(drag([9.65, 8.45]))
+      send(keyUp('g', { code: 'KeyG' }))
+      send(keyDown('g', { code: 'KeyG' }))
+      send(up([9.65, 8.45], { wasDrag: true }))
+      expect(store.get(snapToPixelGridAtom), 'G leaves the setting alone').toBe(snap)
+      for (const shape of shapes(store)) {
+        const old = before.get(shape.id)
+        // While drawing, G affects the end point only.
+        const [x, y] = old ? [shape.x, shape.y] : [shape.x + shape.width, shape.y + shape.height]
+        if (old?.x === shape.x && old.y === shape.y) continue
+        const onGrid = Number.isInteger(x) && Number.isInteger(y)
+        expect(onGrid, `shape ${shape.id} at ${String(x)}, ${String(y)}`).toBe(!snap)
+      }
+    })
+
     it.each(REASONS)(
       'I4, I6: cancel (%s) below the threshold leaves the shapes as they were',
       (reason) => {
@@ -238,7 +260,7 @@ type Action =
   | { kind: 'hover'; screen: [number, number]; hit: Hit }
   | { kind: 'leave' }
   | { kind: 'cancel'; reason: CancelReason }
-  | { kind: 'key'; key: string; up: boolean; repeat: boolean; mods: Modifiers }
+  | { kind: 'key'; key: [string, string]; up: boolean; repeat: boolean; mods: Modifiers }
 
 const screenArb = fc.tuple(fc.integer({ min: 0, max: 300 }), fc.integer({ min: 0, max: 300 }))
 const modsArb = fc.record({
@@ -268,14 +290,17 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ kind: fc.constant('cancel' as const), reason: fc.constantFrom(...REASONS) }),
   fc.record({
     kind: fc.constant('key' as const),
-    key: fc.constantFrom(
-      'ArrowLeft',
-      'ArrowUp',
-      'ArrowRight',
-      'ArrowDown',
-      'Enter',
-      'Backspace',
-      'a',
+    key: fc.constantFrom<[string, string]>(
+      ['ArrowLeft', 'ArrowLeft'],
+      ['ArrowUp', 'ArrowUp'],
+      ['ArrowRight', 'ArrowRight'],
+      ['ArrowDown', 'ArrowDown'],
+      ['Enter', 'Enter'],
+      ['Backspace', 'Backspace'],
+      ['a', 'KeyA'],
+      ['g', 'KeyG'],
+      ['G', 'KeyG'],
+      ['©', 'KeyG'],
     ),
     up: fc.boolean(),
     repeat: fc.boolean(),
@@ -328,7 +353,8 @@ function dispatcherModel(tool: AnyTool, store: Store, send: (ev: CanvasEvent) =>
       if (press) press.dropped = true
       send({ type: 'cancel', reason: action.reason })
     } else {
-      const input = { key: action.key, mods: action.mods }
+      const [key, code] = action.key
+      const input = { key, code, mods: action.mods }
       if (!tool.capturesKey(state(), input)) return
       send(
         action.up

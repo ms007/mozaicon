@@ -20,7 +20,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Pixel Grid** — The integer-position dot overlay rendered as the deepest layer inside the Canvas; it only shows the positions, which _Snap to Pixel Grid_ places shapes on — not part of the document model, never exported. See [`canvas-chrome.md`](./canvas-chrome.md).
 
-**Snap to Pixel Grid** — The session-local setting under which pointer gestures place shapes on the integer positions the _Pixel Grid_ draws. Moving aligns the top-left corner of the moved shapes' shared _Bbox_, so a shape off the grid lands on it. Boundary: the _Pixel Grid_ only shows the positions; toggling the setting changes no shape and is not a _History Entry_.
+**Snap to Pixel Grid** — The session-local setting under which pointer gestures place shapes on the integer positions the _Pixel Grid_ draws. Moving aligns the top-left corner of the moved shapes' shared _Bbox_, so a shape off the grid lands on it. Holding `G` during a draw, move or resize inverts it for as long as the key is down, without changing the setting. Boundary: the _Pixel Grid_ only shows the positions; toggling the setting changes no shape and is not a _History Entry_.
 
 **Canvas Settings Bar** — The bar at the top left of the main area holding settings for working on the canvas, such as _Snap to Pixel Grid_. Boundary: the toolbar chooses the tool, the properties panel edits the selected shapes; the bar does neither.
 

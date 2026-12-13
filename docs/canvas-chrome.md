@@ -55,7 +55,7 @@ The app shell mounts it in `App.tsx`:
 
 `src/features/canvas/PixelGrid.tsx`
 
-A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is not data — it has no effect on the document model or export. It only shows the positions; placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which drawing, moving and resizing honour while it is on — see [`tools.md`](./tools.md) § Draw. The setting is toggled from the [Canvas Settings Bar](#canvas-settings-bar) or with `Shift+G`.
+A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is not data — it has no effect on the document model or export. It only shows the positions; placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which drawing, moving and resizing honour while it is on — see [`tools.md`](./tools.md) § Draw. The setting is toggled from the [Canvas Settings Bar](#canvas-settings-bar) or with `Shift+G`, and holding `G` during a draw, move or resize inverts it for the moment ([`tools.md`](./tools.md) § Hold G).
 
 ### Implementation
 
@@ -96,7 +96,7 @@ The `<pattern>`'s DOM id is generated per instance with React's `useId()` (shown
 
 A small `bg-card` bar floating at the top left of the main area (`absolute top-3 left-3`, `role="toolbar"`, label "Canvas settings"). It holds settings for working on the canvas; the toolbar (left edge, vertically centred) chooses the tool and the properties panel edits the selection. `App` mounts it in `<main>` next to the Toolbar, **outside the Artboard**, so a press on it never reaches the dispatcher and never starts a gesture.
 
-It holds one toggle today, **Snap to pixel grid**: a `primitives/Button` (`variant="ghost"`, `size="icon"`) whose `pressed` prop follows `snapToPixelGridAtom`, so it exposes `aria-pressed` and takes the DS pressed styling while snapping is on. Its tooltip shows the label and `Shift+G`. Clicking it and the `canvas.toggleSnapToPixelGrid` binding (`canvas/bindings.ts`) both call `toggleSnapToPixelGrid`, which flips the atom directly: no command, no _History Entry_, no shape change.
+It holds one toggle today, **Snap to pixel grid**: a `primitives/Button` (`variant="ghost"`, `size="icon"`) whose `pressed` prop follows `snapToPixelGridAtom`, so it exposes `aria-pressed` and takes the DS pressed styling while snapping is on. Its tooltip shows the label, `Shift+G` and "Hold G while dragging to turn it off" (`holdGHint`), ending in "to turn it on" while snapping is off. Clicking it and the `canvas.toggleSnapToPixelGrid` binding (`canvas/bindings.ts`) both call `toggleSnapToPixelGrid`, which flips the atom directly: no command, no _History Entry_, no shape change.
 
 ## Canvas-is-SVG Invariant
 

@@ -6,6 +6,7 @@ import { SnapGrid } from '@/icons'
 import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 
 import {
+  holdGHint,
   SNAP_TO_PIXEL_GRID_HINT,
   SNAP_TO_PIXEL_GRID_LABEL,
   toggleSnapToPixelGrid,
@@ -37,7 +38,7 @@ export function CanvasSettingsBar() {
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          {SNAP_TO_PIXEL_GRID_LABEL} ({SNAP_TO_PIXEL_GRID_HINT})
+          {SNAP_TO_PIXEL_GRID_LABEL} ({SNAP_TO_PIXEL_GRID_HINT}). {holdGHint(snap)}
         </TooltipContent>
       </Tooltip>
     </div>

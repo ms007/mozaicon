@@ -13,6 +13,7 @@ import { moveSelectionCommand, selectAndMoveCommand } from '@/store/commands/mov
 import { selectShapesCommand, toggleSelectionCommand } from '@/store/commands/selectionCommands'
 
 import { IDLE, type Idle } from './idle'
+import { effectiveSnap, withInvertSnapKey } from './invertSnap'
 import {
   type ActiveGesture,
   type Commit,
@@ -25,7 +26,7 @@ import {
 } from './types'
 
 export type ClickMoveState =
-  | { s: 'pressing-shape'; origin: PointerInfo; id: string }
+  | { s: 'pressing-shape'; origin: PointerInfo; id: string; invertSnap: boolean }
   | {
       s: 'moving'
       origin: PointerInfo
@@ -33,6 +34,8 @@ export type ClickMoveState =
       ids: string[]
       pending: string[] | null
       snapReference: Vec2 | null
+      snap: boolean
+      invertSnap: boolean
     }
 
 type Out = Transition<ClickMoveState | Idle>
@@ -50,13 +53,14 @@ export function moveGestureOf(state: { s: string }): ActiveGesture | null {
 }
 
 function moveDelta(st: Extract<ClickMoveState, { s: 'moving' }>, end: PointerInfo) {
-  return computeMoveDraft(st.origin.point, end.point, end.mods.shift, st.snapReference)
+  const reference = effectiveSnap(st.snap, st) ? st.snapReference : null
+  return computeMoveDraft(st.origin.point, end.point, end.mods.shift, reference)
 }
 
 // The Move Set's Bbox, not the selection bbox: during select-and-move the
-// selection is still the old one, and it can include locked shapes.
+// selection is still the old one, and it can include locked shapes. Read with
+// snapping off too, since holding G can turn it on.
 function snapReferenceFor(read: Read, ids: readonly string[]): Vec2 | null {
-  if (!read(snapToPixelGridAtom)) return null
   const shapes = read(activeIconAtom).shapes.filter((s) => ids.includes(s.id))
   const bbox = bboxOfMany(shapes)
   return bbox ? { x: bbox.x, y: bbox.y } : null
@@ -67,7 +71,7 @@ function isMovingState(state: { s: string }): state is Extract<ClickMoveState, {
 }
 
 export function startShapePress(ev: CanvasEvent & { type: 'down' }, id: string): ClickMoveState {
-  return { s: 'pressing-shape', origin: pointerInfo(ev), id }
+  return { s: 'pressing-shape', origin: pointerInfo(ev), id, invertSnap: false }
 }
 
 function isShapeSelectable(read: Read, id: string): boolean {
@@ -113,12 +117,15 @@ function reducePressing(
         ids,
         pending,
         snapReference: snapReferenceFor(read, ids),
+        snap: read(snapToPixelGridAtom),
+        invertSnap: st.invertSnap,
       })
     })
     .with({ type: 'up' }, (e): Out => {
       if (e.wasDrag || !isShapeSelectable(read, st.id)) return to(IDLE)
       return to(IDLE, ...clickCommits(read, st.id, shift))
     })
+    .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
     .with({ type: 'cancel' }, (): Out => {
       if (!isShapeSelectable(read, st.id)) return to(IDLE)
       return to(IDLE, ...pendingStep(pendingSelectionFor(read, st.id, shift)))
@@ -129,6 +136,7 @@ function reducePressing(
 function reduceMoving(st: Extract<ClickMoveState, { s: 'moving' }>, ev: CanvasEvent): Out {
   return match(ev)
     .with({ type: 'drag' }, (e): Out => to({ ...st, current: pointerInfo(e) }))
+    .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
     .with({ type: 'up' }, (e): Out => {
       const { dx, dy } = moveDelta(st, pointerInfo(e))
       const { ids, pending } = st

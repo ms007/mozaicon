@@ -57,14 +57,20 @@ export function hover(at: [number, number], hit: Hit = EMPTY): CanvasEvent {
   return { type: 'hover', hit, ...pointer(at) }
 }
 
-type KeyOpts = { mods?: Partial<Modifiers>; repeat?: boolean }
+type KeyOpts = { code?: string; mods?: Partial<Modifiers>; repeat?: boolean }
 
 export function keyDown(key: string, opts: KeyOpts = {}): CanvasEvent {
-  return { type: 'key-down', key, repeat: opts.repeat ?? false, mods: { ...NO_MODS, ...opts.mods } }
+  return {
+    type: 'key-down',
+    key,
+    code: opts.code ?? '',
+    repeat: opts.repeat ?? false,
+    mods: { ...NO_MODS, ...opts.mods },
+  }
 }
 
 export function keyUp(key: string, opts: KeyOpts = {}): CanvasEvent {
-  return { type: 'key-up', key, mods: { ...NO_MODS, ...opts.mods } }
+  return { type: 'key-up', key, code: opts.code ?? '', mods: { ...NO_MODS, ...opts.mods } }
 }
 
 export function cancel(reason: CancelReason = 'escape'): CanvasEvent {

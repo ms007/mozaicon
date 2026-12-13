@@ -11,12 +11,19 @@ import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import { addShapeCommand, materializeShape } from '@/store/commands/addShape'
 
 import type { DragToolConfig } from './createDragTool'
+import { effectiveSnap, withInvertSnapKey } from './invertSnap'
 import { commit, type Read, stay, to, type Transition } from './types'
 
 export type DrawState =
   | { s: 'idle' }
-  | { s: 'pressing'; origin: PointerInfo }
-  | { s: 'drawing'; origin: PointerInfo; current: PointerInfo; snap: boolean }
+  | { s: 'pressing'; origin: PointerInfo; invertSnap: boolean }
+  | {
+      s: 'drawing'
+      origin: PointerInfo
+      current: PointerInfo
+      snap: boolean
+      invertSnap: boolean
+    }
 
 export type DrawFragmentState = Exclude<DrawState, { s: 'idle' }>
 
@@ -37,7 +44,7 @@ function dragGeometry<G>(
 ): G {
   return config.geometryFromDrag(
     onGrid(st.origin.point, st.snap),
-    onGrid(end.point, st.snap),
+    onGrid(end.point, effectiveSnap(st.snap, st)),
     end.mods,
   )
 }
@@ -80,7 +87,11 @@ export function reduceDraw<G>(
             origin: st.origin,
             current: pointerInfo(e),
             snap: read(snapToPixelGridAtom),
+            invertSnap: st.invertSnap,
           }),
+        )
+        .with({ type: 'key-down' }, { type: 'key-up' }, (e) =>
+          to<DrawState>(withInvertSnapKey(st, e)),
         )
         .with({ type: 'up' }, () => {
           const point = onGrid(st.origin.point, read(snapToPixelGridAtom))
@@ -92,6 +103,9 @@ export function reduceDraw<G>(
     .with({ s: 'drawing' }, (st) =>
       match(ev)
         .with({ type: 'drag' }, (e) => to<DrawState>({ ...st, current: pointerInfo(e) }))
+        .with({ type: 'key-down' }, { type: 'key-up' }, (e) =>
+          to<DrawState>(withInvertSnapKey(st, e)),
+        )
         .with({ type: 'up' }, (e) =>
           commitShape(config, dragGeometry(config, st, pointerInfo(e)), read),
         )

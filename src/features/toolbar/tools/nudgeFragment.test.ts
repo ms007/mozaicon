@@ -137,9 +137,9 @@ describe.each([
       const t = setup()
 
       for (const key of ['a', '1', 'Enter', 'Backspace', 'Escape', 'Tab']) {
-        expect(tool.capturesKey(t.state(), { key, mods: NO_MODS })).toBe(false)
+        expect(tool.capturesKey(t.state(), { key, code: '', mods: NO_MODS })).toBe(false)
       }
-      expect(tool.capturesKey(t.state(), { key: 'ArrowRight', mods: NO_MODS })).toBe(true)
+      expect(tool.capturesKey(t.state(), { key: 'ArrowRight', code: '', mods: NO_MODS })).toBe(true)
     },
   )
 
@@ -235,9 +235,9 @@ describe.each([
     const t = setup()
 
     t.send(down([30, 30]))
-    expect(tool.capturesKey(t.state(), { key: 'ArrowRight', mods: NO_MODS })).toBe(false)
+    expect(tool.capturesKey(t.state(), { key: 'ArrowRight', code: '', mods: NO_MODS })).toBe(false)
     t.send(dragStart([30, 30], [40, 40]))
-    expect(tool.capturesKey(t.state(), { key: 'ArrowRight', mods: NO_MODS })).toBe(false)
+    expect(tool.capturesKey(t.state(), { key: 'ArrowRight', code: '', mods: NO_MODS })).toBe(false)
     const pointerState = t.state()
     expect(tool.reduce(pointerState, keyDown('ArrowRight'), t.store.get).state).toBe(pointerState)
     tap(t.send, 'ArrowRight')
@@ -485,8 +485,8 @@ describe.each([
 
     expect(t.state().s).toBe('nudging')
     expect(tool.isBusy(t.state())).toBe(true)
-    expect(tool.capturesKey(t.state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(true)
-    expect(tool.capturesKey(t.state(), { key: 'Escape', mods: NO_MODS })).toBe(false)
+    expect(tool.capturesKey(t.state(), { key: 'ArrowLeft', code: '', mods: NO_MODS })).toBe(true)
+    expect(tool.capturesKey(t.state(), { key: 'Escape', code: '', mods: NO_MODS })).toBe(false)
     expect(tool.cursor(t.state())).toBe(idleCursor)
     expect(t.store.get(toolStateAtom(tool))).toBe(t.state())
   })

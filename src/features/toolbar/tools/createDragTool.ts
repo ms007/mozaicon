@@ -9,6 +9,7 @@ import type { AddShapePayload } from '@/store/commands/addShape'
 
 import { DRAW_IDLE, drawGestureOf, type DrawState, reduceDraw } from './drawFragment'
 import { IDLE } from './idle'
+import { invertSnapCapturesKey } from './invertSnap'
 import {
   nudgeCapturesKey,
   nudgeGestureOf,
@@ -38,7 +39,7 @@ export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
         .with({ s: 'idle' }, (st) =>
           match(ev)
             .with({ type: 'down' }, (e) =>
-              to<DragToolState>({ s: 'pressing', origin: pointerInfo(e) }),
+              to<DragToolState>({ s: 'pressing', origin: pointerInfo(e), invertSnap: false }),
             )
             .with({ type: 'key-down' }, (e) => {
               const nudging = startNudge(e, read)
@@ -57,7 +58,8 @@ export function createDragTool<G>(config: DragToolConfig<G>): DragTool {
         .with({ s: 'pressing' }, { s: 'drawing' }, (st) => drawGestureOf(config, st, read))
         .with({ s: 'nudging' }, (st) => nudgeGestureOf(st))
         .exhaustive(),
-    capturesKey: nudgeCapturesKey,
+    capturesKey: (state, input) =>
+      nudgeCapturesKey(state, input) || invertSnapCapturesKey(state, input),
     dragThreshold: () => DRAG_THRESHOLD_PX,
     cursor: () => 'crosshair',
     hoveredId: () => null,

@@ -62,6 +62,13 @@ tests or types). Review also covers what the lint rules don't catch:
   minimum size lives only in `MIN_SNAPPED_SIZE`, applies to snapped resizes
   and the axes the handle changes, and never to the schema or the fields. See
   @docs/tools.md § Resize.
+- **Holding `G` inverts snapping for the gesture.** Draw, move and resize
+  capture `G` from the press on through `invertSnapCapturesKey` (key `g`/`G`
+  or code `KeyG`, any Shift/Alt; never `Ctrl+G`/`Cmd+G`, never the marquee).
+  The state holds `invertSnap`; effective snapping is the `drag-start`
+  setting inverted while held, and the key events themselves update the
+  draft. While drawing, `G` affects the end point only. See @docs/tools.md
+  § Hold G.
 
 Apply transitions only through `applyTransition` / `sendToolEvent`: state
 first, then commits in order, then the one-shot compare.

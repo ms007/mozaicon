@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest'
 
 import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { isActiveToolBusy, switchTool } from '@/features/canvas/input/activeTool'
+import { quantize } from '@/lib/util/number'
 import { activeIconAtom } from '@/store/atoms/project'
 import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { firePointer, pressKey, renderArtboard } from '@/test/artboard'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
+import { drawDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, resetHistory } from '@/test/history'
 
 import { CanvasSettingsBar } from './CanvasSettingsBar'
@@ -90,6 +92,94 @@ describe('CanvasSettingsBar', () => {
     const tooltip = await screen.findByRole('tooltip')
     expect(tooltip).toHaveTextContent('Snap to pixel grid')
     expect(tooltip).toHaveTextContent('Shift+G')
+  })
+
+  it.each([
+    [true, 'Hold G while dragging to turn it off'],
+    [false, 'Hold G while dragging to turn it on'],
+  ])('with snapping %s, the tooltip hints "%s"', async (snap, hint) => {
+    const h = setup()
+    act(() => {
+      h.store.set(snapToPixelGridAtom, snap)
+    })
+
+    await userEvent.hover(h.toggle())
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(hint)
+  })
+})
+
+describe('holding G on the canvas', () => {
+  function keyboard(type: 'keydown' | 'keyup', key: string, init: KeyboardEventInit = {}) {
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent(type, { key, code: 'KeyG', bubbles: true, ...init }))
+    })
+  }
+
+  // Client px map to viewBox units at CTM_SCALE 2.
+  function startDraw(h: ReturnType<typeof setup>, init: Record<string, unknown> = {}) {
+    h.down([6.8, 11.4], init)
+    h.move([20.2, 19.8], init)
+    h.frames.flush()
+  }
+
+  function draftBox(h: ReturnType<typeof setup>) {
+    const shape = h.store.get(drawDraftAtom)
+    return shape && [shape.x, shape.y, shape.width, shape.height].map((v) => quantize(v))
+  }
+
+  it('inverts snapping while held and leaves the setting alone', () => {
+    const h = setup()
+    act(() => {
+      h.store.set(snapToPixelGridAtom, true)
+    })
+    startDraw(h)
+    expect(draftBox(h)).toEqual([3, 6, 7, 4])
+
+    keyboard('keydown', 'g')
+    expect(draftBox(h)).toEqual([3, 6, 7.1, 3.9])
+
+    keyboard('keyup', 'g')
+    expect(draftBox(h)).toEqual([3, 6, 7, 4])
+    expect(h.store.get(snapToPixelGridAtom)).toBe(true)
+  })
+
+  it('matches the physical key when Option turns G into another character', () => {
+    const h = setup()
+    startDraw(h, { altKey: true })
+
+    expect(draftBox(h)?.slice(0, 2)).toEqual([-3.3, 1.5])
+
+    keyboard('keydown', '©', { altKey: true })
+    expect(draftBox(h)?.slice(0, 2)).toEqual([-3.2, 1.4])
+  })
+
+  it.each(['rect', 'select'] as const)(
+    'Shift+G during a %s gesture leaves the setting unchanged',
+    (tool) => {
+      const h = setup(tool)
+      const shape = h.shapeElements().at(0)
+      if (!shape) throw new Error('no shape rendered')
+      h.fire(shape, 'pointerdown', [6, 6])
+      h.move([16, 16])
+      h.frames.flush()
+      expect(isActiveToolBusy(h.store.get)).toBe(true)
+
+      pressShiftG()
+
+      expect(h.store.get(snapToPixelGridAtom)).toBe(false)
+    },
+  )
+
+  it('Shift+G during a marquee still toggles the setting', () => {
+    const h = setup('select')
+    h.down([40, 40])
+    h.move([50, 50])
+    h.frames.flush()
+
+    pressShiftG()
+
+    expect(h.store.get(snapToPixelGridAtom)).toBe(true)
   })
 })
 

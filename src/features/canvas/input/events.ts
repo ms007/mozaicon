@@ -20,7 +20,8 @@ export type PointerInfo = {
   pointerId: number
 }
 
-export type KeyInput = { key: string; mods: Modifiers }
+// `code` is the physical key: on macOS, Option turns `key` into another character.
+export type KeyInput = { key: string; code: string; mods: Modifiers }
 
 export type CancelReason = 'escape' | 'pointercancel' | 'deactivate' | 'blur'
 

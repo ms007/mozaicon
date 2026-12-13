@@ -34,6 +34,7 @@ export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
         const ev: KeyEvent = {
           type: 'key-down',
           key: event.key,
+          code: event.code,
           mods: modsOf(event),
           repeat: event.repeat,
         }
@@ -47,7 +48,12 @@ export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
 
     // A busy tool gets its key-up wherever the focus is, so a held-key gesture always ends.
     function handleKeyUp(event: KeyboardEvent) {
-      sendKeyToActiveTool(store, { type: 'key-up', key: event.key, mods: modsOf(event) })
+      sendKeyToActiveTool(store, {
+        type: 'key-up',
+        key: event.key,
+        code: event.code,
+        mods: modsOf(event),
+      })
     }
 
     window.addEventListener('keydown', handleKeyDown)

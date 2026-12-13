@@ -28,6 +28,8 @@ export function seedMove(store: Store, draft: TranslationDraft | null): void {
       ids: draft.ids,
       pending: draft.selection ?? null,
       snapReference: null,
+      snap: false,
+      invertSnap: false,
     }),
     { oneShot: false },
   )

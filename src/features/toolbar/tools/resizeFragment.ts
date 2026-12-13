@@ -15,6 +15,7 @@ import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import type { Shape } from '@/types/shapes'
 
 import { IDLE, type Idle } from './idle'
+import { effectiveSnap, withInvertSnapKey } from './invertSnap'
 import { type ActiveGesture, commit, type Read, stay, to, type Transition } from './types'
 
 // Figma starts a resize later than a move (spec O6), so a click on a handle
@@ -22,7 +23,7 @@ import { type ActiveGesture, commit, type Read, stay, to, type Transition } from
 export const RESIZE_THRESHOLD_PX = 5
 
 export type ResizeState =
-  | { s: 'pressing-handle'; origin: PointerInfo; handle: HandlePosition }
+  | { s: 'pressing-handle'; origin: PointerInfo; handle: HandlePosition; invertSnap: boolean }
   | {
       s: 'resizing'
       origin: PointerInfo
@@ -31,6 +32,7 @@ export type ResizeState =
       startBox: Rect
       shapes: readonly Shape[]
       snap: boolean
+      invertSnap: boolean
     }
 
 type Out = Transition<ResizeState | Idle>
@@ -45,7 +47,7 @@ function geometryAt(st: Resizing, at: PointerInfo): Record<string, Rect> {
     anchorForHandle(st.handle, st.startBox),
     st.shapes,
     at.mods,
-    st.snap,
+    effectiveSnap(st.snap, st),
   )
 }
 
@@ -69,7 +71,7 @@ export function startHandlePress(
   ev: CanvasEvent & { type: 'down' },
   handle: HandlePosition,
 ): ResizeState {
-  return { s: 'pressing-handle', origin: pointerInfo(ev), handle }
+  return { s: 'pressing-handle', origin: pointerInfo(ev), handle, invertSnap: false }
 }
 
 function reducePressing(
@@ -85,6 +87,7 @@ function reducePressing(
       const snap = read(snapToPixelGridAtom)
       return to({ ...st, s: 'resizing', current: pointerInfo(e), startBox, shapes, snap })
     })
+    .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
     .with({ type: 'up' }, { type: 'cancel' }, (): Out => to(IDLE))
     .otherwise(() => stay(st))
 }
@@ -92,6 +95,7 @@ function reducePressing(
 function reduceResizing(st: Resizing, ev: CanvasEvent): Out {
   return match(ev)
     .with({ type: 'drag' }, (e): Out => to({ ...st, current: pointerInfo(e) }))
+    .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
     .with({ type: 'up' }, (e): Out => to(IDLE, commit(resizeShapeCommand, geometryAt(st, e))))
     .with({ type: 'cancel' }, (): Out => to(IDLE))
     .otherwise(() => stay(st))

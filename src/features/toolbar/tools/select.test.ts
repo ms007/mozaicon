@@ -37,8 +37,12 @@ describe('Select tool: idle', () => {
     expect(selectTool.isBusy(tool.state())).toBe(false)
     expect(selectTool.dragThreshold(tool.state())).toBe(3)
     expect(selectTool.cursor(tool.state())).toBe('default')
-    expect(selectTool.capturesKey(tool.state(), { key: 'ArrowLeft', mods: NO_MODS })).toBe(true)
-    expect(selectTool.capturesKey(tool.state(), { key: 'Escape', mods: NO_MODS })).toBe(false)
+    expect(
+      selectTool.capturesKey(tool.state(), { key: 'ArrowLeft', code: '', mods: NO_MODS }),
+    ).toBe(true)
+    expect(selectTool.capturesKey(tool.state(), { key: 'Escape', code: '', mods: NO_MODS })).toBe(
+      false,
+    )
   })
 
   it('idle ──down(empty)──► pressing-empty, holding pointer input only', () => {
@@ -60,6 +64,7 @@ describe('Select tool: idle', () => {
       s: 'pressing-shape',
       origin: pointer([11, 11], SHIFT),
       id: 'b',
+      invertSnap: false,
     })
     expect(selectTool.isBusy(tool.state())).toBe(true)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
@@ -70,7 +75,12 @@ describe('Select tool: idle', () => {
 
     tool.send(down([4, 4], { hit: { kind: 'handle', position: 'se' } }))
 
-    expect(tool.state()).toEqual({ s: 'pressing-handle', origin: pointer([4, 4]), handle: 'se' })
+    expect(tool.state()).toEqual({
+      s: 'pressing-handle',
+      origin: pointer([4, 4]),
+      handle: 'se',
+      invertSnap: false,
+    })
     expect(selectTool.isBusy(tool.state())).toBe(true)
     expect(store.get(selectedIdsAtom)).toEqual(['a'])
   })
