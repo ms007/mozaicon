@@ -18,7 +18,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Artboard** — The gesture-origin surface: a `<div>` wrapper that frames the Canvas. A press on the Artboard itself, the padding ring included, or on the Canvas begins a gesture; a press on chrome inside the Artboard never does. It owns no tool lifecycle or pointer bridge: the _Canvas Input Dispatcher_ listens on it. Boundary: _Canvas_ (the `<svg>` it wraps) and _Page_ (the surrounding app chrome). See [`canvas-chrome.md`](./canvas-chrome.md).
 
-**Pixel Grid** — The integer-position dot overlay rendered as the deepest layer inside the Canvas; a spatial reference only — not part of the document model, never exported. See [`canvas-chrome.md`](./canvas-chrome.md).
+**Pixel Grid** — The integer-position dot overlay rendered as the deepest layer inside the Canvas; it only shows the positions, which _Snap to Pixel Grid_ places shapes on — not part of the document model, never exported. See [`canvas-chrome.md`](./canvas-chrome.md).
 
 **Snap to Pixel Grid** — The session-local setting under which pointer gestures place shapes on the integer positions the _Pixel Grid_ draws. Moving aligns the top-left corner of the moved shapes' shared _Bbox_, so a shape off the grid lands on it. Boundary: the _Pixel Grid_ only shows the positions; toggling the setting changes no shape and is not a _History Entry_.
 

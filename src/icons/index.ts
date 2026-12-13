@@ -14,6 +14,7 @@ import { Moon } from './Moon'
 import { Pointer } from './Pointer'
 import { Rect } from './Rect'
 import { Redo } from './Redo'
+import { SnapGrid } from './SnapGrid'
 import { Sun } from './Sun'
 import { Undo } from './Undo'
 
@@ -34,6 +35,7 @@ export {
   Pointer,
   Rect,
   Redo,
+  SnapGrid,
   Sun,
   Undo,
 }
@@ -58,6 +60,7 @@ export const headerIcons = [
 export const utilityIcons = [
   { name: 'Eye', component: Eye },
   { name: 'EyeOff', component: EyeOff },
+  { name: 'SnapGrid', component: SnapGrid },
 ] as const
 
 export const cornerIcons = [

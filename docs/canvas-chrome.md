@@ -55,7 +55,7 @@ The app shell mounts it in `App.tsx`:
 
 `src/features/canvas/PixelGrid.tsx`
 
-A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is a spatial reference, not data — it has no effect on the document model or export. It only shows the positions: placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which drawing, moving and resizing honour today — see [`tools.md`](./tools.md) § Draw.
+A muted dot at every integer position within the document viewBox, rendered as the deepest layer inside the `<svg>`. Shapes with opaque fills occlude the dots; transparent fills let them show through. The grid is not data — it has no effect on the document model or export. It only shows the positions; placing shapes on them is the _Snap to Pixel Grid_ setting (`snapToPixelGridAtom`), which drawing, moving and resizing honour while it is on — see [`tools.md`](./tools.md) § Draw. The setting is toggled from the [Canvas Settings Bar](#canvas-settings-bar) or with `Shift+G`.
 
 ### Implementation
 
@@ -90,6 +90,14 @@ The grid reads the document viewBox through the shared `viewBoxAtom` (`store/ato
 
 The `<pattern>`'s DOM id is generated per instance with React's `useId()` (shown as a literal `pixel-grid` in the sample above for readability), so multiple canvas instances — Storybook isolation, a future split view — never collide on a shared id or have `url(#…)` resolve to the wrong pattern. The `data-testid="pixel-grid"` on the covering rect stays static for unit/e2e selection.
 
+## Canvas Settings Bar
+
+`src/features/canvas/CanvasSettingsBar.tsx`
+
+A small `bg-card` bar floating at the top left of the main area (`absolute top-3 left-3`, `role="toolbar"`, label "Canvas settings"). It holds settings for working on the canvas; the toolbar (left edge, vertically centred) chooses the tool and the properties panel edits the selection. `App` mounts it in `<main>` next to the Toolbar, **outside the Artboard**, so a press on it never reaches the dispatcher and never starts a gesture.
+
+It holds one toggle today, **Snap to pixel grid**: a `primitives/Button` (`variant="ghost"`, `size="icon"`) whose `pressed` prop follows `snapToPixelGridAtom`, so it exposes `aria-pressed` and takes the DS pressed styling while snapping is on. Its tooltip shows the label and `Shift+G`. Clicking it and the `canvas.toggleSnapToPixelGrid` binding (`canvas/bindings.ts`) both call `toggleSnapToPixelGrid`, which flips the atom directly: no command, no _History Entry_, no shape change.
+
 ## Canvas-is-SVG Invariant
 
 The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Shape coordinates in the document model and shape coordinates in the DOM never diverge.
@@ -103,6 +111,7 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 **Outside the SVG** (app-space chrome):
 
 - Artboard (gesture-origin `<div>`; the dispatcher listens on it and sets the cursor)
+- Canvas Settings Bar (outside the Artboard, in the main area)
 - Future chrome: rulers, zoom HUD, pixel inspector
 
 Chrome that frames or annotates the canvas mounts as a sibling or ancestor of the `<svg>` under the Artboard — never inside it. This keeps the SVG a pure projection of the icon coordinate system.

@@ -18,6 +18,8 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   another listener. Component-local `onKeyDown`/`onKeyUp` props are fine.
 - **One-shot shortcuts are bindings** in a binding table (key, action, hint;
   `src/features/shortcuts/registry.ts`), with no listener of their own.
+  `Shift+G` (toggle Snap to Pixel Grid) is one: `canvas.toggleSnapToPixelGrid`
+  in `src/features/canvas/bindings.ts`, never in editable fields.
 - **No held-key exception.** A held-key gesture (like Nudge) is a tool
   fragment that captures its keys through `capturesKey`; the router sends
   it `key-down` (repeats included) and, while busy, `key-up`. See

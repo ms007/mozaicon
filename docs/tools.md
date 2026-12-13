@@ -85,7 +85,7 @@ The only `keydown`/`keyup` listener (I9). It lives in `useGlobalShortcuts` (`src
 
 1. **Editable focus** (`isEditableTarget`): only bindings with `bypassEditable` (K-09). The tool never sees the key.
 2. **The active tool.** Escape is never offered. Otherwise `sendKeyToActiveTool` (`input/activeTool.ts`) asks `capturesKey(state, { key, mods })`; a captured key goes to the tool as `key-down`, auto-repeat included (`repeat: true`). If the tool took it — its state changed or it is still busy — the key is `preventDefault`ed and goes no further. A captured key the tool leaves in `idle` as the same object (an arrow key with nothing to nudge) falls through.
-3. **The registry bindings**, first match wins, with the repeat filter: an auto-repeated `keydown` runs no binding. `canvas.escape` calls the Escape Ladder.
+3. **The registry bindings**, first match wins, with the repeat filter: an auto-repeated `keydown` runs no binding. `canvas.escape` calls the Escape Ladder. `canvas.toggleSnapToPixelGrid` (`Shift+G`, matched on the key `g` or the code `KeyG`) flips _Snap to Pixel Grid_; like every binding without `bypassEditable` it never fires in an editable field, so a capital G typed into a name enters the letter.
 
 A `keyup` goes only to a busy tool that captures the key, wherever the focus is, so a held-key gesture always ends. A key-up of a key the tool no longer holds — after a cancel — finds it in `idle` and goes nowhere.
 
