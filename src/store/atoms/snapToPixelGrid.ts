@@ -1,3 +1,3 @@
 import { atom } from 'jotai'
 
-export const snapToPixelGridAtom = atom(false)
+export const snapToPixelGridAtom = atom(true)

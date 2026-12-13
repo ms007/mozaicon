@@ -130,6 +130,7 @@ A tool is a reducer over its state ([`tools.md`](./tools.md)), so its logic is t
 
 - **Contract.** `src/features/toolbar/tools/toolContract.test.ts` runs I4 to I6 over every tool in `TOOL_REGISTRY`, with hand-written and `fast-check` event sequences. A new tool is picked up without a new test.
 - **Drafts in store and component tests.** A test that needs a live gesture puts a tool into it with a fixture in `src/test/fixtures/`: `seedDraw`, `seedMove`, `seedResize`, `seedMarquee`, `seedNudge`. Each activates its tool with `switchTool` first, so the seed is the _Active Gesture_. Gestures are derived, so there is nothing to write; `src/test/gestureViews.ts` reads one case of the Active Gesture, and `driveActive` in `src/test/toolEvents.ts` drives the active tool the way the dispatcher does. Store tests reach tools only through these helpers (ADR 0003).
+- **Snapping is on by default.** A test that expects fractional pointer results sets `snapToPixelGridAtom` to `false` in its setup; seeded fixtures already carry `snap: false`. Snapped behaviour has its own `*.snap.test.ts` files next to each fragment.
 - **Dispatcher.** `src/features/canvas/input/dispatcher.test.ts` drives `attachCanvasDispatcher` with DOM events and an injected `FrameScheduler`.
 
 ## Layer 3: Components
@@ -213,6 +214,7 @@ A few setup-specific gotchas that bite every new spec:
 
 - **Mod shortcuts use `Control`, never `ControlOrMeta` or `Meta`.** The app resolves `mod` from the browser's reported platform (`src/features/shortcuts/match.ts`), not from the host OS. `devices['Desktop Chrome']` sets a Windows user agent, so the page sees `Windows` on every host and `mod` is Ctrl. `ControlOrMeta` follows the host OS instead and becomes Meta on macOS, which the app rejects. Press `Control+z`.
 - **Always activate the tool first.** `activeToolAtom` is a `ToolId` and starts as `'select'`. Tools like `rect` are one-shot — they switch back to Select after one drag. A direct pointerdown on empty canvas with Select active starts a marquee, not a draw. Use the `activateRectTool(page)` helper in `e2e/helpers.ts` (presses `r`) before any canvas pointer interaction that's meant to draw, and re-activate it between successive draws.
+- **Snap to Pixel Grid is on at load.** Pointer results land on integers. To aim at an exact fractional viewBox position use `viewBoxToClient` / `dragInViewBox`; for free placement press `Shift+G` (or click `snapToggle(page)`) before the gesture.
 - **Use the keyboard, not the toolbar button.** Tool palette buttons may move; keyboard shortcuts are stable.
 
 ## SVG-Specific Testing Tips

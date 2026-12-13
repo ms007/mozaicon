@@ -11,8 +11,8 @@ import { activeIconAtom, projectAtom } from './project'
 import { snapToPixelGridAtom } from './snapToPixelGrid'
 
 describe('snapToPixelGridAtom', () => {
-  it('is off by default', () => {
-    expect(createStore().get(snapToPixelGridAtom)).toBe(false)
+  it('is on by default', () => {
+    expect(createStore().get(snapToPixelGridAtom)).toBe(true)
   })
 
   it('stays the same when the active icon changes', () => {

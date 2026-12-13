@@ -56,3 +56,45 @@ export async function drawRect(
   await page.mouse.move(box.x + x2, box.y + y2, { steps: 5 })
   await page.mouse.up()
 }
+
+export function snapToggle(page: Page) {
+  return page.getByRole('button', { name: 'Snap to pixel grid' })
+}
+
+// Maps viewBox units to client px the way the default preserveAspectRatio
+// (xMidYMid meet) does, so a spec can aim at exact fractional positions.
+export async function viewBoxToClient(page: Page, x: number, y: number) {
+  const canvas = page.locator(CANVAS_SELECTOR)
+  const viewBox = ((await canvas.getAttribute('viewBox')) ?? '').split(/[\s,]+/).map(Number)
+  if (viewBox.length !== 4 || viewBox.some(Number.isNaN)) throw new Error('Canvas has no viewBox')
+  const [minX, minY, width, height] = viewBox
+  const box = await getBox(canvas)
+  const scale = Math.min(box.width / width, box.height / height)
+  return {
+    x: box.x + (box.width - width * scale) / 2 + (x - minX) * scale,
+    y: box.y + (box.height - height * scale) / 2 + (y - minY) * scale,
+  }
+}
+
+export async function dragInViewBox(
+  page: Page,
+  from: readonly [number, number],
+  to: readonly [number, number],
+) {
+  const start = await viewBoxToClient(page, ...from)
+  const end = await viewBoxToClient(page, ...to)
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 5 })
+  await page.mouse.up()
+}
+
+export async function rectGeometry(rect: Locator) {
+  const read = async (name: string) => Number(await rect.getAttribute(name))
+  return {
+    x: await read('x'),
+    y: await read('y'),
+    width: await read('width'),
+    height: await read('height'),
+  }
+}

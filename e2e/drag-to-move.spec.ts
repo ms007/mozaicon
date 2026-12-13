@@ -1,14 +1,18 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import {
+  activateRectTool,
   CANVAS_SELECTOR,
   centerOf,
   clickShapeCenter,
   dragBy,
+  dragInViewBox,
   drawRect,
   getBox,
+  rectGeometry,
   SHAPE_RECT_SELECTOR,
   shiftClickShapeCenter,
+  snapToggle,
 } from './helpers'
 
 const HANDLE_COUNT = 8 // 4 corners + 4 edges
@@ -44,6 +48,26 @@ test.describe('Drag-to-Move gesture', () => {
     const yRestored = Number(await rect.getAttribute('y'))
     expect(xRestored).toBeCloseTo(xBefore, 0)
     expect(yRestored).toBeCloseTo(yBefore, 0)
+  })
+
+  test('with snapping on, an off-grid rect lands on the grid when moved', async ({ page }) => {
+    const rect = page.locator(CANVAS_SELECTOR).locator(SHAPE_RECT_SELECTOR)
+    await page.keyboard.press('Shift+G')
+    await expect(snapToggle(page)).toHaveAttribute('aria-pressed', 'false')
+    await activateRectTool(page)
+    await dragInViewBox(page, [2.3, 2.3], [6.3, 6.3])
+    await expect(rect).toHaveCount(1)
+    const drawn = await rectGeometry(rect)
+    expect(drawn.x).toBeCloseTo(2.3, 1)
+    expect(drawn.y).toBeCloseTo(2.3, 1)
+
+    await snapToggle(page).click()
+    await expect(snapToggle(page)).toHaveAttribute('aria-pressed', 'true')
+    await dragInViewBox(page, [4.3, 4.3], [5.3, 4.3])
+
+    const moved = await rectGeometry(rect)
+    expect([moved.x, moved.y]).toEqual([3, 2])
+    expect([moved.width, moved.height]).toEqual([drawn.width, drawn.height])
   })
 
   test('keeps the default cursor during drag', async ({ page }) => {

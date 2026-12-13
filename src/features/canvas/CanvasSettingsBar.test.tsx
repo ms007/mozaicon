@@ -16,10 +16,11 @@ import { CanvasSettingsBar } from './CanvasSettingsBar'
 
 const shapes = [makeRect({ id: 'r1', x: 2.3, y: 2.3, width: 4, height: 4 })]
 
-function setup(tool: 'select' | 'rect' = 'rect') {
+function setup(tool: 'select' | 'rect' = 'rect', { keepDefault = false } = {}) {
   const h = renderArtboard(
     (store) => {
       store.set(activeIconAtom, makeIcon(shapes))
+      if (!keepDefault) store.set(snapToPixelGridAtom, false)
       switchTool(store, tool)
       resetHistory(store)
     },
@@ -36,6 +37,13 @@ function pressShiftG(init: KeyboardEventInit = {}) {
 }
 
 describe('CanvasSettingsBar', () => {
+  it('shows the snap toggle pressed on load, because snapping is on by default', () => {
+    const h = setup('rect', { keepDefault: true })
+
+    expect(h.store.get(snapToPixelGridAtom)).toBe(true)
+    expect(h.toggle()).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('shows the snap toggle unpressed while snapping is off', () => {
     const h = setup()
 
