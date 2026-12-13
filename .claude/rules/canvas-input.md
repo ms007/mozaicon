@@ -47,5 +47,11 @@ tests or types). Review also covers what the lint rules don't catch:
   starts its draft and at the gesture's end. Press states hold pointer input
   only. Reducer test with a command between `down` and `drag-start`.
 
+- **Snapping lives in the gesture fragment.** The dispatcher delivers raw
+  points; the draw fragment snaps its start and end points, not the tool
+  config. The setting is read at `drag-start` (a click: at the `up`) and kept
+  for the gesture, and draft and commit use the same geometry function. See
+  @docs/tools.md § Draw.
+
 Apply transitions only through `applyTransition` / `sendToolEvent`: state
 first, then commits in order, then the one-shot compare.

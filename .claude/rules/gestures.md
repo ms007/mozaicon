@@ -24,6 +24,10 @@ samplers, and per-gesture mechanics in full.
   gesture, and no cancel atom: a gesture clears when its tool gets `cancel`
   and returns to `idle`. Paint Preview is the only written draft. See
   @docs/tools.md.
+- **Snapped drafts match their commit.** With Snap to Pixel Grid on, the
+  draft already shows the snapped geometry and the `up` commits exactly it;
+  the setting read at `drag-start` holds for the whole gesture. See
+  @docs/tools.md § Draw.
 - **The registry decides per kind.** `src/store/atoms/gestures/registry.ts`
   derives the displayed bbox, `renderedShapeAtom` and `isFrozenAtom` from
   `activeGestureAtom` and the Paint Preview, each with an exhaustive `match`

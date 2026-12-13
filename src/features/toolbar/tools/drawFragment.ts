@@ -2,8 +2,11 @@ import { match } from 'ts-pattern'
 
 import type { CanvasEvent, PointerInfo } from '@/features/canvas/input/events'
 import { pointerInfo } from '@/features/canvas/input/events'
+import { snapPoint } from '@/lib/geometry/snap'
+import type { Vec2 } from '@/lib/geometry/vec2'
 import type { ActiveGesture } from '@/store/atoms/gestures/activeGesture'
 import { DRAFT_SHAPE_ID } from '@/store/atoms/gestures/draw'
+import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { styleDefaultsAtom } from '@/store/atoms/style-defaults'
 import { addShapeCommand, materializeShape } from '@/store/commands/addShape'
 
@@ -13,7 +16,7 @@ import { commit, type Read, stay, to, type Transition } from './types'
 export type DrawState =
   | { s: 'idle' }
   | { s: 'pressing'; origin: PointerInfo }
-  | { s: 'drawing'; origin: PointerInfo; current: PointerInfo }
+  | { s: 'drawing'; origin: PointerInfo; current: PointerInfo; snap: boolean }
 
 export type DrawFragmentState = Exclude<DrawState, { s: 'idle' }>
 
@@ -23,9 +26,25 @@ function isDrawing(state: { s: string }): state is Extract<DrawState, { s: 'draw
   return state.s === 'drawing'
 }
 
+function onGrid(point: Vec2, snap: boolean): Vec2 {
+  return snap ? snapPoint(point) : point
+}
+
+function dragGeometry<G>(
+  config: DragToolConfig<G>,
+  st: Extract<DrawState, { s: 'drawing' }>,
+  end: PointerInfo,
+): G {
+  return config.geometryFromDrag(
+    onGrid(st.origin.point, st.snap),
+    onGrid(end.point, st.snap),
+    end.mods,
+  )
+}
+
 function drawGeometry<G>(config: DragToolConfig<G>, state: { s: string }): G | null {
   if (!isDrawing(state)) return null
-  return config.geometryFromDrag(state.origin.point, state.current.point, state.current.mods)
+  return dragGeometry(config, state, state.current)
 }
 
 export function drawGestureOf<G>(
@@ -56,11 +75,17 @@ export function reduceDraw<G>(
     .with({ s: 'pressing' }, (st) =>
       match(ev)
         .with({ type: 'drag-start' }, (e) =>
-          to<DrawState>({ s: 'drawing', origin: st.origin, current: pointerInfo(e) }),
+          to<DrawState>({
+            s: 'drawing',
+            origin: st.origin,
+            current: pointerInfo(e),
+            snap: read(snapToPixelGridAtom),
+          }),
         )
-        .with({ type: 'up' }, () =>
-          commitShape(config, config.clickFallbackGeometry(st.origin.point), read),
-        )
+        .with({ type: 'up' }, () => {
+          const point = onGrid(st.origin.point, read(snapToPixelGridAtom))
+          return commitShape(config, config.clickFallbackGeometry(point), read)
+        })
         .with({ type: 'cancel' }, () => to(DRAW_IDLE))
         .otherwise(() => stay<DrawState>(st)),
     )
@@ -68,7 +93,7 @@ export function reduceDraw<G>(
       match(ev)
         .with({ type: 'drag' }, (e) => to<DrawState>({ ...st, current: pointerInfo(e) }))
         .with({ type: 'up' }, (e) =>
-          commitShape(config, config.geometryFromDrag(st.origin.point, e.point, e.mods), read),
+          commitShape(config, dragGeometry(config, st, pointerInfo(e)), read),
         )
         .with({ type: 'cancel' }, () => to(DRAW_IDLE))
         .otherwise(() => stay<DrawState>(st)),

@@ -148,13 +148,13 @@ A fragment is one gesture's states, transitions, derived draft and cancel rule, 
 type DrawState =
   | { s: 'idle' }
   | { s: 'pressing'; origin: PointerInfo }
-  | { s: 'drawing'; origin: PointerInfo; current: PointerInfo }
+  | { s: 'drawing'; origin: PointerInfo; current: PointerInfo; snap: boolean }
 ```
 
 ```
 idle     ──down (any hit)──► pressing                          R-14
-pressing ──drag-start──────► drawing                           R-02
-pressing ──up──────────────► idle + addShape(click fallback)   R-05
+pressing ──drag-start──────► drawing (snap setting read here)  R-02, I11
+pressing ──up──────────────► idle + addShape(click fallback)   R-05 (snap setting read here)
 drawing  ──drag────────────► drawing                           R-02..R-04
 drawing  ──up──────────────► idle + addShape(geometryFromDrag) R-06
 pressing, drawing ──cancel─► idle, no commit                   R-09..R-11
@@ -162,8 +162,9 @@ anything else ─────────────► stay                   
 ```
 
 - Threshold `DRAG_THRESHOLD_PX` (3), cursor `crosshair`. Arrow keys belong to the nudge fragment, which every drag tool embeds next to the draw fragment.
-- The `draw` case (`drawGestureOf`) carries `buildShape(geometryFromDrag(origin, current, current.mods), styleDefaults)` with `DRAFT_SHAPE_ID`, only in `drawing`. `DraftLayer` renders it, and it freezes commands.
-- The commit reads `styleDefaultsAtom` at the `up` and leaves the `id` to `addShapeCommand`, which also selects the new shape.
+- **Snap to Pixel Grid.** The fragment snaps, not the tool config or the dispatcher, so every drag tool gets it. A drag reads `snapToPixelGridAtom` at `drag-start` and keeps it in `snap` for the rest of the drag; a click reads it at the `up`. With `snap` on, the start and end points are rounded to the nearest integer (`snapPoint`, `src/lib/geometry/snap.ts`) before `geometryFromDrag` runs, so Shift squares and Alt centres on grid points; the click fallback rounds the press point. The geometry keeps its minimum size of 1. With `snap` off the points pass through unchanged.
+- The `draw` case (`drawGestureOf`) carries `buildShape(geometryFromDrag(start, end, current.mods), styleDefaults)` (points snapped as above) with `DRAFT_SHAPE_ID`, only in `drawing`. `DraftLayer` renders it, and it freezes commands.
+- Draft and commit share one geometry function, so the draft shows exactly what the `up` commits. The commit reads `styleDefaultsAtom` at the `up` and leaves the `id` to `addShapeCommand`, which also selects the new shape.
 - `createDragTool(config)` keeps the `DragToolConfig` of [`shapes.md`](./shapes.md) § Drawing Tools.
 
 ### Marquee (`marqueeFragment.ts`, embedded in Select)

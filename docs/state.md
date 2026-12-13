@@ -233,7 +233,7 @@ Atoms in the store fall into two categories with different mutation rules:
 
 **Project state** (`projectAtom`): the icons being edited, plus which one is active. Mutations must go through commands. Shape-level commands reach it through the `activeIconAtom` lens and are undoable in that icon; icon-level commands (`src/store/commands/iconCommands.ts`) write the project directly — only rename is undoable (in the renamed icon); add, delete and switch are not history steps. Because deleting an icon cannot be undone, the Icons panel asks for confirmation first (see [`commands.md`](./commands.md) § Icon Commands).
 
-**UI state** (`activeGestureAtom`, `paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`, …): transient interaction state. Features may write the written ones (`paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`) directly — no command, no history entry; the _Active Gesture_ is derived from tool state and read-only ([`tools.md`](./tools.md)). UI state is **not** restored by undo/redo.
+**UI state** (`activeGestureAtom`, `paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`, `snapToPixelGridAtom`, …): transient interaction state. Features may write the written ones (`paintPreviewDraftAtom`, `hoveredShapeIdAtom`, `colorSlotsAtom`, `snapToPixelGridAtom`) directly — no command, no history entry; the _Active Gesture_ is derived from tool state and read-only ([`tools.md`](./tools.md)). UI state is **not** restored by undo/redo.
 
 **Tool state** is UI state with one writer: the Canvas Input Dispatcher module (`src/features/canvas/input/`, I10). `activeToolAtom` (`activeTool.ts`) is a read-only `ToolId` atom, default `'select'`, over a module-private writable atom; everything else calls `switchTool(store, id)`, which cancels a busy tool first. Each tool's typed state atom (`toolStateAtom(tool)`, `applyTransition.ts`) is read-only outside the module and written only by the transition applier. The _Active Gesture_ is derived from the active tool's state atom through the registered tool view, never written. See [`tools.md`](./tools.md).
 
@@ -281,3 +281,7 @@ Unlike the stroke summary, there is no width dimension. Presence is strict: a sh
 `colorSlotsAtom` (factory: `createColorSlotsAtom` in `src/store/atoms/colorSlots.ts`) holds ten color slots shared across all paint channels (stroke, fill, etc.): slot 1 starts as `#000000`, the rest empty. **Color Slots are session-local UI state** — written directly, not through commands, not undoable, not persisted. After undo the shape color reverts but the slots keep their colors, by design.
 
 The atom is channel-neutral by design: every `ColorControl` instance receives it as a prop, so stroke and fill pickers share the same palette. The factory `createColorSlotsAtom` exists for tests or future per-channel overrides but the default export is the single shared instance.
+
+### Snap to Pixel Grid
+
+`snapToPixelGridAtom` (`src/store/atoms/snapToPixelGrid.ts`) is the _Snap to Pixel Grid_ setting, a session-local boolean, `false` by default for now. It is UI state: not part of the Project, written directly without a command, no _History Entry_, untouched by undo, redo and switching the active icon, not persisted. Tools read it through `read` at the start of a gesture and keep it for the gesture (I11); see [`tools.md`](./tools.md) § Draw.

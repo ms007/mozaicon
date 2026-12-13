@@ -69,7 +69,7 @@ A fragment of the Select tool: a press on empty canvas, dragged past the thresho
 
 ### Drag-to-Draw
 
-Creating a new shape by press-drag-release; start and end point determine the geometry. The draw fragment (states, edges, derived draft, cancel rule) is in [`tools.md`](./tools.md) § Draw; the tool config (`geometryFromDrag`, modifiers) in [`shapes.md`](./shapes.md) § Drawing Tools.
+Creating a new shape by press-drag-release; start and end point determine the geometry. The draw fragment (states, edges, derived draft, cancel rule) is in [`tools.md`](./tools.md) § Draw; the tool config (`geometryFromDrag`, modifiers) in [`shapes.md`](./shapes.md) § Drawing Tools. With _Snap to Pixel Grid_ on, the start and end points snap to integer positions in the draft and the commit alike; the setting is read once at `drag-start` (a click: at the `up`), so changing it mid-drag doesn't affect the running drag. Escape cancels a snapped draw like any other.
 
 ### Nudge
 
@@ -85,11 +85,11 @@ A fragment of the Select tool: a press on a handle, dragged past about 5 screen 
 
 What a sub-threshold pointer down/up does instead of the gesture. A press on a shape below the threshold is the click of the click-and-move fragment, see [`tools.md`](./tools.md) § Click and move.
 
-| Pending gesture | Sub-threshold pointerup                                              |
-| --------------- | -------------------------------------------------------------------- |
-| Drag-to-Draw    | Inserts a default-size shape with the click point as top-left corner |
-| Drag-to-Select  | `clearSelectionCommand` without Shift; no-op with Shift              |
-| Resize          | Nothing                                                              |
+| Pending gesture | Sub-threshold pointerup                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Drag-to-Draw    | Inserts a default-size shape with the click point as top-left corner (the nearest grid point with _Snap to Pixel Grid_ on) |
+| Drag-to-Select  | `clearSelectionCommand` without Shift; no-op with Shift                                                                    |
+| Resize          | Nothing                                                                                                                    |
 
 ## Cancellation & Escape Priority
 
