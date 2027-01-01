@@ -34,8 +34,8 @@ export function ToolPalette({
       value={value}
       onValueChange={onChange}
       aria-label={ariaLabel}
-      className={cn('bg-card border-border w-fit border p-1.5', className)}
-      markerClassName="bg-primary-muted"
+      className={cn('group/palette bg-card border-border w-fit border p-1.5', className)}
+      markerClassName="bg-primary-muted group-has-[[data-state=on]:active]/palette:scale-[0.97]"
     >
       {options.map((option) => (
         <Tooltip key={option.value}>

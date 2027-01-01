@@ -42,7 +42,7 @@ test.describe('Toggle groups', () => {
 
   test('the marker moves at once under reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await tool(page, 'Rectangle').click()
+    await page.keyboard.press('r')
     await page.evaluate(
       'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
     )
@@ -74,13 +74,27 @@ test.describe('Toggle groups', () => {
     expect(await shapeX(page)).toBeCloseTo(before + 1, 1)
   })
 
-  test('the corner style and the theme switch are 32px high', async ({ page }) => {
+  test('the corner style and the theme switch are 32px high and mark the active option', async ({
+    page,
+  }) => {
     await drawRect(page, await getBox(page.locator(CANVAS_SELECTOR)), 100, 100, 300, 250)
     const radius = page.getByRole('textbox', { name: 'Corner Radius' })
     await radius.fill('2')
     await radius.press('Enter')
-    for (const name of ['Corner style', 'Theme']) {
-      expect((await getBox(page.getByRole('group', { name }))).height).toBe(32)
+    for (const [name, option] of [
+      ['Corner style', 'Smooth'],
+      ['Theme', 'Dark'],
+    ]) {
+      const group = page.getByRole('group', { name })
+      expect((await getBox(group)).height).toBe(32)
+      await group.getByRole('radio', { name: option }).click()
+      await expect
+        .poll(async () => {
+          const at = await getBox(group.locator('[data-slot="toggle-group-marker"]'))
+          const target = await getBox(group.getByRole('radio', { name: option }))
+          return Math.abs(at.x - target.x) + Math.abs(at.width - target.width)
+        })
+        .toBeLessThan(0.5)
     }
   })
 })

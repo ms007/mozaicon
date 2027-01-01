@@ -298,7 +298,7 @@ different cadence (e.g. slide indicators) opt out explicitly.
 | ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Curve            | `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` | Bound to `--default-transition-timing-function` and to Tailwind's `ease-out` utility.         |
 | Default duration | `120ms`                                      | Bound to `--default-transition-duration`. Hover, focus, pressed, and color/border swaps.      |
-| Pill slide       | `duration-200`                               | Marker of `ToggleGroup` (toolbar, `Segmented`) — opt out of the default with explicit class.  |
+| Pill slide       | `duration-200`                               | Marker of `ToggleGroup` (toolbar, `Segmented`). It sets the duration with an explicit class.  |
 | Press feedback   | `active:scale-[0.97]`                        | Tactile compress on `:active`. Snaps instantly — `transition-colors` doesn't cover transform. |
 | Reduced motion   | `@media (prefers-reduced-motion: reduce)`    | Global base-layer rule collapses animations and transitions to ~0.                            |
 

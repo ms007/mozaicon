@@ -12,6 +12,9 @@ type ToggleGroupContextValue = {
   onItemFocus: (value: string) => void
 }
 
+// The marker moves by the item width plus this gap.
+const GAP = '0.125rem'
+
 const ToggleGroupContext = createContext<ToggleGroupContextValue | null>(null)
 
 function targetIndex(key: string, index: number, count: number): number | null {
@@ -79,8 +82,11 @@ export function ToggleGroup({
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
         }}
-        className={cn('relative grid grid-rows-1 gap-0.5 rounded-full', className)}
-        style={{ gridTemplateColumns: `repeat(${String(values.length)}, minmax(0, 1fr))` }}
+        className={cn('relative grid grid-rows-1 rounded-full', className)}
+        style={{
+          gap: GAP,
+          gridTemplateColumns: `repeat(${String(values.length)}, minmax(0, 1fr))`,
+        }}
       >
         {activeIndex >= 0 && (
           // Absolute, but placed in the first grid cell, so 100% is the width of one item.
@@ -92,7 +98,7 @@ export function ToggleGroup({
               'transition-[translate] duration-200 ease-out',
               markerClassName,
             )}
-            style={{ translate: `calc(${String(activeIndex)} * (100% + 0.125rem))` }}
+            style={{ translate: `calc(${String(activeIndex)} * (100% + ${GAP}))` }}
           />
         )}
         {children}

@@ -147,6 +147,15 @@ describe('ToggleGroup', () => {
     })
   })
 
+  it.each([
+    ['one', 1],
+    [null, 0],
+    ['unknown', 0],
+  ])('shows a marker only for a known value (%j)', (initial, count) => {
+    const { container } = render(<Example initial={initial} />)
+    expect(container.querySelectorAll('[data-slot="toggle-group-marker"]')).toHaveLength(count)
+  })
+
   it('does not deselect the active item on a click', async () => {
     const onValueChange = vi.fn()
     render(<Example onValueChange={onValueChange} />)
