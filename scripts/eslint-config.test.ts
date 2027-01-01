@@ -148,6 +148,23 @@ describe('vendored beui files', () => {
     expect(await tooLong('src/components/ui/probe.tsx')).toBe(true)
   })
 
+  it.each([
+    '@typescript-eslint/array-type',
+    '@typescript-eslint/no-confusing-void-expression',
+    '@typescript-eslint/no-empty-object-type',
+    '@typescript-eslint/restrict-template-expressions',
+    'react-hooks/refs',
+  ])('are exempt from %s, unlike the rest of ui/', async (rule) => {
+    const severity = async (filePath: string) => {
+      const config = (await new ESLint().calculateConfigForFile(filePath)) as {
+        rules: Record<string, [number]>
+      }
+      return config.rules[rule][0]
+    }
+    expect(await severity(BEUI)).toBe(0)
+    expect(await severity('src/components/ui/probe.tsx')).toBe(2)
+  })
+
   it('may not render raw HTML', async () => {
     const code = '<p dangerouslySetInnerHTML={{ __html: a }} />'
     expect(await restrictions(BEUI, code)).toHaveLength(1)

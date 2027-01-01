@@ -18,7 +18,7 @@ src/
 Each folder has one role:
 
 - **`src/components/ui/`** — vendor code. Populated by `pnpm dlx shadcn@latest add <name>`. Treated like `node_modules`: don't hand-edit, don't reformat, don't lint for react-refresh boundaries. `eslint.config.js` disables `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban (`no-restricted-syntax` keeps only its other selectors) here so regenerated files stay byte-identical to shadcn output.
-- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves.
+- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Five more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-object-type`, `restrict-template-expressions` and `react-hooks/refs`.
 - **`src/components/primitives/`** — our stable seam. Every shadcn or beui primitive the app uses has exactly one wrapper file here. This is what call-sites import.
 - **`src/components/*.tsx`** (top level) and **`src/features/**`** — application code. Imports primitives by `@/components/primitives/<Name>`, never from `@/components/ui/\*`.
 
@@ -78,14 +78,14 @@ Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
 2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
-4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes.
+4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. The one exception is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer.
 5. **Add a header** as the first line, with the slug and the date of the copy:
    ```ts
    // beui: collapsible, 2027-01-01
    ```
    A helper names the component it came with.
 6. **Check the tokens.** beui's `theme.json` is not installed, because it sets `--ease-out` and `--success` to other values than ours. If a component needs a token we don't have, add that one to `src/index.css` and to `docs/design-tokens.md`.
-7. **Write the wrapper** in `src/components/primitives/`, as for a shadcn primitive. Sizes, radii and transitions that differ from `docs/design-tokens.md` are corrected here, not in the vendored file.
+7. **Write the wrapper** in `src/components/primitives/`, as for a shadcn primitive. Sizes and radii that differ from `docs/design-tokens.md` are corrected here, not in the vendored file.
 8. **Test what the component promises.** Radix no longer guarantees focus and keyboard behaviour. An overlay needs tests for Escape, outside click and focus return.
 
 Reduced motion needs no code in the wrapper for `animate`, `exit` and `layout` animations. `docs/design-tokens.md` § Motion names the exception.

@@ -1,4 +1,5 @@
 // beui: collapsible, 2027-01-01
+// Changed: SPRING_PANEL, SPRING_LAYOUT and SPRING_MORPH are faster, see docs/ui-primitives.md.
 // Shared motion tokens. Easing curves mirror the CSS custom properties in
 // globals.css; springs are the canonical physics used across components.
 // Strong custom variants - defaults like `ease-in`/`ease-out` feel weak.
@@ -39,16 +40,16 @@ export const SPRING_SWAP = {
 /** Overlay panel entrances - modals and sheets summoned by pointer. */
 export const SPRING_PANEL = {
   type: "spring",
-  stiffness: 420,
-  damping: 40,
+  stiffness: 1075,
+  damping: 64,
   mass: 0.5,
 } as const;
 
 /** Shared-layout glides - pills, indicators and panels morphing between positions. */
 export const SPRING_LAYOUT = {
   type: "spring",
-  stiffness: 360,
-  damping: 32,
+  stiffness: 608,
+  damping: 41.6,
   mass: 0.6,
 } as const;
 
@@ -71,6 +72,6 @@ export const SPRING_GLIDE = {
  * weighted spring, so opening and closing travel the same path. */
 export const SPRING_MORPH = {
   type: "spring",
-  duration: 0.5,
+  duration: 0.35,
   bounce: 0.22,
 } as const;

@@ -266,10 +266,9 @@ different cadence (e.g. slide indicators) opt out explicitly.
   `active:scale-[0.97]` from the table above.
 - **Never animated:** shapes on the canvas and numbers in fields.
 - **A transition takes at most 250ms.** New input interrupts a running one.
-  Three of beui's springs in `src/components/ui/beui/lib/ease.ts` run longer:
-  `SPRING_LAYOUT`, `SPRING_PANEL` and `SPRING_MORPH`. Pass a shorter transition from the
-  wrapper where the component accepts one. Not every component does:
-  `collapsible` sets its own after the props.
+  A spring counts as finished once it stays within 1% of its target. beui's
+  springs in `src/components/ui/beui/lib/ease.ts` are tuned to that limit and
+  tested against it.
 - **A shortcut takes effect at once.** The animation runs alongside and blocks
   nothing.
 - **No sounds.**

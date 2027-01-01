@@ -211,10 +211,16 @@ export default defineConfig([
   },
   {
     // beui overlays bring their own key listeners and some files are longer than our limit.
+    // The other rules are off because upstream code breaks them and we keep it unchanged.
     // See docs/ui-primitives.md, "Vendoring a beui file".
     files: ['src/components/ui/beui/**/*.{ts,tsx}'],
     rules: {
       'max-lines': 'off',
+      '@typescript-eslint/array-type': 'off',
+      '@typescript-eslint/no-confusing-void-expression': 'off',
+      '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/restrict-template-expressions': 'off',
+      'react-hooks/refs': 'off',
       'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
     },
   },
