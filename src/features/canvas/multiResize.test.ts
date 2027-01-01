@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { Hit } from '@/features/canvas/input/events'
 import { selectTool } from '@/features/toolbar/tools/select'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
-import type { Rect } from '@/lib/geometry/rect'
-import { scaleShape } from '@/lib/geometry/scale'
+import { fitShapeToBox } from '@/lib/geometry/fitShapeToBox'
+import { scaleRect } from '@/lib/geometry/rect'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import { bboxOf } from '@/lib/svg/bbox'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -15,7 +15,7 @@ import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { resizeDraftAtom } from '@/test/gestureViews'
 import { countUndoSteps, peekUndo } from '@/test/history'
 import { down, dragStart, drive, up } from '@/test/toolEvents'
-import type { Icon, RectShape } from '@/types/shapes'
+import type { Icon, RectShape, Shape } from '@/types/shapes'
 
 const r1: RectShape = {
   id: 'r1',
@@ -63,9 +63,9 @@ function makeStore(doc: Icon = twoRectDoc) {
 const SE: { hit: Hit } = { hit: { kind: 'handle', position: 'se' } }
 
 function computeMultiDraft(shapes: RectShape[], anchor: Vec2, sx: number, sy: number) {
-  const draft: Record<string, Rect> = {}
+  const draft: Record<string, Shape> = {}
   for (const shape of shapes) {
-    draft[shape.id] = bboxOf(scaleShape(shape, anchor, sx, sy))
+    draft[shape.id] = fitShapeToBox(shape, scaleRect(bboxOf(shape), anchor, sx, sy))
   }
   return draft
 }
@@ -97,8 +97,8 @@ describe('Multi-shape resize', () => {
     const sy = 2
     const draft = computeMultiDraft([r1, r2], anchor, sx, sy)
 
-    expect(draft.r1).toEqual({ x: 2, y: 2, width: 8, height: 8 })
-    expect(draft.r2).toEqual({ x: 18, y: 18, width: 12, height: 12 })
+    expect(bboxOf(draft.r1)).toEqual({ x: 2, y: 2, width: 8, height: 8 })
+    expect(bboxOf(draft.r2)).toEqual({ x: 18, y: 18, width: 12, height: 12 })
   })
 
   it('commits one resizeShapeCommand for all shapes with a single HistoryEntry', () => {

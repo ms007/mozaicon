@@ -22,7 +22,6 @@ Every shape must support these operations:
 | Element tree  | `src/lib/svg/shapeElement.ts`       | Yes      |
 | Bounding box  | `src/lib/svg/bbox/`                 | Yes      |
 | Translate     | `src/lib/geometry/translate.ts`     | Yes      |
-| Scale         | `src/lib/geometry/scale.ts`         | Yes      |
 | Fit to box    | `src/lib/geometry/fitShapeToBox.ts` | Yes      |
 | Properties UI | `src/features/properties/`          | Yes      |
 | Drawing tool  | `src/features/toolbar/tools/`       | Optional |
@@ -122,7 +121,7 @@ export function bboxOf(shape: Shape): Rect {
 }
 ```
 
-### 4. Translate and Scale (for Move and Resize)
+### 4. Translate and Fit to Box (for Move, Resize and the Geometry Fields)
 
 `src/lib/geometry/translate.ts`:
 
@@ -141,9 +140,7 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
 }
 ```
 
-`src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft uses.
-
-`src/lib/geometry/fitShapeToBox.ts` gets the branch that maps the shape from its own bbox to a target box. `setBboxCommand` uses it for the X, Y, W and H fields.
+`src/lib/geometry/fitShapeToBox.ts` gets the branch that maps the shape from its own bbox to a target box. Resize uses it through `computeResizeDraft`, which also passes the axes that are flipped, and `setBboxCommand` uses it for the X, Y, W and H fields ([ADR 0004](./adr/0004-gestures-replace-whole-shapes.md)).
 
 ### 5. Properties UI
 
@@ -167,7 +164,6 @@ At minimum, add:
 - `src/types/shapes.test.ts` — schema validation (valid + invalid inputs)
 - `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
-- `src/lib/geometry/scale.test.ts` — scale around an anchor, flips included
 - `src/lib/geometry/fitShapeToBox.test.ts` — the result has the target bbox, other fields unchanged
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
 - `src/features/canvas/shapePipeline.test.ts` — a fixture and a strict schema; `tsc` fails until both exist

@@ -2,10 +2,12 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
+import type { Rect } from '@/lib/geometry/rect'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
+import { makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps } from '@/test/history'
-import type { Icon } from '@/types/shapes'
+import type { Icon, Shape } from '@/types/shapes'
 
 import { resizeShapeCommand } from './resizeShape'
 
@@ -37,12 +39,16 @@ function makeStore(doc: Icon = docWithRect) {
   return store
 }
 
+function resized(id: string, rect: Rect): Shape {
+  return makeRect({ id, fill: '#000', strokeWidth: 2, ...rect })
+}
+
 describe('resizeShapeCommand', () => {
   it('updates geometry and pushes exactly one HistoryEntry', () => {
     const store = makeStore()
 
     store.set(resizeShapeCommand, {
-      r1: { x: 2, y: 2, width: 16, height: 12 },
+      r1: resized('r1', { x: 2, y: 2, width: 16, height: 12 }),
     })
 
     const shape = store.get(activeIconAtom).shapes[0]
@@ -61,7 +67,7 @@ describe('resizeShapeCommand', () => {
     const store = makeStore()
 
     store.set(resizeShapeCommand, {
-      r1: { x: 0, y: 0, width: 20, height: 20 },
+      r1: resized('r1', { x: 0, y: 0, width: 20, height: 20 }),
     })
 
     const shape = store.get(activeIconAtom).shapes[0]
@@ -72,7 +78,7 @@ describe('resizeShapeCommand', () => {
     const store = makeStore()
 
     store.set(resizeShapeCommand, {
-      r1: { x: 2.001, y: 3.456, width: 16.005, height: 11.994 },
+      r1: resized('r1', { x: 2.001, y: 3.456, width: 16.005, height: 11.994 }),
     })
 
     const shape = store.get(activeIconAtom).shapes[0]
@@ -84,7 +90,7 @@ describe('resizeShapeCommand', () => {
     const before = store.get(activeIconAtom)
 
     store.set(resizeShapeCommand, {
-      r1: { x: 4.001, y: 3.999, width: 8.002, height: 5.998 },
+      r1: resized('r1', { x: 4.001, y: 3.999, width: 8.002, height: 5.998 }),
     })
 
     expect(store.get(activeIconAtom)).toBe(before)
@@ -96,7 +102,7 @@ describe('resizeShapeCommand', () => {
     const before = store.get(activeIconAtom)
 
     store.set(resizeShapeCommand, {
-      r1: { x: 4, y: 4, width: 8, height: 6 },
+      r1: resized('r1', { x: 4, y: 4, width: 8, height: 6 }),
     })
 
     expect(store.get(activeIconAtom)).toBe(before)
@@ -118,7 +124,7 @@ describe('resizeShapeCommand', () => {
     const before = store.get(activeIconAtom)
 
     store.set(resizeShapeCommand, {
-      'nonexistent-id': { x: 0, y: 0, width: 10, height: 10 },
+      'nonexistent-id': resized('nonexistent-id', { x: 0, y: 0, width: 10, height: 10 }),
     })
 
     expect(store.get(activeIconAtom)).toBe(before)
@@ -147,8 +153,8 @@ describe('resizeShapeCommand', () => {
     const store = makeStore(twoShapeDoc)
 
     store.set(resizeShapeCommand, {
-      r1: { x: 2, y: 2, width: 16, height: 12 },
-      r2: { x: 8, y: 8, width: 8, height: 8 },
+      r1: resized('r1', { x: 2, y: 2, width: 16, height: 12 }),
+      r2: resized('r2', { x: 8, y: 8, width: 8, height: 8 }),
     })
 
     const shapes = store.get(activeIconAtom).shapes
@@ -161,8 +167,8 @@ describe('resizeShapeCommand', () => {
     const store = makeStore()
 
     store.set(resizeShapeCommand, {
-      r1: { x: 0, y: 0, width: 20, height: 20 },
-      'ghost-id': { x: 5, y: 5, width: 5, height: 5 },
+      r1: resized('r1', { x: 0, y: 0, width: 20, height: 20 }),
+      'ghost-id': resized('ghost-id', { x: 5, y: 5, width: 5, height: 5 }),
     })
 
     const shapes = store.get(activeIconAtom).shapes
@@ -194,8 +200,8 @@ describe('resizeShapeCommand', () => {
     const before = store.get(activeIconAtom)
 
     store.set(resizeShapeCommand, {
-      r1: { x: 4, y: 4, width: 8, height: 6 },
-      r2: { x: 0, y: 0, width: 12, height: 12 },
+      r1: resized('r1', { x: 4, y: 4, width: 8, height: 6 }),
+      r2: resized('r2', { x: 0, y: 0, width: 12, height: 12 }),
     })
 
     const shapes = store.get(activeIconAtom).shapes

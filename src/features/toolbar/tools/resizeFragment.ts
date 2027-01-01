@@ -38,7 +38,7 @@ export type ResizeState =
 type Out = Transition<ResizeState | Idle>
 type Resizing = Extract<ResizeState, { s: 'resizing' }>
 
-function geometryAt(st: Resizing, at: PointerInfo): Record<string, Rect> {
+function overridesAt(st: Resizing, at: PointerInfo): Record<string, Shape> {
   return computeResizeDraft({
     handle: st.handle,
     start: st.origin.point,
@@ -59,7 +59,9 @@ function isResizeState(state: { s: string }): state is ResizeState {
 }
 
 export function resizeGestureOf(state: { s: string }): ActiveGesture | null {
-  return isResizingState(state) ? { kind: 'resize', rects: geometryAt(state, state.current) } : null
+  return isResizingState(state)
+    ? { kind: 'resize', shapes: overridesAt(state, state.current) }
+    : null
 }
 
 export function resizeCursorOf(state: { s: string }): string | null {
@@ -96,7 +98,7 @@ function reduceResizing(st: Resizing, ev: CanvasEvent): Out {
   return match(ev)
     .with({ type: 'drag' }, (e): Out => to({ ...st, current: pointerInfo(e) }))
     .with({ type: 'key-down' }, { type: 'key-up' }, (e): Out => to(withInvertSnapKey(st, e)))
-    .with({ type: 'up' }, (e): Out => to(IDLE, commit(resizeShapeCommand, geometryAt(st, e))))
+    .with({ type: 'up' }, (e): Out => to(IDLE, commit(resizeShapeCommand, overridesAt(st, e))))
     .with({ type: 'cancel' }, (): Out => to(IDLE))
     .otherwise(() => stay(st))
 }

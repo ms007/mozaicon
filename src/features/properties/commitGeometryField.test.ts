@@ -136,7 +136,9 @@ describe('commitGeometryFieldAtom', () => {
     store.set(beginLiveEditAtom)
 
     store.set(commitGeometryFieldAtom, { field: 'width', value: 20 })
-    store.set(resizeShapeCommand, { r2: { x: 0, y: 0, width: 4, height: 4 } })
+    store.set(resizeShapeCommand, {
+      r2: { ...testDoc.shapes[1], x: 0, y: 0, width: 4, height: 4 },
+    })
 
     expect(store.get(activeIconAtom).shapes).toMatchObject([
       { id: 'r1', width: 20 },

@@ -33,6 +33,17 @@ export function translateRect(rect: Rect, dx: number, dy: number): Rect {
   return { x: rect.x + dx, y: rect.y + dy, width: rect.width, height: rect.height }
 }
 
+export function scaleRect(rect: Rect, anchor: Vec2, sx: number, sy: number): Rect {
+  if (sx === 1 && sy === 1) return rect
+
+  const x = anchor.x + (rect.x - anchor.x) * sx
+  const y = anchor.y + (rect.y - anchor.y) * sy
+  const width = rect.width * Math.abs(sx)
+  const height = rect.height * Math.abs(sy)
+
+  return { x: sx < 0 ? x - width : x, y: sy < 0 ? y - height : y, width, height }
+}
+
 export function rectEqual(a: Rect | null, b: Rect | null): boolean {
   if (a === b) return true
   if (a === null || b === null) return false

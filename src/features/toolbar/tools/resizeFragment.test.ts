@@ -272,14 +272,14 @@ describe('resize: resizeGestureOf', () => {
     expect(resizeGestureOf(tool.state())).toBeNull()
   })
 
-  it('is a resize with the draft rect of each selected shape in resizing', () => {
+  it('is a resize with the Geometry Override of each selected shape in resizing', () => {
     const s = setup(['a', 'b'])
     startResize(s, [40, 40])
     expect(resizeGestureOf(s.tool.state())).toEqual({
       kind: 'resize',
-      rects: {
-        a: { x: 0, y: 0, width: 20, height: 20 },
-        b: { x: 40, y: 40, width: 20, height: 20 },
+      shapes: {
+        a: { ...a, x: 0, y: 0, width: 20, height: 20 },
+        b: { ...b, x: 40, y: 40, width: 20, height: 20 },
       },
     })
   })

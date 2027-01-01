@@ -38,6 +38,10 @@ samplers, and per-gesture mechanics in full.
   `isFrozenAtom` is true. Don't work around the freeze — commit on gesture
   end instead. The freeze follows the gesture, not the busy tool: a press
   below the threshold freezes nothing.
+- **Geometry Overrides are whole shapes** (ADR 0004). The `resize` case
+  carries finished shapes that replace the stored ones, in the preview and in
+  the commit. Never merge a `Rect` into a shape. Only a gesture that freezes
+  may carry them.
 - **New gestures are fragments.** Write the gesture as a fragment of a tool
   (@docs/tools.md) whose case is an existing `ActiveGesture` kind; a new kind
   is added to the union and handled in every registry view.

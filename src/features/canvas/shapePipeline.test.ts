@@ -2,11 +2,14 @@ import { createStore } from 'jotai'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 
+import type { HandlePosition } from '@/features/canvas/resizeGeometry'
 import {
   commitGeometryFieldAtom,
   type GeometryKey,
 } from '@/features/properties/commitGeometryField'
-import type { Rect } from '@/lib/geometry/rect'
+import { quantizeRect } from '@/lib/geometry/quantize'
+import { type Rect, rectFromPoints } from '@/lib/geometry/rect'
+import type { Vec2 } from '@/lib/geometry/vec2'
 import { bboxOf } from '@/lib/svg/bbox'
 import { displayedSelectionBboxAtom, renderedShapeAtom } from '@/store/atoms/gestures/registry'
 import { canUndoAtom } from '@/store/atoms/history'
@@ -51,6 +54,31 @@ const TYPED_VALUES: [GeometryKey, number][] = [
   ['height', 2.75],
 ]
 
+// The direction each handle pulls its edges in, 0 on an axis it leaves alone.
+const HANDLES: Record<HandlePosition, Vec2> = {
+  nw: { x: -1, y: -1 },
+  n: { x: 0, y: -1 },
+  ne: { x: 1, y: -1 },
+  e: { x: 1, y: 0 },
+  se: { x: 1, y: 1 },
+  s: { x: 0, y: 1 },
+  sw: { x: -1, y: 1 },
+  w: { x: -1, y: 0 },
+}
+
+const RESIZES = (Object.keys(HANDLES) as HandlePosition[]).flatMap((handle) =>
+  [true, false].flatMap((snap) =>
+    (['growing', 'across the anchor'] as const).map((way) => ({ handle, snap, way })),
+  ),
+)
+
+// Span between the fixed edge and the dragged edge, worked out without scale factors.
+function draggedSpan(start: number, size: number, dir: number, by: number, snap: boolean) {
+  if (dir === 0) return [start, start + size]
+  const [fixed, dragged] = dir > 0 ? [start, start + size] : [start + size, start]
+  return [fixed, snap ? Math.round(dragged + by) : dragged + by]
+}
+
 function expectShape(shape: Shape | undefined, type: Shape['type'], bbox: Rect) {
   const parsed = STRICT_SCHEMAS[type].safeParse(shape)
   expect(parsed.error, 'matches its schema in strict mode').toBeUndefined()
@@ -61,9 +89,9 @@ describe.each(Object.values(FIXTURES))('shape pipeline: $type', (fixture) => {
   const { id, type } = fixture
   const box = bboxOf(fixture)
 
-  function setup() {
+  function setup({ snap = false } = {}) {
     const store = createStore()
-    store.set(snapToPixelGridAtom, false)
+    store.set(snapToPixelGridAtom, snap)
     store.set(activeIconAtom, makeIcon([fixture]))
     seedSelection(store, [id])
     const stored = () => store.get(activeIconAtom).shapes[0]
@@ -124,6 +152,34 @@ describe.each(Object.values(FIXTURES))('shape pipeline: $type', (fixture) => {
 
     send(keyUp('ArrowRight'))
     expectShape(stored(), type, nudged)
+    expect(countUndoSteps(store)).toBe(1)
+  })
+
+  it.each(RESIZES)('resize by $handle, $way, snap $snap', ({ handle, snap, way }) => {
+    const { store, stored } = setup({ snap })
+    const dir = HANDLES[handle]
+    const distance = (size: number) => (way === 'growing' ? 3.3 : -(size + 4.3))
+    const by = { x: dir.x * distance(box.width), y: dir.y * distance(box.height) }
+    const [x1, x2] = draggedSpan(box.x, box.width, dir.x, by.x, snap)
+    const [y1, y2] = draggedSpan(box.y, box.height, dir.y, by.y, snap)
+    const resized = quantizeRect(rectFromPoints({ x: x1, y: y1 }, { x: x2, y: y2 }))
+
+    const hit = { kind: 'handle', position: handle } as const
+    const end: [number, number] = [5 + by.x, 5 + by.y]
+    const { send } = driveActive(store, 'select')
+    send(down([5, 5], { hit }), dragStart([5, 5], [6, 6], { hit }), drag(end))
+
+    const rendered = store.get(renderedShapeAtom(id))
+    expectShape(rendered?.shape, type, resized)
+    expect(rendered?.offset).toBeNull()
+    // The union of boxes is not rounded, so it may drift in the last float digits.
+    const displayed = store.get(displayedSelectionBboxAtom)
+    expect(displayed && quantizeRect(displayed)).toEqual(resized)
+    expect(stored()).toBe(fixture)
+
+    send(up(end, { wasDrag: true }))
+    expectShape(stored(), type, resized)
+    expect(stored()).toEqual(rendered?.shape)
     expect(countUndoSteps(store)).toBe(1)
   })
 

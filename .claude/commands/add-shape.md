@@ -27,10 +27,10 @@ Implement the new shape type following every step of the walkthrough in `docs/sh
 2. Element-tree branch in `src/lib/svg/shapeElement.ts` (`shapeToElement`); add a `src/lib/svg/<name>Element.ts` seam if rendering needs branching (as `rect` does)
 3. Bounding box handler in `src/lib/svg/bbox/` (add a `.with({ type: … })` branch to `bboxOf` in `index.ts` + a per-shape file)
 4. Translate handler in `src/lib/geometry/translate.ts`
-5. Scale handler in `src/lib/geometry/scale.ts`
+5. Fit-to-box handler in `src/lib/geometry/fitShapeToBox.ts` (used by resize and the geometry fields)
 6. Properties UI in `src/features/properties/` (follow the existing flat Section + Control + `preview*`/`commit*` pattern, e.g. `CornersSection.tsx`)
 7. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) with its `ToolId` added to `tools/types.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. Its `draw` and `nudge` gestures reach the canvas through `gesture(state, read)` and the _Active Gesture_; no registry or store file changes. The `Tool` contract (reducer, transitions, cursor, threshold) → `docs/tools.md`; the factory config → `docs/shapes.md` § Drawing Tools.
-8. Tests for: schema validation (`src/types/shapes.test.ts`), bbox correctness (`src/lib/svg/bbox/`), translate + scale invariants (`src/lib/geometry/`), element-tree output (`src/lib/svg/shapeElement.test.ts`)
+8. Tests for: schema validation (`src/types/shapes.test.ts`), bbox correctness (`src/lib/svg/bbox/`), translate + fit-to-box invariants (`src/lib/geometry/`), element-tree output (`src/lib/svg/shapeElement.test.ts`)
 
 ## Rules
 

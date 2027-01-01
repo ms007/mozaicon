@@ -11,6 +11,7 @@ import { makeMarqueeDraft, seedMarquee } from './marquee'
 import { seedMove } from './move'
 import { seedNudge } from './nudge'
 import { seedResize } from './resize'
+import { makeRect } from './shapes'
 
 describe('gesture fixtures: the seed is the active gesture', () => {
   it('seedMove', () => {
@@ -34,9 +35,12 @@ describe('gesture fixtures: the seed is the active gesture', () => {
 
   it('seedResize', () => {
     const store = createStore()
-    const rects = { a: { x: 0, y: 0, width: 8, height: 6 } }
-    seedResize(store, rects)
-    expect(store.get(activeGestureAtom)).toEqual({ kind: 'resize', rects })
+    const rect = { x: 0, y: 0, width: 8, height: 6 }
+    seedResize(store, { a: rect })
+    expect(store.get(activeGestureAtom)).toEqual({
+      kind: 'resize',
+      shapes: { a: makeRect({ id: 'a', ...rect }) },
+    })
   })
 
   it('seedDraw', () => {

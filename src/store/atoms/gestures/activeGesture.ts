@@ -18,7 +18,7 @@ export type TranslationDraft = {
 export type ActiveGesture =
   | { kind: 'move'; draft: TranslationDraft }
   | { kind: 'nudge'; draft: TranslationDraft }
-  | { kind: 'resize'; rects: Record<string, Rect> }
+  | { kind: 'resize'; shapes: Record<string, Shape> }
   | { kind: 'draw'; shape: Shape }
   | { kind: 'marquee'; rect: Rect; previewIds: readonly string[]; additive: boolean }
 
