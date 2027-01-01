@@ -31,15 +31,13 @@ export function ToolPalette({
   return (
     <ToggleGroup
       type="single"
+      spacing={0.5}
       value={value ?? ''}
       onValueChange={(next) => {
         if (next) onChange(next)
       }}
       aria-label={ariaLabel}
-      className={cn(
-        'bg-card border-border flex w-12 flex-col gap-0.5 rounded-lg border p-1.5',
-        className,
-      )}
+      className={cn('bg-card border-border flex gap-0.5 rounded-full border p-1.5', className)}
     >
       {options.map((option) => (
         <Tooltip key={option.value}>
@@ -52,7 +50,7 @@ export function ToolPalette({
                 value={option.value}
                 aria-label={option.label}
                 className={cn(
-                  'text-muted-foreground size-9 cursor-pointer rounded-md bg-transparent',
+                  'text-muted-foreground size-9 cursor-pointer rounded-full bg-transparent',
                   'hover:bg-accent hover:text-foreground',
                   'data-[state=on]:bg-primary-muted data-[state=on]:text-primary-subtle',
                   'active:scale-[0.97]',
@@ -63,7 +61,7 @@ export function ToolPalette({
               </ToggleGroupItem>
             </div>
           </TooltipTrigger>
-          <TooltipContent side="right">
+          <TooltipContent side="top">
             {option.label}
             {option.shortcut ? ` (${option.shortcut})` : null}
           </TooltipContent>

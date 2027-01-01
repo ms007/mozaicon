@@ -4,7 +4,7 @@ import { Wordmark } from '@/components/Wordmark'
 
 export function TopBar() {
   return (
-    <header className="bg-sidebar text-sidebar-foreground border-sidebar-border flex h-12 shrink-0 items-center gap-2 border-b px-3">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-12 items-center gap-2 px-3 *:pointer-events-auto">
       <Wordmark height={20} className="text-foreground" />
       {/* Bespoke off-token gradient flourish — intentionally not a DS Badge variant. */}
       <Badge

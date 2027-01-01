@@ -154,6 +154,8 @@ The date is the day of the fork, ISO format (e.g. `2026-04-23`). The header is a
 
 Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). The tripwire header is right at the top of the file, and the fork collapses the shadcn variant/size surface onto the DS vocabulary — shadcn `default` → our `primary` (loud export action), shadcn `outline` → our `default` (quiet chrome), `secondary`/`link` removed, `ghost`/`destructive` kept, plus a `pressed` prop that surfaces toggle state via `aria-pressed` so DS pressed-state styling keys off the DOM attribute.
 
+A beui component can be forked too, when its behaviour has to change. [`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the example. Its header names the beui slug and the date, and the original is not kept in `ui/beui/`.
+
 ## CSS Tokens vs Wrappers
 
 Two separate concerns with a clean boundary:

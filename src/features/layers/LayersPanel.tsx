@@ -11,6 +11,7 @@ import { useAtomValue, useStore } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
 
 import { PanelSection } from '@/components/PanelSection'
+import { Layers } from '@/icons'
 import { layerIdsAtom } from '@/store/atoms/layers'
 import { shapeAtom } from '@/store/atoms/project'
 import { selectedIdsAtom } from '@/store/atoms/selection'
@@ -94,7 +95,7 @@ export function LayersPanel() {
   }, [])
 
   return (
-    <PanelSection title="Layers" className="min-h-0 flex-1" divided>
+    <PanelSection id="layers" title="Layers" icon={<Layers />} summary={ids.length} divided>
       {ids.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center text-sm">No layers yet</p>
       ) : (
@@ -107,11 +108,7 @@ export function LayersPanel() {
           onDragCancel={handleDragCancel}
         >
           <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-            <div
-              className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
-              role="listbox"
-              aria-label="Layer list"
-            >
+            <div className="flex flex-col gap-0.5" role="listbox" aria-label="Layer list">
               {ids.map((id, index) => {
                 const dropEdge =
                   dropIndicatorIndex === index

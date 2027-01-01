@@ -24,6 +24,7 @@ import { MIXED } from '@/store/atoms/selection-geometry'
 import { setCornerStyleCommand } from '@/store/commands/setCornerStyle'
 import { setSmoothingCommand } from '@/store/commands/setSmoothing'
 
+import { formatSummary } from './formatSummary'
 import { PropertyRow } from './PropertyRow'
 import { RadiusField } from './RadiusField'
 import { SmoothingField } from './SmoothingField'
@@ -87,7 +88,13 @@ export function CornersSection() {
   const showSmoothing = radiusGated && cornerStyle === 'smooth'
 
   return (
-    <PanelSection title="Corners" divided>
+    <PanelSection
+      id="corners"
+      title="Corners"
+      icon={<CornersAll />}
+      summary={formatSummary([uniformValue(radii)], { unit: 'px' })}
+      divided
+    >
       {expanded ? (
         <PropertyRow
           gutter={

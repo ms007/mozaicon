@@ -32,7 +32,11 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Snap to Pixel Grid** — The session-local setting under which pointer gestures place shapes on the integer positions the _Pixel Grid_ draws. On by default. Moving aligns the top-left corner of the moved shapes' shared _Bbox_, so a shape off the grid lands on it. Boundary: the _Pixel Grid_ only shows the positions; toggling the setting changes no shape and is not a _History Entry_.
 
-**Canvas Settings Bar** — The bar at the top left of the main area holding settings for working on the canvas, such as _Snap to Pixel Grid_ and the _Design Grid_. Boundary: the toolbar chooses the tool, the properties panel edits the selected shapes; the bar does neither.
+**Island** — One of the two floating panels at the sides of the window. The left one holds the sections Icons and Layers, the right one Position, Layout, Corners, Fill, Stroke and Export. Each section folds on its own and then shows its value in the title row. An island shrinks to a _Strip_ with the button in its title row; `.` toggles both. Which sections are folded and which islands are shrunk survives a reload and is not a _History Entry_. Boundary: the toolbar and the _Canvas Settings Bar_ float too, but are bars, not islands. _Avoid_: "sidebar". See [`canvas-chrome.md`](./canvas-chrome.md) § Islands.
+
+**Strip** — A shrunk _Island_: 44px wide, with one icon per section. It is the same element, not a second one. A click on an icon opens the island and that section, and highlights the section for a moment.
+
+**Canvas Settings Bar** — The bar centred at the top of the window, in the row of the top bar, holding settings for working on the canvas, such as _Snap to Pixel Grid_ and the _Design Grid_. Boundary: the toolbar chooses the tool, the right _Island_ edits the selected shapes; the bar does neither.
 
 ## Rendering
 

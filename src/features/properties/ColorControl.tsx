@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ColorPicker } from '@/components/ColorPicker'
 import { Divider } from '@/components/Divider'
 import { Button } from '@/components/primitives/Button'
+import { useEnclosingCollapsible } from '@/components/primitives/Collapsible'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/primitives/Popover'
 import { Swatch } from '@/components/Swatch'
 import { SwatchInput } from '@/components/SwatchInput'
@@ -104,6 +105,11 @@ export function ColorControl({
     setOpen(false)
   }, [clearPreview, commitColor, workingColor])
 
+  // The picker is rendered outside the section, so folding does not hide it.
+  const section = useEnclosingCollapsible(() => {
+    if (open) commitAndClose()
+  })
+
   const revertAndClose = useCallback(() => {
     clearPreview()
     setOpen(false)
@@ -177,6 +183,11 @@ export function ColorControl({
           e.preventDefault()
           e.stopPropagation()
           revertAndClose()
+        }}
+        onCloseAutoFocus={(e) => {
+          if (section?.open !== false) return
+          e.preventDefault()
+          section.triggerRef.current?.focus()
         }}
         onInteractOutside={() => {
           commitAndClose()

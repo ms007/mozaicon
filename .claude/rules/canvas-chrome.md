@@ -28,5 +28,5 @@ Read @docs/canvas-chrome.md before adding chrome around or inside the canvas.
   can exclude it. See
   @docs/canvas-chrome.md § Design Grid.
 - **Canvas settings live outside the Artboard.** The Canvas Settings Bar
-  floats at the top left of the main area, so a press on it is never a
+  floats at the top centre of the window, so a press on it is never a
   canvas press. See @docs/canvas-chrome.md § Canvas Settings Bar.

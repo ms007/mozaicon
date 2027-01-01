@@ -25,6 +25,8 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   `Shift+G` doesn't toggle there. `Shift+K` (show the Design Grid) is
   `canvas.toggleDesignGrid`, matched on `k` or `KeyK`, never in editable
   fields; no tool captures `K`, so it also toggles during a gesture.
+  `.` (shrink or open both islands) is `islands.toggleAll` in
+  `src/features/islands/bindings.ts`, never in editable fields.
 - **Tools get the physical key code.** `KeyInput` carries `code`
   (`KeyboardEvent.code`) next to `key`; match a letter on either, as
   bindings do, since macOS's Option turns it into another character.

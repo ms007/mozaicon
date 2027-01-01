@@ -2,6 +2,7 @@ import { useAtom, useAtomValue, useStore } from 'jotai'
 
 import { PanelSection } from '@/components/PanelSection'
 import { Button } from '@/components/primitives/Button'
+import { Download } from '@/icons'
 import { allExportDisabledAtom, type ExportTarget, exportTargetAtom } from '@/store/atoms/export'
 import { activeIconAtom } from '@/store/atoms/project'
 
@@ -26,7 +27,13 @@ export function ExportSection() {
   }
 
   return (
-    <PanelSection title="Export" divided>
+    <PanelSection
+      id="export"
+      title="Export"
+      icon={<Download />}
+      summary={TARGETS.find(({ id }) => id === stickyTarget)?.label}
+      divided
+    >
       <div className="grid grid-cols-5 gap-1.5">
         {TARGETS.map(({ id, label }) => {
           const variant = !allDisabled && stickyTarget === id ? 'primary' : 'default'

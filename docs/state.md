@@ -293,3 +293,7 @@ The atom is channel-neutral by design: every `ColorControl` instance receives it
 ### Theme
 
 `themeAtom` (`src/store/atoms/theme.ts`) holds the choice of the theme switch: `'light'`, `'dark'` or `'system'`, which is the default. It is UI state with the rules of the two settings above, except that it is persisted: `atomWithStorage` keeps it in `localStorage` under `mozaicon:theme`, and an unknown stored value counts as `'system'`. The atom reads the storage when it mounts. `followTheme` (`src/store/followTheme.ts`) turns the choice into the `dark` class on `<html>`; see [`design-tokens.md`](./design-tokens.md) § Theme Mechanics.
+
+### Islands
+
+`src/store/atoms/islands.ts` holds two persisted lists: `foldedSectionsAtom` (`mozaicon:folded-sections`) with the ids of the folded sections, and `shrunkIslandsAtom` (`mozaicon:shrunk-islands`) with the islands shown as a strip. Both are empty by default. They are UI state with the rules of the theme: not in the Project, no command, no _History Entry_, and an unknown stored value counts as empty. Unlike the theme they read the storage when the atom is created (`getOnInit`), so the first render already has the stored state and nothing animates on load. Components change them through `toggleSectionAtom`, `toggleIslandAtom`, `toggleAllIslandsAtom` and `openSectionAtom`. See [`canvas-chrome.md`](./canvas-chrome.md) § Islands.

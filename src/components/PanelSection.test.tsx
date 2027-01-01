@@ -1,65 +1,143 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  foldedSectionsAtom,
+  shrunkIslandsAtom,
+  toggleIslandAtom,
+  toggleSectionAtom,
+} from '@/store/atoms/islands'
+import { renderWithStore, type TestStore } from '@/test/renderWithStore'
 
 import { PanelSection } from './PanelSection'
 
+beforeEach(() => {
+  localStorage.clear()
+})
+
+function renderSection(seed?: (store: TestStore) => void) {
+  return renderWithStore(
+    <PanelSection
+      id="layout"
+      title="Layout"
+      icon={<svg />}
+      summary="9 × 7"
+      headerAction={<button>Add</button>}
+    >
+      <input aria-label="Width" />
+    </PanelSection>,
+    (store) => {
+      store.set(foldedSectionsAtom, [])
+      store.set(shrunkIslandsAtom, [])
+      seed?.(store)
+    },
+  )
+}
+
+const title = () => screen.getByRole('button', { name: 'Layout' })
+const body = () => document.getElementById(title().getAttribute('aria-controls') ?? '')
+
 describe('PanelSection', () => {
-  it('renders a section with the title as an h2', () => {
-    render(<PanelSection title="Position">content</PanelSection>)
-    const heading = screen.getByRole('heading', { level: 2, name: 'Position' })
-    expect(heading).toBeInTheDocument()
+  it('has the title as an h2 and its content below', () => {
+    renderSection()
+    expect(screen.getByRole('heading', { level: 2, name: 'Layout' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Width' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
   })
 
-  it('renders children below the heading', () => {
-    render(
-      <PanelSection title="Layout">
-        <span data-testid="child">inner</span>
-      </PanelSection>,
-    )
-    expect(screen.getByTestId('child')).toBeInTheDocument()
-    expect(screen.getByTestId('child').closest('section')).toBeInTheDocument()
+  it('folds and opens with a click on the title', async () => {
+    renderSection()
+    expect(title()).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(title())
+    expect(title()).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(title())
+    expect(title()).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('applies DS heading classes to the h2', () => {
-    render(<PanelSection title="Test">content</PanelSection>)
-    const heading = screen.getByRole('heading', { level: 2 })
-    expect(heading.className).toContain('text-xs')
-    expect(heading.className).toContain('uppercase')
-    expect(heading.className).toContain('text-muted-foreground')
+  it.each(['{Enter}', ' '])('folds from the keyboard with "%s"', async (key) => {
+    renderSection()
+    await userEvent.tab()
+    expect(title()).toHaveFocus()
+
+    await userEvent.keyboard(key)
+    expect(title()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('wraps content in a section element', () => {
-    const { container } = render(<PanelSection title="Wrap">content</PanelSection>)
-    expect(container.querySelector('section')).toBeInTheDocument()
+  it('shows the summary only while folded', async () => {
+    renderSection()
+    expect(screen.queryByText('9 × 7')).not.toBeInTheDocument()
+
+    await userEvent.click(title())
+    expect(screen.getByText('9 × 7')).toBeInTheDocument()
+    expect(title()).toHaveAccessibleDescription('9 × 7')
   })
 
-  it('renders headerAction when provided', () => {
-    render(
-      <PanelSection title="Icons" headerAction={<button data-testid="add-btn">+</button>}>
-        content
-      </PanelSection>,
-    )
-    expect(screen.getByTestId('add-btn')).toBeInTheDocument()
+  it('takes the controls of a folded section out of reach', () => {
+    renderSection((store) => {
+      store.set(toggleSectionAtom, 'layout')
+    })
+    expect(body()).toHaveAttribute('inert')
+    expect(screen.queryByRole('textbox', { name: 'Width' })).not.toBeInTheDocument()
   })
 
-  it('places headerAction on the 28px gutter column', () => {
-    render(
-      <PanelSection title="Test" headerAction={<button data-testid="action">x</button>}>
-        content
-      </PanelSection>,
-    )
-    const action = screen.getByTestId('action')
-    const gutterCell = action.closest('.col-start-2')
-    expect(gutterCell).toBeInTheDocument()
+  it('moves the focus to the title when a focused control folds away', () => {
+    const { store } = renderSection()
+    screen.getByRole('textbox', { name: 'Width' }).focus()
+
+    act(() => {
+      store.set(toggleIslandAtom, 'right')
+    })
+    expect(title()).toHaveFocus()
   })
 
-  it('uses a grid header matching PropertyRow column layout', () => {
-    const { container } = render(
-      <PanelSection title="Test" headerAction={<button>x</button>}>
-        content
-      </PanelSection>,
-    )
-    const header = container.querySelector('section > div')
-    expect(header).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr) 28px' })
+  describe('in the strip', () => {
+    const shrink = (store: TestStore) => {
+      store.set(toggleIslandAtom, 'right')
+    }
+
+    it('is folded, and its action is out of reach', () => {
+      renderSection(shrink)
+      expect(title()).toHaveAttribute('aria-expanded', 'false')
+      expect(body()).toHaveAttribute('inert')
+      expect(screen.getByText('Add').closest('[inert]')).not.toBeNull()
+    })
+
+    it('opens the island and the section and highlights it for a moment', () => {
+      vi.useFakeTimers()
+      try {
+        const { store, container } = renderSection((s) => {
+          shrink(s)
+          s.set(toggleSectionAtom, 'layout')
+        })
+        const section = container.querySelector('section')
+
+        fireEvent.click(title())
+
+        expect(store.get(shrunkIslandsAtom)).toEqual([])
+        expect(title()).toHaveAttribute('aria-expanded', 'true')
+        expect(section).toHaveAttribute('data-highlighted')
+        act(() => {
+          vi.advanceTimersByTime(2000)
+        })
+        expect(section).not.toHaveAttribute('data-highlighted')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  it('stays folded when its island comes back from the strip', () => {
+    const { store } = renderSection((s) => {
+      s.set(toggleSectionAtom, 'layout')
+      s.set(toggleIslandAtom, 'right')
+    })
+    act(() => {
+      store.set(toggleIslandAtom, 'right')
+    })
+    expect(title()).toHaveAttribute('aria-expanded', 'false')
+    expect(within(title()).getByText('9 × 7')).toBeInTheDocument()
   })
 })

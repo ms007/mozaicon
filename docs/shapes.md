@@ -186,7 +186,7 @@ const fitAxis = (v: number, from: number, size: number, to: number, toSize: numb
 
 There are no per-shape editor components. `src/features/properties/PropertiesPanel.tsx` renders flat sections (`CornersSection`, `FillSection`, `StrokeSection`), each reading a derived selection atom and returning `null` when the selection holds no shape it applies to (`CornersSection` checks `hasRects` from `selectionCornerRadiiAtom`). Follow the same pattern for type-specific properties of the new shape:
 
-- **Section** — `src/features/properties/<Name>Section.tsx`, wrapped in `PanelSection`, rendered from `PropertiesPanel.tsx`. It reads a derived atom over `selectedShapesAtom` (e.g. `src/store/atoms/selection-corner-radii.ts`) that filters by `shape.type` and reports `MIXED` across a multi-selection.
+- **Section** — `src/features/properties/<Name>Section.tsx`, wrapped in `PanelSection` with an `icon`, a `summary` for the folded state and a new id in `src/types/islands.ts`, rendered from `PropertiesPanel.tsx`. It reads a derived atom over `selectedShapesAtom` (e.g. `src/store/atoms/selection-corner-radii.ts`) that filters by `shape.type` and reports `MIXED` across a multi-selection.
 - **Control** — a field component per value (`RadiusField.tsx`, `StrokeWidthField.tsx`) built from `NumberInput` (`src/components/NumberInput.tsx`) or `ColorControl.tsx`.
 - **`commit*`** — a write-only atom (`commitCornerRadiusField.ts`, `commitFillColor.ts`) that dispatches the undoable command. Commands go through `createCommand`, see [`commands.md`](./commands.md).
 - **`preview*`** — only for live previews, a write-only atom that writes the Paint Preview draft (`previewFillColor.ts`); number scrubbing uses `beginLiveEditAtom` instead.
