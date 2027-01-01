@@ -158,12 +158,12 @@ One knob retints the whole app:
 
 Derived scale (exposed under Tailwind):
 
-| Tailwind     | CSS var       | Formula          | Pixels | Use                                                                                      |
-| ------------ | ------------- | ---------------- | ------ | ---------------------------------------------------------------------------------------- |
-| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.                                                        |
-| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | Tags and badges, and 28px (`h-7`) controls that have not moved yet, such as `Segmented`. |
-| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**.                                                                       |
-| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                                                                |
+| Tailwind     | CSS var       | Formula          | Pixels | Use                                                    |
+| ------------ | ------------- | ---------------- | ------ | ------------------------------------------------------ |
+| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.                      |
+| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | Tags and badges, and controls that have not moved yet. |
+| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**.                                     |
+| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                              |
 
 ### Radii of the beui look
 
@@ -184,10 +184,10 @@ Both classes are Tailwind defaults and don't depend on `--radius`.
 | Export buttons          | 40px   | `h-10`   |
 
 Controls that have not moved to the beui look yet keep their current
-height, mostly 28px (`h-7`). `Button` has moved: `default` and `icon` are 32px,
+height. `Button` has moved: `default` and `icon` are 32px,
 `lg` is 40px. The text fields have moved: `Input`, `NumberInput`, `SwatchInput`,
 the rename field of `EditableLabel` and the fields of the color picker are 32px.
-`Slider` has moved and is 32px.
+`Slider` and `Segmented` have moved and are 32px. The tool buttons are 36px.
 The layer and icon rows are 32px and `rounded-full` too, so the rename field fits.
 The close button of the color picker stays at 24px (`icon-sm`).
 
@@ -298,7 +298,7 @@ different cadence (e.g. slide indicators) opt out explicitly.
 | ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Curve            | `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` | Bound to `--default-transition-timing-function` and to Tailwind's `ease-out` utility.         |
 | Default duration | `120ms`                                      | Bound to `--default-transition-duration`. Hover, focus, pressed, and color/border swaps.      |
-| Pill slide       | `duration-200`                               | Segmented-control indicator, tab underlines — opt out of the default with explicit class.     |
+| Pill slide       | `duration-200`                               | Marker of `ToggleGroup` (toolbar, `Segmented`) — opt out of the default with explicit class.  |
 | Press feedback   | `active:scale-[0.97]`                        | Tactile compress on `:active`. Snaps instantly — `transition-colors` doesn't cover transform. |
 | Reduced motion   | `@media (prefers-reduced-motion: reduce)`    | Global base-layer rule collapses animations and transitions to ~0.                            |
 

@@ -98,15 +98,15 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 Use when the shadcn component's default API is exactly what the app needs. The wrapper is a named re-export — nothing more.
 
-Live example: [`src/components/primitives/ToggleGroup.tsx`](../src/components/primitives/ToggleGroup.tsx)
+Live example: [`src/components/primitives/Tooltip.tsx`](../src/components/primitives/Tooltip.tsx)
 
 ```tsx
-// Pass-through wrapper for the shadcn ToggleGroup primitive (Pattern 1 — see
+// Pass-through wrapper for the shadcn Tooltip primitive (Pattern 1 — see
 // docs/ui-primitives.md). No behavior added; DS tokens in index.css retint it.
 //
 // Named re-exports (not `export *`) so react-refresh can statically see what
 // leaves this module.
-export { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 ```
 
 Why named re-exports: `export *` breaks the react-refresh boundary because the bundler can't statically enumerate what's leaving the module. List exports explicitly.
@@ -152,6 +152,8 @@ A beui component can be forked too, when its behaviour has to change. [`src/comp
 ### When no pattern fits
 
 [`src/components/primitives/Input.tsx`](../src/components/primitives/Input.tsx) wraps and forks nothing. beui's `input` is 44px high and made for forms, so we take only its form and write the code ourselves. Its look is described in `docs/design-tokens.md` § Text fields.
+
+[`src/components/primitives/ToggleGroup.tsx`](../src/components/primitives/ToggleGroup.tsx) is our own too, because beui has no counterpart. `Segmented` and `ToolPalette` use it. It keeps the roles and keys of the Radix group it replaced: a `group` of `radio` items with one tab stop, where the arrows, Home and End move the focus and Space or Enter activates. A click on the active item changes nothing. `values` lists the items in the order they are rendered. The group needs it for the tab stop and for the position of the marker. All items have the same width, so the marker needs no measuring.
 
 ## CSS Tokens vs Wrappers
 

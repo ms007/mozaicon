@@ -32,8 +32,7 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
 
 ## Defaults to know
 
-- **Radii:** compact controls that have not moved to beui, such as the 28px (`h-7`)
-  `Segmented`, use `rounded-md` (4px). Cards and panels use `rounded-lg` (6px). `rounded-xl` (10px)
+- **Radii:** compact controls that have not moved to beui use `rounded-md` (4px). Cards and panels use `rounded-lg` (6px). `rounded-xl` (10px)
   is for the Artboard / stage surface — don't use it elsewhere. See the Radii
   table in `docs/design-tokens.md`.
 - **beui look:** a component that moves to beui uses `rounded-full` and 32px
