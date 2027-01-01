@@ -6,6 +6,7 @@ import { DRAG_THRESHOLD_PX } from '@/lib/geometry/distance'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import type { StyleDefaults } from '@/store/atoms/style-defaults'
 import type { AddShapePayload } from '@/store/commands/addShape'
+import type { DistributiveOmit } from '@/types/distributiveOmit'
 
 import { fragmentsCaptureKey } from './capturesKey'
 import { DRAW_IDLE, drawGestureOf, type DrawState, reduceDraw } from './drawFragment'
@@ -18,7 +19,7 @@ export type DragToolConfig<G> = {
   toolId: ToolId
   geometryFromDrag: (start: Vec2, end: Vec2, modifiers: Modifiers) => G
   clickFallbackGeometry: (point: Vec2) => G
-  buildShape: (geometry: G, styles: StyleDefaults) => Omit<AddShapePayload, 'id'>
+  buildShape: (geometry: G, styles: StyleDefaults) => DistributiveOmit<AddShapePayload, 'id'>
 }
 
 export type DragToolState = DrawState | NudgeState

@@ -23,6 +23,8 @@ Every shape must support these operations:
 | Bounding box  | `src/lib/svg/bbox/`                 | Yes      |
 | Translate     | `src/lib/geometry/translate.ts`     | Yes      |
 | Fit to box    | `src/lib/geometry/fitShapeToBox.ts` | Yes      |
+| Quantize      | `src/lib/geometry/quantize.ts`      | Yes      |
+| Materialize   | `src/store/commands/addShape.ts`    | Yes      |
 | Properties UI | `src/features/properties/`          | Yes      |
 | Drawing tool  | `src/features/toolbar/tools/`       | Optional |
 
@@ -142,7 +144,13 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
 
 `src/lib/geometry/fitShapeToBox.ts` gets the branch that maps the shape from its own bbox to a target box. Resize uses it through `computeResizeDraft`, which also passes the axes that are flipped, and `setBboxCommand` uses it for the X, Y, W and H fields ([ADR 0004](./adr/0004-gestures-replace-whole-shapes.md)).
 
-### 5. Properties UI
+### 5. Quantize and Materialize (Rounding and Creation)
+
+`src/lib/geometry/quantize.ts` gets an exported `quantizePolygonShape(polygon): PolygonShape` that rounds the geometry to 0.01, and `quantizeShape` dispatches to it. The typed function exists for callers that read member fields after rounding.
+
+`src/store/commands/addShape.ts` gets a default name in `DEFAULT_SHAPE_NAMES` and a branch in `materializeShape`, which turns an `AddShapePayload` into a finished shape. A branch fills the defaults first, because the quantize functions take a complete shape, then rounds. The rect branch also clamps given `corners` against the rounded size. `AddShapePayload` gains the new member by itself, with `id`, `name`, `visible` and `locked` optional. A type-specific optional field needs its own case in `PayloadOf`.
+
+### 6. Properties UI
 
 There are no per-shape editor components. `src/features/properties/PropertiesPanel.tsx` renders flat sections (`CornersSection`, `FillSection`, `StrokeSection`), each reading a derived selection atom and returning `null` when the selection holds no shape it applies to (`CornersSection` checks `hasRects` from `selectionCornerRadiiAtom`). Follow the same pattern for type-specific properties of the new shape:
 
@@ -153,11 +161,11 @@ There are no per-shape editor components. `src/features/properties/PropertiesPan
 
 `CornersSection.tsx` is the reference.
 
-### 6. (Optional) Drawing Tool
+### 7. (Optional) Drawing Tool
 
 If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. Add the new id to `ToolId` (`src/features/toolbar/tools/types.ts`). Its `draw` and `nudge` gestures reach the canvas through the _Active Gesture_; no registry or adapter file changes. The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
 
-### 7. Tests
+### 8. Tests
 
 At minimum, add:
 
@@ -165,10 +173,12 @@ At minimum, add:
 - `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
 - `src/lib/geometry/fitShapeToBox.test.ts` — the result has the target bbox, other fields unchanged
+- `src/lib/geometry/quantize.test.ts` — geometry rounded, other fields unchanged
+- `src/store/commands/addShape.test.ts` — defaults and rounding of a created shape
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
 - `src/features/canvas/shapePipeline.test.ts` — a fixture and a strict schema; `tsc` fails until both exist
 
-### 8. Verify
+### 9. Verify
 
 ```bash
 pnpm check

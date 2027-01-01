@@ -66,6 +66,35 @@ describe('addShapeCommand', () => {
     })
   })
 
+  it('rounds the geometry and fills default corners', () => {
+    const store = makeStore()
+
+    store.set(addShapeCommand, { type: 'rect', x: 1.234, y: 5.678, width: 9.005, height: 2.001 })
+
+    expect(store.get(activeIconAtom).shapes[0]).toMatchObject({
+      x: 1.23,
+      y: 5.68,
+      width: 9.01,
+      height: 2,
+      corners: DEFAULT_CORNERS,
+    })
+  })
+
+  it('clamps corners against the rounded size', () => {
+    const store = makeStore()
+
+    store.set(addShapeCommand, {
+      type: 'rect',
+      x: 0,
+      y: 0,
+      width: 10.004,
+      height: 20,
+      corners: { radii: [999, 1, 0, 0], style: 'rounded', smoothing: 0 },
+    })
+
+    expect(store.get(activeIconAtom).shapes[0].corners.radii).toEqual([5, 1, 0, 0])
+  })
+
   it('assigns a unique id to each dispatched shape', () => {
     const store = makeStore()
 

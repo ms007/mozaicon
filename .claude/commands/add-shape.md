@@ -28,15 +28,16 @@ Implement the new shape type following every step of the walkthrough in `docs/sh
 3. Bounding box handler in `src/lib/svg/bbox/` (add a `.with({ type: … })` branch to `bboxOf` in `index.ts` + a per-shape file)
 4. Translate handler in `src/lib/geometry/translate.ts`
 5. Fit-to-box handler in `src/lib/geometry/fitShapeToBox.ts` (used by resize and the geometry fields)
-6. Properties UI in `src/features/properties/` (follow the existing flat Section + Control + `preview*`/`commit*` pattern, e.g. `CornersSection.tsx`)
-7. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) with its `ToolId` added to `tools/types.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. Its `draw` and `nudge` gestures reach the canvas through `gesture(state, read)` and the _Active Gesture_; no registry or store file changes. The `Tool` contract (reducer, transitions, cursor, threshold) → `docs/tools.md`; the factory config → `docs/shapes.md` § Drawing Tools.
-8. Tests for: schema validation (`src/types/shapes.test.ts`), bbox correctness (`src/lib/svg/bbox/`), translate + fit-to-box invariants (`src/lib/geometry/`), element-tree output (`src/lib/svg/shapeElement.test.ts`)
+6. Quantize handler in `src/lib/geometry/quantize.ts`, plus a default name and a `materializeShape` branch in `src/store/commands/addShape.ts`
+7. Properties UI in `src/features/properties/` (follow the existing flat Section + Control + `preview*`/`commit*` pattern, e.g. `CornersSection.tsx`)
+8. Drawing tool in `src/features/toolbar/tools/<name>.ts`, registered in `TOOL_REGISTRY` (`src/features/toolbar/registry.tsx`) with its `ToolId` added to `tools/types.ts` (only if user-drawable — ask me if unsure). For press-drag-release shapes use the `createDragTool` factory (`src/features/toolbar/tools/createDragTool.ts`); see `rect.ts` as the reference consumer. Its `draw` and `nudge` gestures reach the canvas through `gesture(state, read)` and the _Active Gesture_; no registry or store file changes. The `Tool` contract (reducer, transitions, cursor, threshold) → `docs/tools.md`; the factory config → `docs/shapes.md` § Drawing Tools.
+9. Tests for: schema validation (`src/types/shapes.test.ts`), bbox correctness (`src/lib/svg/bbox/`), translate + fit-to-box + quantize invariants (`src/lib/geometry/`), creation defaults (`src/store/commands/addShape.test.ts`), element-tree output (`src/lib/svg/shapeElement.test.ts`)
 
 ## Rules
 
 - **Do not suppress TypeScript errors.** After step 1, `tsc` fails at every `match(shape)` whose `.exhaustive()` lacks a branch for the new type. Those errors are your checklist. Work through them one by one, adding a `.with({ type: '<name>' }, …)` branch to each. Never add a catch-all (`P._`, `.otherwise`) to silence one, and never write a `switch` (ESLint bans it in `src/**`).
 - **Do not skip tests.** Each pure-function addition (`lib/`) needs a unit test.
-- **Run `pnpm check` after the exhaustiveness errors are resolved (≈ step 5) and again at the end.** Stop and report if it fails.
+- **Run `pnpm check` after the exhaustiveness errors are resolved (≈ step 6) and again at the end.** Stop and report if it fails.
 - **Follow existing patterns.** Look at how `rect` is implemented for reference.
 
 ## Report back
