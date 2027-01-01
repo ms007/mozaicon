@@ -1,0 +1,160 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createStore, Provider } from 'jotai'
+import { type PropsWithChildren, type ReactNode, useRef, useState } from 'react'
+import { describe, expect, it } from 'vitest'
+
+import { useDismiss } from '@/components/ui/beui/lib/hooks/use-dismiss'
+import { createCanvasBindings } from '@/features/canvas/bindings'
+import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
+import { buildBindings, type ShortcutBinding } from '@/features/shortcuts/registry'
+import { useGlobalShortcuts } from '@/features/shortcuts/useGlobalShortcuts'
+
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './AlertDialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './Tooltip'
+
+function Overlay({ name, escape }: { name: string; escape?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismiss(
+    open,
+    () => {
+      setOpen(false)
+    },
+    ref,
+    { escape, outsidePress: false },
+  )
+  return (
+    <>
+      <button
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        Open {name}
+      </button>
+      {open && <div ref={ref} role="dialog" aria-label={name} />}
+    </>
+  )
+}
+
+function Router({ bindings, children }: PropsWithChildren<{ bindings: ShortcutBinding[] }>) {
+  useGlobalShortcuts(bindings)
+  return children
+}
+
+// The rect tool is active, so an Escape that reaches the ladder switches to Select.
+function setup(children: ReactNode) {
+  const store = createStore()
+  switchTool(store, 'rect')
+  const tree = (bindings: ShortcutBinding[]) => (
+    <Provider store={store}>
+      <Router bindings={bindings}>{children}</Router>
+    </Provider>
+  )
+  const makeBindings = () => buildBindings(createCanvasBindings(store))
+  const { rerender } = render(tree(makeBindings()))
+  return {
+    user: userEvent.setup(),
+    activeTool: () => store.get(activeToolAtom),
+    reattachRouter: () => {
+      rerender(tree(makeBindings()))
+    },
+  }
+}
+
+const openOverlay = (name: string) => screen.getByRole('button', { name: `Open ${name}` })
+const overlay = (name: string) => screen.queryByRole('dialog', { name })
+
+describe('Escape with an open beui overlay', () => {
+  it('closes the overlay without running the ladder, then runs it again', async () => {
+    const { user, activeTool } = setup(<Overlay name="Menu" />)
+    await user.click(openOverlay('Menu'))
+
+    await user.keyboard('{Escape}')
+    expect(overlay('Menu')).not.toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
+
+    await user.keyboard('{Escape}')
+    expect(activeTool()).toBe('select')
+  })
+
+  it('skips the ladder when the router listens after the overlay', async () => {
+    const { user, activeTool, reattachRouter } = setup(<Overlay name="Menu" />)
+    await user.click(openOverlay('Menu'))
+    reattachRouter()
+
+    await user.keyboard('{Escape}')
+
+    expect(overlay('Menu')).not.toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
+  })
+
+  it('closes two overlays one by one, innermost first', async () => {
+    const { user, activeTool } = setup(
+      <>
+        <Overlay name="Inner" />
+        <Overlay name="Outer" />
+      </>,
+    )
+    await user.click(openOverlay('Outer'))
+    await user.click(openOverlay('Inner'))
+
+    await user.keyboard('{Escape}')
+    expect(overlay('Inner')).not.toBeInTheDocument()
+    expect(overlay('Outer')).toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
+
+    await user.keyboard('{Escape}')
+    expect(overlay('Outer')).not.toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
+
+    await user.keyboard('{Escape}')
+    expect(activeTool()).toBe('select')
+  })
+
+  it('runs the ladder when the open overlay ignores Escape', async () => {
+    const { user, activeTool } = setup(<Overlay name="Hint" escape={false} />)
+    await user.click(openOverlay('Hint'))
+
+    await user.keyboard('{Escape}')
+
+    expect(overlay('Hint')).toBeInTheDocument()
+    expect(activeTool()).toBe('select')
+  })
+})
+
+describe('Escape with an open Radix overlay', () => {
+  it('closes an alert dialog without running the ladder', async () => {
+    const { user, activeTool } = setup(
+      <AlertDialog defaultOpen>
+        <AlertDialogContent aria-describedby={undefined}>
+          <AlertDialogTitle>Delete?</AlertDialogTitle>
+        </AlertDialogContent>
+      </AlertDialog>,
+    )
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
+  })
+
+  // Radix prevents the default of this Escape, so the router must not read defaultPrevented.
+  it('closes a tooltip and runs the ladder', async () => {
+    const { user, activeTool } = setup(
+      <TooltipProvider>
+        <Tooltip defaultOpen>
+          <TooltipTrigger>Undo</TooltipTrigger>
+          <TooltipContent>Undo the last step</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>,
+    )
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(activeTool()).toBe('select')
+  })
+})

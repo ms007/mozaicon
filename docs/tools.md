@@ -81,7 +81,7 @@ Rung 1 covers a nudge as well: one Escape during a nudge cancels it and nothing 
 
 ### Keyboard Router
 
-The only `keydown`/`keyup` listener in our own code (I9). It lives in `useGlobalShortcuts` (`src/features/shortcuts/useGlobalShortcuts.ts`, on the listener allowlist in `eslint.config.js`), mounted once by `App`. The allowlist's other entry is `src/components/ui/beui/`, because vendored beui overlays bring their own listeners. The shortcut registry (`src/features/shortcuts/registry.ts`) is a table of key, action and hint, without a listener of its own. A `keydown` is routed in a fixed order:
+The only `keydown`/`keyup` listener in our own code (I9). It lives in `useGlobalShortcuts` (`src/features/shortcuts/useGlobalShortcuts.ts`, on the listener allowlist in `eslint.config.js`), mounted once by `App`. The allowlist's other entry is `src/components/ui/beui/`, because vendored beui overlays bring their own listeners. The shortcut registry (`src/features/shortcuts/registry.ts`) is a table of key, action and hint, without a listener of its own. An Escape that belongs to an open beui overlay (`layerOwnsEscape`, `src/components/primitives/layers.ts`) is ignored before any routing. The router doesn't check `event.defaultPrevented`, because its listener usually runs before the overlay's, and because a Radix tooltip prevents the default of an Escape that should still run the ladder. See [`gestures.md`](./gestures.md) § Overlay Escape interception. Any other `keydown` is routed in a fixed order:
 
 1. **Editable focus** (`isEditableTarget`): only bindings with `bypassEditable` (K-09). The tool never sees the key.
 2. **The active tool.** Escape is never offered. Otherwise `sendKeyToActiveTool` (`input/activeTool.ts`) asks `capturesKey(state, { key, code, mods })`; a captured key goes to the tool as `key-down`, auto-repeat included (`repeat: true`). If the tool took it — its state changed or it is still busy — the key is `preventDefault`ed and goes no further. A captured key the tool leaves in `idle` as the same object (an arrow key with nothing to nudge) falls through.
@@ -91,7 +91,7 @@ A `keyup` goes only to a busy tool that captures the key, wherever the focus is,
 
 The router also records which keys are down outside editable fields (`trackHeldKey`, `input/heldKeys.ts`), and the dispatcher puts them on the `down` as `heldKeys`. A window blur, a hidden tab and the release of Cmd (macOS sends no key-up for keys released while it is down) clear the record.
 
-Overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). `ToggleGroup`, which the toolbar and `Segmented` use, stops its arrow keys the same way, with a modifier too: they move the focus between its items and would otherwise also nudge the selection. `Slider` stops the keys that move its value for the same reason. A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
+Radix overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). `ToggleGroup`, which the toolbar and `Segmented` use, stops its arrow keys the same way, with a modifier too: they move the focus between its items and would otherwise also nudge the selection. `Slider` stops the keys that move its value for the same reason. A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
 

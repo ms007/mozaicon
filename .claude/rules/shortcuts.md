@@ -40,7 +40,9 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   offered to a tool as a key. `canvas.escape` only calls it and keeps no rung
   of its own. Never combine rungs in one press. See @docs/gestures.md
   § Cancellation & Escape Priority.
-- **Overlay primitives intercept Escape locally** (e.g. the Color Picker
-  popover) and must `stopPropagation()` so the `window`-level router is never
-  reached — closing an overlay must not deactivate the tool or clear the
-  selection. See @docs/gestures.md § Overlay Escape interception.
+- **An open overlay keeps Escape from the ladder.** Closing an overlay must
+  not deactivate the tool or clear the selection. The router asks
+  `layerOwnsEscape` for beui overlays and never reads `defaultPrevented`. A
+  Radix overlay (e.g. the Color Picker popover) must `stopPropagation()`
+  before the event reaches `window`. See @docs/gestures.md § Overlay Escape
+  interception.
