@@ -199,7 +199,7 @@ Every text field takes its look from `INPUT_SURFACE_CLASSES` in
 | -------- | ------------------------------------------------------------- |
 | Rest     | `bg-input`, `border-border`                                   |
 | Hover    | `border-border-hover`                                         |
-| Focus    | `border-ring` and a 2px ring in `--ring` at 40%               |
+| Focus    | a solid 2px ring in `--ring`, as on `Button`, and no border   |
 | Invalid  | `border-destructive` and a 2px ring in `--destructive` at 25% |
 | Disabled | 50% opacity and no pointer events (`INPUT_DISABLED_CLASSES`)  |
 

@@ -1,7 +1,7 @@
 // Our own text field in the form of beui's `input`, 2027-01-01.
 //
 // beui's field is 44px high and brings a label, an error line and a check mark,
-// so we take its round shape and its focus and error rings and keep a plain
+// so we take its round shape and its error ring and keep a plain
 // `<input>`. See docs/ui-primitives.md.
 
 import type { ComponentProps } from 'react'
@@ -15,7 +15,7 @@ export const INPUT_SURFACE_CLASSES = cn(
   'h-8 rounded-full border border-border bg-input px-2.5 outline-none',
   'transition-[border-color,box-shadow]',
   'hover:border-border-hover',
-  'field-focus:border-ring field-focus:ring-2 field-focus:ring-ring/40',
+  'field-focus:border-transparent field-focus:ring-2 field-focus:ring-ring',
   // Forced colours drop the ring. This draws an outline there and nothing elsewhere.
   'field-focus:outline-hidden',
   'field-invalid:border-destructive field-invalid:ring-2 field-invalid:ring-destructive/25',
