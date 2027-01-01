@@ -147,7 +147,9 @@ Live example: [`src/components/primitives/Badge.tsx`](../src/components/primitiv
 
 A beui component can be forked too, when its behaviour has to change. [`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the example. Its header names the beui slug and the date, and the original is not kept in `ui/beui/`.
 
-[`src/components/primitives/Input.tsx`](../src/components/primitives/Input.tsx) goes one step further. beui's `input` is 44px high and made for forms, so we take only its form and write the code ourselves. Its look is described in `docs/design-tokens.md` § Text fields.
+### When no pattern fits
+
+[`src/components/primitives/Input.tsx`](../src/components/primitives/Input.tsx) wraps and forks nothing. beui's `input` is 44px high and made for forms, so we take only its form and write the code ourselves. Its look is described in `docs/design-tokens.md` § Text fields.
 
 ## CSS Tokens vs Wrappers
 

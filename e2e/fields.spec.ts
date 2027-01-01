@@ -97,6 +97,21 @@ test.describe('Fields', () => {
     }
   })
 
+  // Forced colours drop box shadows and override the border colour.
+  test('show focus in forced colours', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    const outline = (selector: string) =>
+      inField<string>(page, selector, 'return getComputedStyle(field).outlineStyle')
+
+    for (const field of [X, FILL]) {
+      expect(await outline(field), field).toBe('none')
+      await first(page, field).click()
+      expect(await outline(field), field).toBe('solid')
+    }
+    await renameLayer(page)
+    expect(await outline(RENAME)).toBe('solid')
+  })
+
   for (const theme of ['light', 'dark'] as const) {
     test(`share hover, focus and invalid in the ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })

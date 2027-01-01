@@ -16,6 +16,8 @@ export const INPUT_SURFACE_CLASSES = cn(
   'transition-[border-color,box-shadow]',
   'hover:border-border-hover',
   'field-focus:border-ring field-focus:ring-2 field-focus:ring-ring/40',
+  // Forced colours drop the ring. This draws an outline there and nothing elsewhere.
+  'field-focus:outline-hidden',
   'field-invalid:border-destructive field-invalid:ring-2 field-invalid:ring-destructive/25',
 )
 export const INPUT_TEXT_CLASSES = 'text-md text-foreground tabular-nums'

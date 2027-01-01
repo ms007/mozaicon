@@ -69,7 +69,6 @@ OKLCH → dark OKLCH. Copy-paste OKLCH values from this table; they match
 | brand-fg     | `--primary-foreground` | `primary-fg`   | `text-primary-foreground` | `oklch(1 0 0)`                   | `oklch(1 0 0)`                   |
 | brand-hover  | `--primary-hover`      | (DS extension) | `bg-primary-hover`        | `oklch(0.585 0.204 277.1)`       | `oklch(0.68 0.158 276.9)`        |
 | brand-muted  | `--primary-muted`      | (DS extension) | `bg-primary-muted`        | `oklch(0.525 0.211 275.4 / 12%)` | `oklch(0.585 0.204 277.1 / 15%)` |
-| brand-faint  | `--primary-faint`      | (DS extension) | `bg-primary-faint`        | `oklch(0.95 0.01 288.9 / 1)`     | `oklch(0.2 0.04 283.6)`          |
 | brand-subtle | `--primary-subtle`     | (DS extension) | `text-primary-subtle`     | `oklch(0.398 0.177 277.4)`       | `oklch(0.785 0.104 274.7)`       |
 
 Brand indigo is the single accent: active tool, selection, focus ring, slider
@@ -172,10 +171,10 @@ Spec #352 moves the UI to rounder forms, one component per pull request. A
 component takes these values when it moves. Until then it keeps the table above.
 Both classes are Tailwind defaults and don't depend on `--radius`.
 
-| Tailwind       | Pixels | Use                                                                                                        |
-| -------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups. Also the toolbar, the Canvas Settings Bar and tooltips. |
-| `rounded-3xl`  | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                             |
+| Tailwind       | Pixels | Use                                                                                                                                 |
+| -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar, the Canvas Settings Bar and tooltips. |
+| `rounded-3xl`  | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                                      |
 
 ## Control height
 
@@ -207,6 +206,7 @@ Every text field takes its look from `INPUT_SURFACE_CLASSES` in
 The classes sit on the input itself, or on a container whose direct child is a
 borderless input. The variants `field-focus:` and `field-invalid:` in
 `src/index.css` match both cases. Invalid wins over focus, and focus over hover.
+Forced colours drop the ring, so a focused field gets an outline there.
 Invalid follows `aria-invalid` on the input. No field sets it yet, because a
 field restores its last value when the entry can't be read.
 
