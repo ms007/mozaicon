@@ -96,7 +96,10 @@ describe('Slider', () => {
         new DOMRect(0, 0, WIDTH, 32),
       )
       const result = renderSlider(props)
-      const fire = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number) => {
+      const fire = (
+        type: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel',
+        clientX: number,
+      ) => {
         act(() => {
           fireEvent[type](result.slider, { clientX, pointerId: 1, button: 0 })
         })
@@ -116,6 +119,16 @@ describe('Slider', () => {
       fire('pointerUp', WIDTH * 2)
       expect(calls(onValueCommit)).toEqual([100])
       expect(slider).toHaveFocus()
+    })
+
+    it('reports the final value once when the browser cancels the drag', () => {
+      const { fire, onValueChange, onValueCommit } = renderTrack({ value: 0 })
+      fire('pointerDown', WIDTH / 2)
+      fire('pointerCancel', 0)
+      fire('pointerMove', WIDTH)
+      fire('pointerUp', WIDTH)
+      expect(calls(onValueCommit)).toEqual([50])
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it('keeps the value it was released on', () => {

@@ -78,6 +78,19 @@ test.describe('Smoothing slider', () => {
     await expect(field(page)).toHaveValue(live ?? '')
   })
 
+  test('follows a drag that starts on the track', async ({ page }) => {
+    const track = await getBox(page.locator(TRACK))
+    const y = track.y + track.height / 2
+    await page.mouse.move(track.x + 80, y)
+    await page.mouse.down()
+    for (const x of [100, 120, 140]) {
+      await page.mouse.move(track.x + x, y)
+      await nextFrame(page)
+      expect(Math.abs((await handleCenter(page)) - (track.x + x))).toBeLessThan(1)
+    }
+    await page.mouse.up()
+  })
+
   test('takes the arrow keys without nudging the shape', async ({ page }) => {
     const x = page.locator('[data-slot="geometry-field"] input').first()
     const before = await x.inputValue()

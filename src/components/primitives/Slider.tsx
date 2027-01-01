@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react'
 
+import { INPUT_DISABLED_CLASSES } from '@/components/primitives/Input'
 import { SPRING_GLIDE, SPRING_PRESS } from '@/components/ui/beui/lib/ease'
 import { useSlider } from '@/components/ui/beui/lib/hooks/use-slider'
 import { capturePointer, releasePointer, TOUCH_GESTURE_CLASS } from '@/components/ui/beui/lib/touch'
@@ -24,7 +25,7 @@ import { cn } from '@/lib/utils'
 
 const HANDLE_WIDTH = 4
 const HANDLE_INSET = 8
-const GRAB_RADIUS = 12
+const GRAB_RADIUS = 8
 const TEXT_INSET = 16
 // The handle splits over this distance at each edge of a text.
 const SPLIT_DISTANCE = 6
@@ -42,7 +43,7 @@ export type SliderProps = {
   disabled?: boolean
   /** Runs for every change, also while dragging. */
   onValueChange?: (value: number) => void
-  /** Runs once at the end of a drag that changed the value, and after each key that did. */
+  /** Runs once at the end of a press or drag that reported a value, and after each key that did. */
   onValueCommit?: (value: number) => void
   className?: string
 }
@@ -190,7 +191,8 @@ export function Slider({
     const { width } = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - active.left - active.offset
     const target = clamp(x / travelOf(width), { min: 0, max: 1 })
-    position.set(target)
+    // Unlike `set`, this also ends the glide that a press on the track started.
+    position.jump(target)
     commit(min + target * (max - min))
   }
 
@@ -206,10 +208,10 @@ export function Slider({
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (disabled) return
-    const coarse = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key]
-    if (event.shiftKey && coarse !== undefined) {
+    const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key]
+    if (event.shiftKey && direction !== undefined) {
       event.preventDefault()
-      commit(current + coarse * COARSE_FACTOR * step)
+      commit(current + direction * COARSE_FACTOR * step)
     } else {
       sliderProps.onKeyDown(event)
     }
@@ -229,7 +231,7 @@ export function Slider({
       className={cn(
         'group text-foreground bg-input relative h-8 w-full min-w-0 touch-none rounded-full',
         TOUCH_GESTURE_CLASS,
-        disabled ? 'pointer-events-none opacity-50' : 'cursor-grab active:cursor-grabbing',
+        disabled ? INPUT_DISABLED_CLASSES : 'cursor-grab active:cursor-grabbing',
         className,
       )}
     >
