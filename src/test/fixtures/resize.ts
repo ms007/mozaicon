@@ -13,7 +13,7 @@ type Store = ReturnType<typeof createStore>
 
 // Puts the Select tool into its resizing state, whose derive is the resize draft.
 // The shapes snapshot holds the target rects with the pointer on the se handle,
-// so the derived draft equals `draft`. `null` returns the tool to idle.
+// so the bboxes of the derived Geometry Overrides equal `draft`. `null` returns the tool to idle.
 export function seedResize(store: Store, draft: Record<string, Rect> | null): void {
   activateTool(store, selectTool.id)
   if (draft === null) {

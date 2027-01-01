@@ -1,21 +1,18 @@
 import { fitShapeToBox } from '@/lib/geometry/fitShapeToBox'
-import { quantizeRect, quantizeShape } from '@/lib/geometry/quantize'
+import { quantizeRect } from '@/lib/geometry/quantize'
 import type { Rect } from '@/lib/geometry/rect'
-import { shapeEqual } from '@/lib/geometry/shapeEqual'
+import { replaceShapes } from '@/lib/geometry/replaceShapes'
+import type { Shape } from '@/types/shapes'
 
 import { createCommand } from './createCommand'
 
 export type SetBboxPayload = Record<string, Rect>
 
-export const setBboxCommand = createCommand<SetBboxPayload>('Set geometry', (doc, targetById) => {
-  const nextShapes = doc.shapes.map((shape) => {
+export const setBboxCommand = createCommand<SetBboxPayload>('Set geometry', (icon, targetById) => {
+  const fitted: Record<string, Shape> = {}
+  for (const shape of icon.shapes) {
     const target = targetById[shape.id] as Rect | undefined
-    if (!target) return shape
-    const fitted = quantizeShape(fitShapeToBox(shape, quantizeRect(target)))
-    return shapeEqual(shape, fitted) ? shape : fitted
-  })
-
-  const changed = nextShapes.some((s, i) => s !== doc.shapes[i])
-  if (!changed) return {}
-  return { icon: { ...doc, shapes: nextShapes } }
+    if (target) fitted[shape.id] = fitShapeToBox(shape, quantizeRect(target))
+  }
+  return { icon: replaceShapes(icon, fitted) }
 })

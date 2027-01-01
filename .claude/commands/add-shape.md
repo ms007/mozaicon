@@ -38,7 +38,7 @@ Implement the new shape type following every step of the walkthrough in `docs/sh
 
 - **Do not suppress TypeScript errors.** After step 1, `tsc` fails at every `match(shape)` whose `.exhaustive()` lacks a branch for the new type. Those errors are your checklist. Work through them one by one, adding a `.with({ type: '<name>' }, …)` branch to each. Never add a catch-all (`P._`, `.otherwise`) to silence one, and never write a `switch` (ESLint bans it in `src/**`).
 - **Do not skip tests.** Each pure-function addition (`lib/`) needs a unit test.
-- **Run `pnpm check` after the exhaustiveness errors are resolved (≈ step 7) and again at the end.** Stop and report if it fails.
+- **Run `pnpm check` after step 7 and again at the end.** After step 7 the type check may still report errors in `*.test.ts(x)` files and `src/test/`: the contract test's fixture and schema records stay incomplete until step 10, and existing tests that read rect fields off a `Shape` need narrowing. Stop and report if it names any other file. At the end every check must pass. Stop and report if one fails.
 - **Follow existing patterns.** Look at how `rect` is implemented for reference.
 
 ## Report back

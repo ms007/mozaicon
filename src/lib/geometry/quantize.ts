@@ -15,7 +15,13 @@ export function quantizeRect(rect: Rect): Rect {
 }
 
 export function quantizeRectShape(rect: RectShape): RectShape {
-  return { ...rect, ...quantizeRect(rect) }
+  return {
+    ...rect,
+    x: quantize(rect.x),
+    y: quantize(rect.y),
+    width: quantize(rect.width),
+    height: quantize(rect.height),
+  }
 }
 
 export function quantizeShape(shape: Shape): Shape {
