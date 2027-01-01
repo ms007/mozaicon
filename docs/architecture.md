@@ -63,7 +63,7 @@ export function CanvasStage() {
 // Re-renders ONLY when its own shape, or a gesture's effect on it, changes.
 function StoredShapeRenderer({ id }: { id: string }) {
   const rendered = useAtomValue(renderedShapeAtom(id))
-  // …the shape with resize geometry and paint preview, plus a move/nudge offset
+  // …the stored shape or its Geometry Override, with the paint preview on top, plus a move/nudge offset
 }
 ```
 

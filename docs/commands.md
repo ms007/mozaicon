@@ -216,6 +216,8 @@ end('commit') // one History Entry, or none if the icon is back at the base
 
 **Invariant: payloads are cumulative.** Each command inside a Live Edit is computed from the base, so its payload must describe the whole change since the start. Absolute values (width 27, radius 4) satisfy this by nature. An increment payload (`+1`) cannot take part: three `+1` steps give base + 1, not base + 3. This is what makes a clamp reversible — stepping back past it recomputes from the unclamped original. Pinned in `liveEdit.test.ts`.
 
+The example is `setBboxCommand` (`src/store/commands/setBbox.ts`), which the X, Y, W and H fields dispatch. Its payload is a whole target _Bbox_ per shape, and the command fits the stored shape into it with `fitShapeToBox`. Inside a Live Edit the stored shape is the base, so stepping W down to 0 and back up restores the shape, including one that scales its points, and commits nothing. A field that computed the finished shape from the current one could not recover from 0.
+
 **Selection.** Commands inside a Live Edit leave the selection unchanged; this is pinned by a test, not a supported feature.
 
 ## Layer Reorder

@@ -1,8 +1,8 @@
 import { match } from 'ts-pattern'
 
-import { quantizeRect } from '@/lib/geometry/quantize'
-import type { Rect } from '@/lib/geometry/rect'
-import { scaleShape } from '@/lib/geometry/scale'
+import { fitShapeToBox } from '@/lib/geometry/fitShapeToBox'
+import { quantizeRect, quantizeShape } from '@/lib/geometry/quantize'
+import { type Rect, scaleRect } from '@/lib/geometry/rect'
 import { snapDragPoint } from '@/lib/geometry/snap'
 import type { Vec2 } from '@/lib/geometry/vec2'
 import { bboxOf } from '@/lib/svg/bbox'
@@ -166,14 +166,16 @@ function freeScale({ handle, start, current, bbox, modifiers }: ScaleInput): Sca
   return modifiers.shift && isCornerHandle(handle) ? proportional(raw) : raw
 }
 
-export function computeResizeDraft(input: ResizeInput): Record<string, Rect> {
+export function computeResizeDraft(input: ResizeInput): Record<string, Shape> {
   const anchor = fixedPoint(input)
   const { sx, sy } = input.snap ? snappedScale(input) : freeScale(input)
 
-  const draft: Record<string, Rect> = {}
+  const flip = { x: sx < 0, y: sy < 0 }
+
+  const overrides: Record<string, Shape> = {}
   for (const shape of input.shapes) {
-    const scaled = scaleShape(shape, anchor, sx, sy)
-    draft[shape.id] = quantizeRect(bboxOf(scaled))
+    const target = quantizeRect(scaleRect(bboxOf(shape), anchor, sx, sy))
+    overrides[shape.id] = quantizeShape(fitShapeToBox(shape, target, flip))
   }
-  return draft
+  return overrides
 }

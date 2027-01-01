@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import type { Rect } from '@/lib/geometry/rect'
 import type { Vec2 } from '@/lib/geometry/vec2'
+import { bboxOf } from '@/lib/svg/bbox'
 import type { RectShape, Shape } from '@/types/shapes'
 
 import { computeResizeDraft, type HandlePosition, type ResizeInput } from './resizeGeometry'
@@ -32,7 +33,16 @@ function resizeDraft(
   modifiers: ResizeInput['modifiers'],
   snap = false,
 ) {
-  return computeResizeDraft({ handle, start, current, bbox: box, shapes, modifiers, snap })
+  const overrides = computeResizeDraft({
+    handle,
+    start,
+    current,
+    bbox: box,
+    shapes,
+    modifiers,
+    snap,
+  })
+  return Object.fromEntries(Object.entries(overrides).map(([id, shape]) => [id, bboxOf(shape)]))
 }
 
 function draftRect(draft: Record<string, unknown>) {
@@ -40,6 +50,21 @@ function draftRect(draft: Record<string, unknown>) {
 }
 
 describe('computeResizeDraft', () => {
+  it('returns each shape whole, with only its geometry changed and rounded', () => {
+    const styled: RectShape = { ...rect, fill: '#123456', strokeWidth: 2 }
+    const overrides = computeResizeDraft({
+      handle: 'e',
+      start: { x: 100, y: 25 },
+      current: { x: 120.006, y: 25 },
+      bbox,
+      shapes: [styled],
+      modifiers: noMod,
+      snap: false,
+    })
+
+    expect(overrides).toEqual({ r1: { ...styled, width: 120.01 } })
+  })
+
   describe('no modifiers', () => {
     it('scales from corner handle', () => {
       const start = { x: 100, y: 50 }

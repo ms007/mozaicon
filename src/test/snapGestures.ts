@@ -5,6 +5,7 @@ import { rectTool } from '@/features/toolbar/tools/rect'
 import { selectTool } from '@/features/toolbar/tools/select'
 import { quantizeRect } from '@/lib/geometry/quantize'
 import type { Rect } from '@/lib/geometry/rect'
+import { bboxOf } from '@/lib/svg/bbox'
 import { quantize } from '@/lib/util/number'
 import { renderedShapeAtom } from '@/store/atoms/gestures/registry'
 import { activeIconAtom } from '@/store/atoms/project'
@@ -12,7 +13,7 @@ import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import type { Shape } from '@/types/shapes'
 
 import { makeIcon } from './fixtures/shapes'
-import { drawDraftAtom, resizeDraftAtom } from './gestureViews'
+import { drawDraftAtom, geometryOverridesAtom } from './gestureViews'
 import { countUndoSteps } from './history'
 import { seedSelection } from './seedSelection'
 import { drive } from './toolEvents'
@@ -68,7 +69,10 @@ export function setupSelect(shapes: Shape[], selection: string[], snap: boolean)
       const { shape, offset } = rendered
       return [quantize(shape.x + (offset?.dx ?? 0)), quantize(shape.y + (offset?.dy ?? 0))]
     },
-    resizedBox: (id: string): Box | null => boxOf(store.get(resizeDraftAtom)?.[id]),
+    resizedBox: (id: string): Box | null => {
+      const override = store.get(geometryOverridesAtom)?.[id]
+      return override ? boxOf(bboxOf(override)) : null
+    },
     newEntries: () => countUndoSteps(store) - entries,
   }
 }

@@ -212,6 +212,20 @@ describe('PropertiesPanel', () => {
         expect(field(label)).toHaveAttribute('placeholder', 'Mixed')
       }
     })
+
+    it('applies a number typed into a Mixed geometry field to each shape', async () => {
+      const user = userEvent.setup()
+      const { store } = renderPanel(testDoc, ['r1', 'r3'])
+
+      await user.type(field('W'), '6{Enter}')
+
+      expect(store.get(activeIconAtom).shapes).toMatchObject([
+        { id: 'r1', x: 2, y: 3, width: 6, height: 8 },
+        { id: 'r2', x: 2, y: 5, width: 10, height: 12 },
+        { id: 'r3', x: 7, y: 9, width: 6, height: 4 },
+      ])
+      expect(field('W')).toHaveValue('6')
+    })
   })
 
   it('panel remains visible and does not jump between empty and single selection', () => {

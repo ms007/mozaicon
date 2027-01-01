@@ -16,17 +16,21 @@ Shapes are stored as a **discriminated union** in `src/types/shapes.ts`, keyed o
 
 Every shape must support these operations:
 
-| Operation     | Where                           | Required |
-| ------------- | ------------------------------- | -------- |
-| Schema        | `src/types/shapes.ts`           | Yes      |
-| Element tree  | `src/lib/svg/shapeElement.ts`   | Yes      |
-| Bounding box  | `src/lib/svg/bbox/`             | Yes      |
-| Translate     | `src/lib/geometry/translate.ts` | Yes      |
-| Scale         | `src/lib/geometry/scale.ts`     | Yes      |
-| Properties UI | `src/features/properties/`      | Yes      |
-| Drawing tool  | `src/features/toolbar/tools/`   | Optional |
+| Operation       | Where                                       | Required | Enforced by    |
+| --------------- | ------------------------------------------- | -------- | -------------- |
+| Schema          | `src/types/shapes.ts`                       | Yes      | starting point |
+| Element tree    | `src/lib/svg/shapeElement.ts`               | Yes      | `tsc`          |
+| Bounding box    | `src/lib/svg/bbox/`                         | Yes      | `tsc`          |
+| Translate       | `src/lib/geometry/translate.ts`             | Yes      | `tsc`          |
+| Fit to box      | `src/lib/geometry/fitShapeToBox.ts`         | Yes      | `tsc`          |
+| Quantize        | `src/lib/geometry/quantize.ts`              | Yes      | `tsc`          |
+| Materialize     | `src/store/commands/addShape.ts`            | Yes      | `tsc`          |
+| Layer thumbnail | `src/features/layers/LayerThumbnail.tsx`    | Yes      | `tsc`          |
+| Contract test   | `src/features/canvas/shapePipeline.test.ts` | Yes      | `tsc`          |
+| Properties UI   | `src/features/properties/`                  | Yes      | review         |
+| Drawing tool    | `src/features/toolbar/tools/`               | Optional | review         |
 
-If any of these is missing, `pnpm check` should fail via the exhaustiveness check (see "Exhaustiveness" below).
+The `tsc` rows are exhaustive matches or records keyed by `Shape['type']`, so a missing entry fails `pnpm check` (see "Exhaustiveness" below). No other production file holds geometry code for a shape type: the gestures, the Gesture Registry, the commands over `fitShapeToBox` and the geometry fields work for a new type unchanged.
 
 Hit testing needs no per-shape code: clicks land on the rendered SVG element via pointer events, and marquee selection intersects against the shape's bbox — both come for free once the element tree and bbox cases exist.
 
@@ -77,7 +81,9 @@ export const Shape = z.discriminatedUnion('type', [
 ])
 ```
 
-That single addition to the union is what makes the exhaustiveness checks fire everywhere else. `tsc` now fails at every `match(shape)` that has no `{ type: 'polygon' }` branch before `.exhaustive()`. Walk through the compile errors. Each one is a file you need to touch.
+That single addition to the union is what makes the exhaustiveness checks fire everywhere else. `tsc` now fails at every `match(shape)` that has no `{ type: 'polygon' }` branch before `.exhaustive()`, and at every record that has no `polygon` key. Walk through the compile errors. In production code, each one is a file you need to touch.
+
+`tsc` also reports existing tests that read `x`, `width` or `corners` off a `Shape` without narrowing. Narrow on `type` there; don't loosen the schema or the assertion.
 
 ### 2. Add an Element Translation
 
@@ -110,18 +116,20 @@ export function bboxOf(shape: Shape): Rect {
       const ys = polygon.points.map((p) => p.y)
       const minX = Math.min(...xs)
       const minY = Math.min(...ys)
-      return {
+      return quantizeRect({
         x: minX,
         y: minY,
         width: Math.max(...xs) - minX,
         height: Math.max(...ys) - minY,
-      }
+      })
     })
     .exhaustive()
 }
 ```
 
-### 4. Translate and Scale (for Move and Resize)
+**Round a Bbox you derive from points.** `max - min` drifts in floating point (`3.1999999999999993` for `3.2`), and the drift would reach the geometry fields and the contract test. A rect reads its own fields, which are already rounded.
+
+### 4. Translate and Fit to Box (for Move, Resize and the Geometry Fields)
 
 `src/lib/geometry/translate.ts`:
 
@@ -140,9 +148,41 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
 }
 ```
 
-`src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft and `resizeShapeCommand` use.
+`src/lib/geometry/fitShapeToBox.ts` gets the branch that maps the shape from its own bbox to a target box and leaves every non-geometric field unchanged. Resize uses it through `computeResizeDraft`, which also passes the axes that are flipped, and `setBboxCommand` uses it for the X, Y, W and H fields ([ADR 0004](./adr/0004-gestures-replace-whole-shapes.md)).
 
-### 5. Properties UI
+**The first point-based shape must read `flip`.** A rect ignores it, so the parameter exists only in the function's type: add it to the implementation, `(shape, to, flip) => …`. Nothing fails if you forget, the shape just doesn't mirror when a resize crosses its anchor. On an axis where its own bbox has size 0, a point-based shape only moves:
+
+```ts
+const fitAxis = (v: number, from: number, size: number, to: number, toSize: number, flip = false) => {
+  if (size === 0) return to
+  const t = (v - from) / size
+  return to + (flip ? 1 - t : t) * toSize
+}
+
+// in fitShapeToBox
+.with({ type: 'polygon' }, (polygon) => {
+  const from = bboxOf(polygon)
+  return {
+    ...polygon,
+    points: polygon.points.map((p) => ({
+      x: fitAxis(p.x, from.x, from.width, to.x, to.width, flip?.x),
+      y: fitAxis(p.y, from.y, from.height, to.y, to.height, flip?.y),
+    })),
+  }
+})
+```
+
+### 5. Quantize and Materialize (Rounding and Creation)
+
+`src/lib/geometry/quantize.ts` gets an exported `quantizePolygonShape(polygon): PolygonShape` that rounds the geometry to 0.01, and `quantizeShape` dispatches to it. The typed function exists for callers that read member fields after rounding.
+
+`src/store/commands/addShape.ts` gets a default name in `DEFAULT_SHAPE_NAMES` and a branch in `materializeShape`, which turns an `AddShapePayload` into a finished shape. A branch fills the defaults first, because the quantize functions take a complete shape, then rounds. The rect branch also clamps given `corners` against the rounded size. `AddShapePayload` gains the new member by itself, with `id`, `name`, `visible` and `locked` optional. A type-specific optional field needs its own case in `PayloadOf`.
+
+### 6. Layer Thumbnail
+
+`src/features/layers/LayerThumbnail.tsx` has two matches: `withMinSize` keeps a shape without extent visible, `renderOutline` draws its outline without paint.
+
+### 7. Properties UI
 
 There are no per-shape editor components. `src/features/properties/PropertiesPanel.tsx` renders flat sections (`CornersSection`, `FillSection`, `StrokeSection`), each reading a derived selection atom and returning `null` when the selection holds no shape it applies to (`CornersSection` checks `hasRects` from `selectionCornerRadiiAtom`). Follow the same pattern for type-specific properties of the new shape:
 
@@ -153,21 +193,24 @@ There are no per-shape editor components. `src/features/properties/PropertiesPan
 
 `CornersSection.tsx` is the reference.
 
-### 6. (Optional) Drawing Tool
+### 8. (Optional) Drawing Tool
 
 If the shape is user-drawable, add a tool in `src/features/toolbar/tools/<name>.ts` and register it in the tool list in `src/features/toolbar/registry.tsx`. For drag-to-draw shapes, use the `createDragTool` factory (see [Drag-Tool Factory](#drag-tool-factory) below) — you only supply geometry math and a shape builder. Add the new id to `ToolId` (`src/features/toolbar/tools/types.ts`). Its `draw` and `nudge` gestures reach the canvas through the _Active Gesture_; no registry or adapter file changes. The `Tool` contract and the draw fragment are in [`tools.md`](./tools.md).
 
-### 7. Tests
+### 9. Tests
 
 At minimum, add:
 
 - `src/types/shapes.test.ts` — schema validation (valid + invalid inputs)
-- `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
+- `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness, and a rounded result for a bbox derived from points
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
-- `src/lib/geometry/scale.test.ts` — scale around an anchor, flips included
+- `src/lib/geometry/fitShapeToBox.test.ts` — the result has the target bbox, other fields unchanged. For a point-based shape also **mirroring**: flip an asymmetric shape on x, on y and on both, and compare the points, because the bbox is the same with and without the flip. Cover an axis of size 0 too
+- `src/lib/geometry/quantize.test.ts` — geometry rounded, other fields unchanged
+- `src/store/commands/addShape.test.ts` — defaults and rounding of a created shape
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
+- `src/features/canvas/shapePipeline.test.ts` — the contract test: add a fixture to `FIXTURES` (size above 0 on both axes) and `PolygonShape.strict()` to `STRICT_SCHEMAS`. It runs create, move, nudge, resize and the geometry fields and checks schema and bbox, so it does not notice missing mirroring
 
-### 8. Verify
+### 10. Verify
 
 ```bash
 pnpm check
@@ -277,6 +320,7 @@ Moving a group must still land as one history entry. No batching helper exists y
 - ❌ **Don't add type-specific fields to `ShapeBase`.** If only one shape needs it, put it on that shape.
 - ❌ **Don't branch on `type` inside components.** Dispatch to a renderer component instead.
 - ❌ **Don't mutate shape objects.** Always return new ones (Immer handles this inside commands).
+- ❌ **Never spread a `Rect` or partial geometry onto a `Shape`.** `{ ...shape, ...rect }` compiles for every member of the union, but a shape that stores points gains foreign fields and keeps its points. Only `fitShapeToBox` writes box geometry; go through it, or through `translateShape` for an offset.
 - ❌ **Don't store derived data** (like bbox) in the shape. Compute it from geometry.
 - ❌ **Don't skip the schema.** If a shape can exist at runtime, it must have a Zod schema — that's how we validate imports and pasted SVG.
 

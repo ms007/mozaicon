@@ -104,7 +104,9 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Resize Anchor** — The point diametrically opposite the dragged _Resize Handle_; stays fixed during the resize.
 
-**Resize Draft** — Transient per-shape geometry (`Record<id, Rect>`) carried by the `resize` case of the _Active Gesture_, derived from the Select tool's `resizing` state; one `resizeShapeCommand` commits on the `up`, any cancel commits nothing. See [`gestures.md`](./gestures.md).
+**Geometry Override** — A gesture's replacement for a stored shape, carried as a whole shape with the same id. The canvas renders it in place of the stored shape and the release commits it. It relies on the canvas being _Frozen_, so the stored shape cannot change underneath it. Carried only by the `resize` case of the _Active Gesture_. See [ADR 0004](./adr/0004-gestures-replace-whole-shapes.md).
+
+**Resize Draft** — The _Geometry Overrides_ (`Record<id, Shape>`) carried by the `resize` case of the _Active Gesture_, derived from the Select tool's `resizing` state; one `resizeShapeCommand` commits on the `up`, any cancel commits nothing. See [`gestures.md`](./gestures.md).
 
 **Move Set** — The subset of the selection (or of the pending selection) that actually translates in a _Drag-to-Move_: selected ∩ _Selectable Shapes_, frozen at `drag-start`. An empty Move Set keeps the press a press.
 

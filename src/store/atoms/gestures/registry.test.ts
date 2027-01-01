@@ -49,7 +49,9 @@ function nudge(store: Store, tool: 'select' | 'rect' = 'select') {
 
 function resize(store: Store) {
   const handle = { hit: { kind: 'handle' as const, position: 'se' as const } }
-  driveActive(store, 'select').send(down([6, 6], handle), dragStart([6, 6], [10, 10], handle))
+  const select = driveActive(store, 'select')
+  select.send(down([6, 6], handle), dragStart([6, 6], [10, 10], handle))
+  return select
 }
 
 function draw(store: Store) {
@@ -91,7 +93,7 @@ describe('displayedSelectionBboxAtom per gesture kind', () => {
     },
   )
 
-  it('resize: the union of the draft rects', () => {
+  it('resize: the union of the bboxes of the Geometry Overrides', () => {
     const store = setup()
     resize(store)
     expect(store.get(activeGestureAtom)?.kind).toBe('resize')
@@ -156,7 +158,7 @@ describe('isFrozenAtom', () => {
         nudge(s)
       },
     ],
-    ['resize', resize],
+    ['resize', (s: Store) => void resize(s)],
     ['draw', draw],
   ])('is true during a %s', (_kind, start) => {
     const store = setup()
@@ -196,7 +198,7 @@ describe('canStartNudgeAtom', () => {
         marquee(s, [9, 9], [17, 17])
       },
     ],
-    ['resize', resize],
+    ['resize', (s: Store) => void resize(s)],
     ['draw', draw],
     [
       'nudge',
@@ -232,6 +234,45 @@ describe('renderedShapeAtom', () => {
       shape: { id: 'r1', x: 2, y: 2, width: 8, height: 8 },
       offset: null,
     })
+  })
+
+  it('renders a Geometry Override whole, in place of the stored shape', () => {
+    const store = setup()
+    resize(store)
+    // The freeze rules this out in the app. It shows that nothing of the stored shape is merged in.
+    store.set(activeIconAtom, makeIcon([makeRect({ id: 'r1', ...R1, fill: '#123456' })]))
+    expect(store.get(renderedShapeAtom('r1'))?.shape).toEqual(
+      makeRect({ id: 'r1', x: 2, y: 2, width: 8, height: 8 }),
+    )
+  })
+
+  it('merges the paint preview on top of a Geometry Override', () => {
+    const store = setup()
+    store.set(paintPreviewDraftAtom, { r1: { fill: '#ff0000' } })
+    resize(store)
+    expect(store.get(renderedShapeAtom('r1'))).toMatchObject({
+      shape: { id: 'r1', x: 2, y: 2, width: 8, height: 8, fill: '#ff0000' },
+      offset: null,
+    })
+  })
+
+  it('is undefined when the stored shape of a Geometry Override is gone', () => {
+    const store = setup()
+    resize(store)
+    store.set(activeIconAtom, makeIcon([]))
+    expect(store.get(renderedShapeAtom('r1'))).toBeUndefined()
+  })
+
+  it('keeps an untouched shape, and an override that did not change, by reference', () => {
+    const store = setup()
+    const untouched = store.get(renderedShapeAtom('r2'))
+    const select = resize(store)
+    const resized = store.get(renderedShapeAtom('r1'))
+    select.send(drag([10, 10]))
+    expect(store.get(renderedShapeAtom('r1'))).toBe(resized)
+    select.send(drag([12, 12]))
+    expect(store.get(renderedShapeAtom('r1'))).not.toBe(resized)
+    expect(store.get(renderedShapeAtom('r2'))).toBe(untouched)
   })
 
   it('applies the paint preview', () => {

@@ -3,7 +3,8 @@ import { selectAtom } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { match } from 'ts-pattern'
 
-import { type Rect, rectEqual, translateRect, unionRects } from '@/lib/geometry/rect'
+import { type Rect, rectEqual, translateRect } from '@/lib/geometry/rect'
+import { shapeEqual } from '@/lib/geometry/shapeEqual'
 import { bboxOf, bboxOfMany } from '@/lib/svg/bbox'
 import { shapeAtom } from '@/store/atoms/project'
 import { visibleSelectionBboxAtom } from '@/store/atoms/selection'
@@ -60,8 +61,8 @@ function marqueeDisplay(previewIds: readonly string[], additive: boolean, get: G
 function displayOf(gesture: ActiveGesture, get: Getter): DisplayContribution {
   return match<ActiveGesture, DisplayContribution>(gesture)
     .with({ kind: 'move' }, { kind: 'nudge' }, ({ draft }) => translationDisplay(draft, get))
-    .with({ kind: 'resize' }, ({ rects }) => {
-      const union = unionRects(Object.values(rects))
+    .with({ kind: 'resize' }, ({ shapes }) => {
+      const union = bboxOfMany(Object.values(shapes))
       return union ? { kind: 'rect', value: union } : { kind: 'passThrough' }
     })
     .with({ kind: 'draw' }, ({ shape }) => ({ kind: 'rect', value: bboxOf(shape) }))
@@ -106,10 +107,10 @@ function offsetEqual(a: Offset | null, b: Offset | null): boolean {
   return a.dx === b.dx && a.dy === b.dy
 }
 
-function resizeRectOf(gesture: ActiveGesture | null, id: string): Rect | null {
+function geometryOverrideOf(gesture: ActiveGesture | null, id: string): Shape | null {
   if (gesture === null) return null
   return match(gesture)
-    .with({ kind: 'resize' }, ({ rects }) => rects[id] ?? null)
+    .with({ kind: 'resize' }, ({ shapes }) => shapes[id] ?? null)
     .with({ kind: 'move' }, { kind: 'nudge' }, { kind: 'draw' }, { kind: 'marquee' }, () => null)
     .exhaustive()
 }
@@ -118,8 +119,8 @@ const offsetForShapeAtom = atomFamily((id: string) =>
   selectAtom(activeGestureAtom, (gesture) => offsetOf(gesture, id), offsetEqual),
 )
 
-const resizeRectForShapeAtom = atomFamily((id: string) =>
-  selectAtom(activeGestureAtom, (gesture) => resizeRectOf(gesture, id), rectEqual),
+const geometryOverrideForShapeAtom = atomFamily((id: string) =>
+  selectAtom(activeGestureAtom, (gesture) => geometryOverrideOf(gesture, id), shapeEqual),
 )
 
 export type RenderedShape = { shape: Shape; offset: Offset | null }
@@ -131,11 +132,10 @@ export const renderedShapeAtom = atomFamily(
     atom((get) => {
       const base = get(shapeAtom(id))
       if (!base) return undefined
-      const rect = get(resizeRectForShapeAtom(id))
+      const override = get(geometryOverrideForShapeAtom(id))
       const paint = get(paintPreviewDraftForShapeAtom(id))
       const offset = get(offsetForShapeAtom(id))
-      let shape = rect ? { ...base, ...rect } : base
-      if (paint) shape = { ...shape, ...paint }
-      return { shape, offset }
+      const shape = override ?? base
+      return { shape: paint ? { ...shape, ...paint } : shape, offset }
     }),
 )

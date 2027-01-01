@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Rect } from './rect'
-import { rectEqual, translateRect, unionRects } from './rect'
+import { rectEqual, scaleRect, translateRect, unionRects } from './rect'
 
 describe('unionRects', () => {
   it('returns null for empty input', () => {
@@ -80,6 +80,123 @@ describe('translateRect', () => {
     const result = translateRect(r, 0, 0)
     expect(result).not.toBe(r)
     expect(result).toEqual(r)
+  })
+})
+
+describe('scaleRect', () => {
+  const baseRect: Rect = { x: 4, y: 4, width: 8, height: 6 }
+
+  it('returns the same reference when sx === 1 && sy === 1', () => {
+    const result = scaleRect(baseRect, { x: 0, y: 0 }, 1, 1)
+    expect(result).toBe(baseRect)
+  })
+
+  it('scales a rect from the opposite corner (positive scale)', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, 2, 3)
+
+    expect(result).toEqual({
+      x: 4,
+      y: 4,
+      width: 16,
+      height: 18,
+    })
+  })
+
+  it('handles anchor at center — halves effective offset on each side', () => {
+    const anchor = { x: 8, y: 7 }
+    const result = scaleRect(baseRect, anchor, 0.5, 0.5)
+
+    expect(result).toEqual({
+      x: 6,
+      y: 5.5,
+      width: 4,
+      height: 3,
+    })
+  })
+
+  it('flips geometry with negative sx', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, -1, 1)
+
+    expect(result).toEqual({
+      x: -4,
+      y: 4,
+      width: 8,
+      height: 6,
+    })
+  })
+
+  it('flips geometry with negative sy', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, 1, -1)
+
+    expect(result).toEqual({
+      x: 4,
+      y: -2,
+      width: 8,
+      height: 6,
+    })
+  })
+
+  it('flips geometry with both negative sx and sy', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, -1, -1)
+
+    expect(result).toEqual({
+      x: -4,
+      y: -2,
+      width: 8,
+      height: 6,
+    })
+  })
+
+  it('scales from an arbitrary anchor point', () => {
+    const anchor = { x: 12, y: 10 }
+    const result = scaleRect(baseRect, anchor, 2, 2)
+
+    expect(result).toEqual({
+      x: -4,
+      y: -2,
+      width: 16,
+      height: 12,
+    })
+  })
+
+  it('collapses to zero width when sx is 0', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, 0, 1)
+
+    expect(result).toEqual({
+      x: 4,
+      y: 4,
+      width: 0,
+      height: 6,
+    })
+  })
+
+  it('collapses to zero height when sy is 0', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, 1, 0)
+
+    expect(result).toEqual({
+      x: 4,
+      y: 4,
+      width: 8,
+      height: 0,
+    })
+  })
+
+  it('collapses to a point when both sx and sy are 0', () => {
+    const anchor = { x: 4, y: 4 }
+    const result = scaleRect(baseRect, anchor, 0, 0)
+
+    expect(result).toEqual({
+      x: 4,
+      y: 4,
+      width: 0,
+      height: 0,
+    })
   })
 })
 
