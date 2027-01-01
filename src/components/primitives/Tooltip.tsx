@@ -1,5 +1,5 @@
 // Composition wrapper for the beui Tooltip (Pattern 2, see docs/ui-primitives.md).
-// It needs no provider. The wrapper puts the label on our popover colours.
+// It needs no provider.
 
 import type { ComponentProps } from 'react'
 

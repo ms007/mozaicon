@@ -1,8 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { CANVAS_SELECTOR, drawRect, getBox } from './helpers'
-
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+import { button, CANVAS_SELECTOR, drawRect, getBox } from './helpers'
 
 const size = async (locator: Locator) => {
   const { width, height } = await getBox(locator)

@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { Button } from './Button'
 import { Tooltip, TooltipContent, TooltipTrigger } from './Tooltip'
 
+// beui's default, in ms.
+const OPEN_DELAY = 120
+
 function setup() {
   render(
     <>
@@ -34,6 +37,11 @@ const expectClosed = () =>
   waitFor(() => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
+
+async function expectStaysClosed() {
+  await new Promise((resolve) => setTimeout(resolve, OPEN_DELAY * 2))
+  expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
+}
 
 describe('Tooltip', () => {
   it('opens on hover, describes its trigger and closes when the pointer leaves', async () => {
@@ -77,6 +85,38 @@ describe('Tooltip', () => {
     await tooltip('Undo')
 
     await user.click(button('Undo'))
+
+    await expectClosed()
+    await expectStaysClosed()
+  })
+
+  it.each(['Enter', 'Space'])('closes on a press with %s and does not reopen', async (key) => {
+    const { user } = setup()
+    await user.tab()
+    await tooltip('Undo')
+
+    await user.keyboard(`[${key}]`)
+    await expectClosed()
+
+    await user.keyboard(`[${key}]`)
+    await expectStaysClosed()
+  })
+
+  it('closes on Escape when the focused field keeps the key to itself', async () => {
+    const { user } = setup()
+    render(
+      <input
+        aria-label="Name"
+        onKeyDown={(event) => {
+          event.stopPropagation()
+        }}
+      />,
+    )
+    await user.click(screen.getByRole('textbox', { name: 'Name' }))
+    await user.hover(button('Undo'))
+    await tooltip('Undo')
+
+    await user.keyboard('{Escape}')
 
     await expectClosed()
   })

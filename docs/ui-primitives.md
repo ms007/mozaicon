@@ -78,7 +78,7 @@ Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
 2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
-4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. There are three exceptions. The first is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT`, `SPRING_GLIDE` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer. The second is `lib/layers.ts`: we added `anyLayerOwnsEscape`, which the Keyboard Router calls through `src/components/primitives/layers.ts`. The third is `passEscape`, an option we added to `lib/layers.ts` and `lib/hooks/use-dismiss.ts` and set in `tooltip.tsx`. With it a tooltip closes on Escape, even if the Keyboard Router has already prevented the default, and the Escape ladder still runs (`docs/gestures.md` § Overlay Escape interception). Keep both when you vendor these files again.
+4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. There are three exceptions. The first is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT`, `SPRING_GLIDE` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer. The second is `lib/layers.ts`: we added `anyLayerOwnsEscape`, which the Keyboard Router calls through `src/components/primitives/layers.ts`. The third is the tooltip. `passEscape`, an option we added to `lib/layers.ts` and `lib/hooks/use-dismiss.ts` and set in `tooltip.tsx`, closes it on Escape and leaves the key to everything else (`docs/gestures.md` § Overlay Escape interception). `tooltip.tsx` also closes on Enter and Space, which upstream ignores. Keep these changes when you vendor the files again.
 5. **Add a header** as the first line, with the slug and the date of the copy:
    ```ts
    // beui: collapsible, 2027-01-01
@@ -98,10 +98,10 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 Use when the shadcn component's default API is exactly what the app needs. The wrapper is a named re-export — nothing more.
 
-Example, for a shadcn component `separator`:
+Live example: [`src/components/primitives/Popover.tsx`](../src/components/primitives/Popover.tsx)
 
 ```tsx
-export { Separator } from '@/components/ui/separator'
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 ```
 
 Why named re-exports: `export *` breaks the react-refresh boundary because the bundler can't statically enumerate what's leaving the module. List exports explicitly.

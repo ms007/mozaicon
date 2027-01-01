@@ -132,7 +132,7 @@ export function useDismiss(
     const closeLayer = openLayer(layer);
     const onKey = (event: KeyboardEvent) => {
       if (!dismissOnEscape || event.key !== "Escape" || !ownsEscape(layer, event)) return;
-      event.preventDefault();
+      if (!passEscape) event.preventDefault();
       dismissRef.current("escape");
     };
     const onPointer = (event: PointerEvent) => {
@@ -153,12 +153,13 @@ export function useDismiss(
       const target = event.target;
       if (target instanceof Node && !inside(target)) dismissRef.current("focus");
     };
-    window.addEventListener("keydown", onKey);
+    // In the capture phase nothing on the way can keep the key from a passEscape layer.
+    window.addEventListener("keydown", onKey, passEscape);
     if (outsidePress) window.addEventListener("pointerdown", onPointer, true);
     if (focusOutside) window.addEventListener("focusin", onFocus);
     return () => {
       closeLayer();
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, passEscape);
       window.removeEventListener("pointerdown", onPointer, true);
       window.removeEventListener("focusin", onFocus);
     };

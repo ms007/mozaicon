@@ -19,7 +19,8 @@ composition, fork) in full.
   sound code, and name the slug and the date in the first line. Four files
   differ from upstream: the springs in `lib/ease.ts` stay within 250ms,
   `lib/layers.ts` has our `anyLayerOwnsEscape`, and our `passEscape` runs
-  through `lib/layers.ts`, `lib/hooks/use-dismiss.ts` and `tooltip.tsx`.
+  through `lib/layers.ts`, `lib/hooks/use-dismiss.ts` and `tooltip.tsx`,
+  which also closes on Enter and Space.
 - **Key listeners are allowed only in the beui folder** and in the Keyboard
   Router. A wrapper in `primitives/` may not add one.
 - **App code never imports from `@/components/ui/*`.** Always import from

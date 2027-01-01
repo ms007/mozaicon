@@ -38,7 +38,8 @@ function recordEscapeOwner(event: KeyboardEvent) {
 /** Registers an open layer. Call the returned function when it closes. */
 export function openLayer(layer: Layer) {
   if (!listening) {
-    document.addEventListener("keydown", recordEscapeOwner, true);
+    // On window, so that it runs before a passEscape layer closes.
+    window.addEventListener("keydown", recordEscapeOwner, true);
     listening = true;
   }
   stack.push(layer);
@@ -48,12 +49,9 @@ export function openLayer(layer: Layer) {
   };
 }
 
-/**
- * Whether this Escape is `layer`'s to answer: it was innermost when the key went down.
- * A `passEscape` layer closes even if the Keyboard Router has already handled the key.
- */
+/** Whether this Escape is `layer`'s to answer: it was innermost when the key went down. */
 export function ownsEscape(layer: Layer, event: KeyboardEvent) {
-  if (event.defaultPrevented && !layer.passEscape) return false;
+  if (event.defaultPrevented) return false;
   const owner = escapeOwners.has(event)
     ? escapeOwners.get(event)
     : innermostEscapeLayer();

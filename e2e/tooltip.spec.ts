@@ -1,9 +1,15 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { CANVAS_SELECTOR, drawRect, getBox } from './helpers'
+import {
+  button,
+  CANVAS_SELECTOR,
+  designGridToggle,
+  drawRect,
+  getBox,
+  snapToggle,
+  tool,
+} from './helpers'
 
-const tool = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const tooltip = (page: Page, text?: string) => page.getByRole('tooltip').filter({ hasText: text })
 const shapeX = (page: Page) => page.getByTestId('selection-overlay').getAttribute('x')
 
@@ -21,7 +27,7 @@ test.describe('Tooltips', () => {
     await page.mouse.move(640, 360, { steps: 5 })
     await expect(tooltip(page)).toHaveCount(0)
 
-    const snap = button(page, 'Snap to pixel grid')
+    const snap = snapToggle(page)
     await snap.hover()
     const snapBox = await getBox(snap)
     const snapTip = await getBox(tooltip(page, 'Snap to pixel grid'))
@@ -47,7 +53,7 @@ test.describe('Tooltips', () => {
   test('a tooltip stays inside a narrow window', async ({ page }) => {
     await page.setViewportSize({ width: 220, height: 400 })
     await page.keyboard.press('Shift')
-    await button(page, 'Snap to pixel grid').focus()
+    await snapToggle(page).focus()
 
     await expect(tooltip(page, 'Snap to pixel grid')).toBeVisible()
     const box = await getBox(tooltip(page, 'Snap to pixel grid'))
@@ -64,7 +70,7 @@ test.describe('Tooltips', () => {
     const before = await shapeX(page)
     await page.keyboard.press('Shift')
 
-    await button(page, 'Snap to pixel grid').focus()
+    await snapToggle(page).focus()
     await expect(tooltip(page)).toBeVisible()
     await page.keyboard.down('ArrowRight')
     await expect.poll(() => shapeX(page)).not.toBe(before)
@@ -75,10 +81,27 @@ test.describe('Tooltips', () => {
     await expect(selected).toBeVisible()
     await page.keyboard.up('ArrowRight')
 
-    await button(page, 'Show design grid').focus()
+    await designGridToggle(page).focus()
     await expect(tooltip(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(tooltip(page)).toHaveCount(0)
     await expect(selected).toHaveCount(0)
+  })
+
+  test('Escape closes a tooltip and an open color picker and keeps the selection', async ({
+    page,
+  }) => {
+    await drawRect(page, await getBox(page.locator(CANVAS_SELECTOR)), 100, 100, 300, 250)
+    await button(page, 'Fill color').click()
+    const close = button(page, 'Close color picker')
+    await expect(close).toBeVisible()
+    await snapToggle(page).hover()
+    await expect(tooltip(page)).toBeVisible()
+
+    await page.keyboard.press('Escape')
+
+    await expect(tooltip(page)).toHaveCount(0)
+    await expect(close).toHaveCount(0)
+    await expect(button(page, 'Remove fill')).toBeVisible()
   })
 })

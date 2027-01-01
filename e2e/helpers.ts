@@ -57,6 +57,14 @@ export async function drawRect(
   await page.mouse.up()
 }
 
+export function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+export function tool(page: Page, name: string) {
+  return page.getByRole('radio', { name, exact: true })
+}
+
 export function snapToggle(page: Page) {
   return page.getByRole('button', { name: 'Snap to pixel grid' })
 }

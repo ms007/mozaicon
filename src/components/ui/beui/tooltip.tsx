@@ -1,5 +1,5 @@
 // beui: tooltip, 2027-01-02
-// Changed: passEscape in the useDismiss call is ours, see docs/ui-primitives.md.
+// Changed: passEscape and closing on a key press are ours, see docs/ui-primitives.md.
 "use client";
 // beui.dev/components/motion/tooltip
 
@@ -392,7 +392,9 @@ function TooltipRoot({
     // tap, and keyboard activation has none at all.
     const onClick = () => {
       const gesture = tap.take();
-      if (!gesture || gesture.pointerType === "mouse") return;
+      // motion's synthetic pointerdown for Enter has an empty pointerType.
+      if (!gesture?.pointerType) return finish(true);
+      if (gesture.pointerType === "mouse") return;
       if (gesture.state) close();
       else openNow();
     };

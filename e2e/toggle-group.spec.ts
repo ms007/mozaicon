@@ -1,8 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { CANVAS_SELECTOR, dragBy, drawRect, getBox, SHAPE_RECT_SELECTOR } from './helpers'
+import { CANVAS_SELECTOR, dragBy, drawRect, getBox, SHAPE_RECT_SELECTOR, tool } from './helpers'
 
-const tool = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
 const marker = (page: Page) =>
   page.getByRole('group', { name: 'Drawing tools' }).locator('[data-slot="toggle-group-marker"]')
 const shapeX = async (page: Page) =>

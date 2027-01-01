@@ -169,12 +169,13 @@ Derived scale (exposed under Tailwind):
 
 Spec #352 moves the UI to rounder forms, one component per pull request. A
 component takes these values when it moves. Until then it keeps the table above.
-Both classes are Tailwind defaults and don't depend on `--radius`.
+None of them depends on `--radius`.
 
-| Tailwind       | Pixels | Use                                                                                                                                 |
-| -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar, the Canvas Settings Bar and tooltips. |
-| `rounded-3xl`  | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                                      |
+| Tailwind         | Pixels | Use                                                                                                                       |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `rounded-full`   | —      | Controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar and the Canvas Settings Bar. |
+| `rounded-[13px]` | 13px   | Tooltips. One line looks like a pill, longer text gets rounded corners.                                                   |
+| `rounded-3xl`    | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                            |
 
 ## Control height
 

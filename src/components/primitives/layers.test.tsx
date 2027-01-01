@@ -167,7 +167,6 @@ describe('Escape with an open tooltip', () => {
     expect(activeTool()).toBe('select')
   })
 
-  // The router then listens before the tooltip and has already prevented the default.
   it('closes a tooltip that opened after the router and runs the ladder', async () => {
     const { user, activeTool } = setup(
       <Tooltip>
