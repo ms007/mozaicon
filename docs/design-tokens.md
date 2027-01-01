@@ -162,10 +162,10 @@ Spec #352 moves the UI to rounder forms, one component per pull request. A
 component takes these values when it moves. Until then it keeps the table above.
 Both classes are Tailwind defaults and don't depend on `--radius`.
 
-| Tailwind       | Pixels | Use                                                            |
-| -------------- | ------ | -------------------------------------------------------------- |
-| `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups.             |
-| `rounded-2xl`  | 16px   | Islands and overlays: panels, popovers, color picker, dialogs. |
+| Tailwind       | Pixels | Use                                                                                                        |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups. Also the toolbar, the Canvas Settings Bar and tooltips. |
+| `rounded-3xl`  | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                             |
 
 ## Control height
 

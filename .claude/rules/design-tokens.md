@@ -38,7 +38,7 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   is for the Artboard / stage surface — don't use it elsewhere. See the Radii
   table in `docs/design-tokens.md` (`rounded-md` covers "small inputs").
 - **beui look:** a component that moves to beui uses `rounded-full` and 32px
-  (`h-8`) for controls, 40px (`h-10`) for export buttons and `rounded-2xl` for
+  (`h-8`) for controls, 40px (`h-10`) for export buttons and `rounded-3xl` (24px) for
   islands and overlays. Components that have not moved keep the radii above.
 - **Focus ring:** always brand. `ring-ring` resolves to `--primary`.
 - **Motion:** `transition-*` utilities default to **120ms** + DS `ease-out`
