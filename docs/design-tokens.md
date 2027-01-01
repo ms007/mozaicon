@@ -14,10 +14,20 @@ gets fixed.
 
 - **Selector:** `.dark` class on an ancestor (enabled via
   `@custom-variant dark (&:is(.dark *))`). **Not** `[data-theme="dark"]`.
-- **Default:** light. `:root` carries the light palette; `.dark` only carries
-  overrides.
-- **Toggling:** add / remove the `dark` class on `<html>` (or any ancestor of
-  the themed subtree).
+- **Palettes:** `:root` carries the light palette; `.dark` only carries
+  overrides. Both set `color-scheme`, so native scrollbars and form controls
+  follow.
+- **Choice:** the theme switch in the top bar (`src/components/ThemeSwitch.tsx`)
+  offers Light, Dark and System. System is the default. The choice is
+  `themeAtom`, see [`state.md`](./state.md) § Theme.
+- **Toggling:** `followTheme` (`src/store/followTheme.ts`) sets or removes
+  `dark` on `<html>` while the app runs. Under System it follows the operating
+  system while the app is open. Storybook sets the class from its own toolbar.
+- **First paint:** an inline script in `index.html` sets the class before the
+  app loads, so the page never shows the wrong theme. It repeats the rule of
+  `followTheme`, and `src/store/followTheme.test.ts` checks that both agree.
+- **Page background:** `bg-muted` in light mode and `bg-background` in dark mode,
+  so the page is darker than `--card` in both.
 - **Storage format:** OKLCH. Hex values in the comments are the DS source
   colors; OKLCH is the runtime format. Alpha-composited tokens (notably
   `--primary-muted`) are approximate round-trips from the DS hex/rgba source.
@@ -26,7 +36,7 @@ gets fixed.
 
 Each row: DS name → CSS variable → shadcn role → Tailwind utility → light
 OKLCH → dark OKLCH. Copy-paste OKLCH values from this table; they match
-`src/index.css` verbatim.
+`src/index.css` verbatim, and `src/designTokens.test.ts` checks it.
 
 ### Surfaces & Text
 

@@ -7,26 +7,26 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/primitives/ToggleGrou
 import { getPillStyle } from '@/components/segmented-pill'
 import { cn } from '@/lib/utils'
 
-export type SegmentedOption = {
-  value: string
+export type SegmentedOption<T extends string = string> = {
+  value: T
   label: ReactNode
 }
 
-export type SegmentedProps = {
-  options: SegmentedOption[]
-  value: string
-  onChange: (value: string) => void
+export type SegmentedProps<T extends string = string> = {
+  options: SegmentedOption<T>[]
+  value: T
+  onChange: (value: T) => void
   className?: string
   'aria-label'?: string
 }
 
-export function Segmented({
+export function Segmented<T extends string>({
   options,
   value,
   onChange,
   className,
   'aria-label': ariaLabel,
-}: SegmentedProps) {
+}: SegmentedProps<T>) {
   const activeIndex = options.findIndex((option) => option.value === value)
   const pillStyle = getPillStyle(activeIndex, options.length)
 
@@ -37,7 +37,11 @@ export function Segmented({
       onValueChange={(next) => {
         // Radix fires "" when the user re-clicks the active segment. A
         // segmented control shouldn't allow deselection — swallow that case.
-        if (next) onChange(next)
+        if (next) onChange(next as T)
+      }}
+      onKeyDown={(e) => {
+        // The arrows move the focus here. The Keyboard Router would also nudge the selected shapes.
+        if (e.key.startsWith('Arrow')) e.stopPropagation()
       }}
       aria-label={ariaLabel}
       className={cn(

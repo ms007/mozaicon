@@ -1,4 +1,5 @@
 import { Badge } from '@/components/primitives/Badge'
+import { ThemeSwitch } from '@/components/ThemeSwitch'
 import { Wordmark } from '@/components/Wordmark'
 
 export function TopBar() {
@@ -12,6 +13,9 @@ export function TopBar() {
       >
         beta
       </Badge>
+      <div className="ml-auto">
+        <ThemeSwitch />
+      </div>
     </header>
   )
 }

@@ -89,7 +89,7 @@ Full pipeline, Export Parity invariant, and naming rules → [`export.md`](./exp
 
 ## Persistence
 
-Persistence is **designed for but not yet wired** (follow-up to PRD #219). The state is shaped so a thin persistence subscriber attaches to `projectAtom` without leaking storage concerns into commands:
+The theme is the only thing kept across a reload, in `localStorage` ([`state.md`](./state.md) § Theme). Persistence of the project is **designed for but not yet wired** (follow-up to PRD #219). The state is shaped so a thin persistence subscriber attaches to `projectAtom` without leaking storage concerns into commands:
 
 - **IndexedDB** will store the project keyed by its id. No storage library is installed yet; `features/storage/` is an empty placeholder.
 - Auto-save will be a Jotai effect atom that debounces writes on `projectAtom` changes (1s debounce).

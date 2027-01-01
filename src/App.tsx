@@ -34,7 +34,7 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <div className="bg-muted flex h-svh flex-col">
+      <div className="bg-muted dark:bg-background flex h-svh flex-col">
         <TopBar />
         <div className="flex flex-1 overflow-hidden">
           <aside

@@ -7,7 +7,7 @@ Static visual scaffolding around and inside the canvas. Gesture-driven overlays 
 The canvas area is a three-layer surface stack, outermost in:
 
 ```
-┌── Page (bg-muted) ─────────────────────────┐
+┌── Page (bg-muted, dark: bg-background) ────┐
 │                                             │
 │  ┌── Artboard (bg-card, rounded-xl) ────────┐
 │  │  padding                                 │
@@ -20,13 +20,13 @@ The canvas area is a three-layer surface stack, outermost in:
 └─────────────────────────────────────────────┘
 ```
 
-| Layer        | Element | Surface token | Role                                                        |
-| ------------ | ------- | ------------- | ----------------------------------------------------------- |
-| **Page**     | `<div>` | `bg-muted`    | App background, muted neutral.                              |
-| **Artboard** | `<div>` | `bg-card`     | Frames the canvas with padding; same surface as the canvas. |
-| **Canvas**   | `<svg>` | `bg-card`     | The work area; shares the Artboard's surface.               |
+| Layer        | Element | Surface token                            | Role                                                        |
+| ------------ | ------- | ---------------------------------------- | ----------------------------------------------------------- |
+| **Page**     | `<div>` | `bg-muted`, in dark mode `bg-background` | App background, darker than the Artboard in both themes.    |
+| **Artboard** | `<div>` | `bg-card`                                | Frames the canvas with padding; same surface as the canvas. |
+| **Canvas**   | `<svg>` | `bg-card`                                | The work area; shares the Artboard's surface.               |
 
-Artboard and Canvas share `bg-card` and read as one raised surface; the surrounding Page (`bg-muted`) sets it off. The single brightness step muted → card frames the work area — no border or shadow is needed.
+Artboard and Canvas share `bg-card` and read as one raised surface; the surrounding Page is darker and sets it off. In dark mode `bg-muted` is lighter than `bg-card`, so the Page uses `bg-background` there. The single brightness step from Page to card frames the work area — no border or shadow is needed.
 
 ## Artboard
 
@@ -38,7 +38,7 @@ The gesture-origin surface. A `<div>` that frames the canvas with padding. The *
 bg-card  rounded-xl  style.padding = ARTBOARD_PADDING  style.cursor from the active tool's cursor(state)
 ```
 
-- **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the `bg-muted` page.
+- **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the darker page.
 - **`rounded-xl`** (10px) — the only DS-sanctioned use of this radius token. See [`design-tokens.md`](./design-tokens.md) → Radii.
 - **Padding** — `ARTBOARD_PADDING` (`store/atoms/canvas.ts`), derived as `CANVAS_SIZE / 24`: one unit of a 24×24 icon, 22px. It is set inline so it follows the canvas size instead of repeating it.
 - No border, no shadow.

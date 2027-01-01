@@ -51,6 +51,8 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   fields. Reduced motion is handled once in `src/lib/reducedMotion.ts`,
   except for `useSpring`, where the component checks `useReducedMotion`.
 - **Dark mode:** `.dark` class on an ancestor (not `[data-theme="dark"]`).
+  In the app only `followTheme` and the inline script in `index.html` set it;
+  change both together.
 
 ## Where to change things
 

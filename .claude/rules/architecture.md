@@ -71,6 +71,8 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
 - **The Design Grid setting is UI state too.** `showDesignGridAtom` is
   session-local and off by default, with the same rules; `CanvasStage` reads
   the derived `designGridShownAtom`. See @docs/state.md § Design Grid.
+- **The theme is UI state too,** but persisted in `localStorage` (`themeAtom`).
+  No command, no History Entry. See @docs/state.md § Theme.
 - **Evict `atomFamily` entries when their key dies.** A command that deletes
   a shape also calls `shapeAtom.remove(id)`, otherwise the family leaks.
 - **Per-shape canvas components stay stateless** (undo can remount them).
