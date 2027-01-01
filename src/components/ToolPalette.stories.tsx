@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 
-import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { Ellipse, Rect, toolIcons } from '@/icons'
 
 import { type ToolOption, ToolPalette } from './ToolPalette'
@@ -12,13 +11,6 @@ const meta = {
   title: 'Components/ToolPalette',
   component: ToolPalette,
   parameters: { layout: 'centered' },
-  decorators: [
-    (Story) => (
-      <TooltipProvider>
-        <Story />
-      </TooltipProvider>
-    ),
-  ],
 } satisfies Meta<typeof ToolPalette>
 
 export default meta

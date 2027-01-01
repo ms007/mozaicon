@@ -18,7 +18,7 @@ src/
 Each folder has one role:
 
 - **`src/components/ui/`** — vendor code. Populated by `pnpm dlx shadcn@latest add <name>`. Treated like `node_modules`: don't hand-edit, don't reformat, don't lint for react-refresh boundaries. `eslint.config.js` disables `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban (`no-restricted-syntax` keeps only its other selectors) here so regenerated files stay byte-identical to shadcn output.
-- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Six more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `restrict-template-expressions` and `react-hooks/refs`.
+- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Ten more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
 - **`src/components/primitives/`** — our stable seam. Every shadcn or beui primitive the app uses has exactly one wrapper file here. This is what call-sites import.
 - **`src/components/*.tsx`** (top level) and **`src/features/**`** — application code. Imports primitives by `@/components/primitives/<Name>`, never from `@/components/ui/\*`.
 
@@ -78,7 +78,7 @@ Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
 2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
-4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. There are two exceptions. The first is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT`, `SPRING_GLIDE` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer. The second is `lib/layers.ts`: we added `anyLayerOwnsEscape`, which the Keyboard Router calls through `src/components/primitives/layers.ts`. Keep it when you vendor the file again.
+4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. There are three exceptions. The first is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT`, `SPRING_GLIDE` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer. The second is `lib/layers.ts`: we added `anyLayerOwnsEscape`, which the Keyboard Router calls through `src/components/primitives/layers.ts`. The third is `passEscape`, an option we added to `lib/layers.ts` and `lib/hooks/use-dismiss.ts` and set in `tooltip.tsx`. With it a tooltip closes on Escape, even if the Keyboard Router has already prevented the default, and the Escape ladder still runs (`docs/gestures.md` § Overlay Escape interception). Keep both when you vendor these files again.
 5. **Add a header** as the first line, with the slug and the date of the copy:
    ```ts
    // beui: collapsible, 2027-01-01
@@ -98,15 +98,10 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 Use when the shadcn component's default API is exactly what the app needs. The wrapper is a named re-export — nothing more.
 
-Live example: [`src/components/primitives/Tooltip.tsx`](../src/components/primitives/Tooltip.tsx)
+Example, for a shadcn component `separator`:
 
 ```tsx
-// Pass-through wrapper for the shadcn Tooltip primitive (Pattern 1 — see
-// docs/ui-primitives.md). No behavior added; DS tokens in index.css retint it.
-//
-// Named re-exports (not `export *`) so react-refresh can statically see what
-// leaves this module.
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+export { Separator } from '@/components/ui/separator'
 ```
 
 Why named re-exports: `export *` breaks the react-refresh boundary because the bundler can't statically enumerate what's leaving the module. List exports explicitly.
@@ -116,6 +111,8 @@ Why named re-exports: `export *` breaks the react-refresh boundary because the b
 Use when you want to bake in a default className, a default variant, or props that are always forwarded the same way. Keep the underlying primitive's full prop surface intact.
 
 Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). It wraps beui's `button-base`, maps our variants (`default`, `primary`, `ghost`, `destructive`) and sizes onto it, and adds a focus ring and the `pressed` prop. It leaves out beui's `ripple` and `pressScale`, so every button gives the same press feedback. `pressed` sets `aria-pressed`, and the pressed look reads that attribute.
+
+[`src/components/primitives/Tooltip.tsx`](../src/components/primitives/Tooltip.tsx) is a smaller one. It re-exports `Tooltip` and `TooltipTrigger` and puts `TooltipContent` on our popover colours. A tooltip needs no provider: the delay of 120ms and the rule that a neighbour opens at once are built in. `TooltipTrigger asChild` sets only a `ref` and `aria-describedby` on its child, so the child keeps its own `data-state`.
 
 `Button` has no `asChild`. To give a Radix part the look of a button, put the part on the outside and the button inside:
 

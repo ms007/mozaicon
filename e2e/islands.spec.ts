@@ -132,21 +132,6 @@ test.describe('Islands', () => {
     await expect(section(page, 'Fill')).toBeFocused()
   })
 
-  test('tooltips of the bars open away from the window edge', async ({ page }) => {
-    const rect = page.getByRole('radio', { name: 'Rectangle' })
-    await rect.hover()
-    const tip = page.locator('[data-slot="tooltip-content"]')
-    await expect(tip).toHaveAttribute('data-side', 'top')
-
-    await page.mouse.move(640, 360, { steps: 5 })
-    await expect(tip).toHaveCount(0)
-    await page.getByRole('button', { name: 'Snap to pixel grid' }).hover()
-    await expect(tip.filter({ hasText: 'Snap to pixel grid' })).toHaveAttribute(
-      'data-side',
-      'bottom',
-    )
-  })
-
   test('an island taller than the window scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 300 })
     await drawRect(page, await getBox(page.locator(CANVAS_SELECTOR)), 200, 200, 300, 300)

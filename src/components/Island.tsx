@@ -4,12 +4,7 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/primitives/Button'
 import { SPRING_LAYOUT } from '@/components/primitives/springs'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/primitives/Tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/Tooltip'
 import { ExpandPanel, ShrinkPanel } from '@/icons'
 import { cn } from '@/lib/utils'
 import { shrunkIslandsAtom, toggleIslandAtom } from '@/store/atoms/islands'
@@ -52,26 +47,24 @@ export function Island({ id, label, title, children }: IslandProps) {
           {title}
         </p>
       </div>
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${action} ${title} panel`}
-              className="text-muted-foreground absolute top-1.5 right-1.5"
-              onClick={() => {
-                toggleIsland(id)
-              }}
-            >
-              {shrunk ? <ExpandPanel /> : <ShrinkPanel />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side={id === 'left' ? 'right' : 'left'}>
-            {action} panel (both: .)
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`${action} ${title} panel`}
+            className="text-muted-foreground absolute top-1.5 right-1.5"
+            onClick={() => {
+              toggleIsland(id)
+            }}
+          >
+            {shrunk ? <ExpandPanel /> : <ShrinkPanel />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side={id === 'left' ? 'right' : 'left'}>
+          {action} panel (both: .)
+        </TooltipContent>
+      </Tooltip>
       <div
         className="relative min-h-0 overflow-y-auto pb-1.5 [scrollbar-width:thin]"
         style={{ width: ISLAND_WIDTH }}

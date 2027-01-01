@@ -40,21 +40,18 @@ export function ToolPalette({
       {options.map((option) => (
         <Tooltip key={option.value}>
           <TooltipTrigger asChild>
-            {/* The Tooltip sets its own data-state, which would replace the one of the item. */}
-            <div>
-              <ToggleGroupItem
-                onClick={() => onItemClick?.(option.value)}
-                value={option.value}
-                aria-label={option.label}
-                className={cn(
-                  'text-muted-foreground size-9 active:scale-[0.97]',
-                  'data-[state=off]:hover:bg-accent data-[state=off]:hover:text-foreground',
-                  'data-[state=on]:text-primary-subtle',
-                )}
-              >
-                {option.icon}
-              </ToggleGroupItem>
-            </div>
+            <ToggleGroupItem
+              onClick={() => onItemClick?.(option.value)}
+              value={option.value}
+              aria-label={option.label}
+              className={cn(
+                'text-muted-foreground size-9 active:scale-[0.97]',
+                'data-[state=off]:hover:bg-accent data-[state=off]:hover:text-foreground',
+                'data-[state=on]:text-primary-subtle',
+              )}
+            >
+              {option.icon}
+            </ToggleGroupItem>
           </TooltipTrigger>
           <TooltipContent side="top">
             {option.label}

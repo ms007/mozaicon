@@ -107,7 +107,7 @@ The ladder is "one step up" — Escape never reaches past the first rung that ap
 
 An open overlay that handles Escape must keep the ladder from running. How depends on where the overlay comes from.
 
-**beui overlays.** They listen for Escape on `window`, as the Keyboard Router does, so they can't stop the event before it reaches the router. Each open overlay is a layer in beui's stack (`src/components/ui/beui/lib/layers.ts`). The router asks `anyLayerOwnsEscape(event)` and does nothing if a layer answers this Escape. Only the innermost layer that handles Escape closes, so two open overlays take two presses, and the next press runs the ladder. A layer opened with `escape: false` doesn't count. An overlay that uses `useDismiss` is registered without extra code.
+**beui overlays.** They listen for Escape on `window`, as the Keyboard Router does, so they can't stop the event before it reaches the router. Each open overlay is a layer in beui's stack (`src/components/ui/beui/lib/layers.ts`). The router asks `anyLayerOwnsEscape(event)` and does nothing if a layer answers this Escape. Only the innermost layer that handles Escape closes, so two open overlays take two presses, and the next press runs the ladder. A layer opened with `escape: false` doesn't count. A layer opened with `passEscape: true` closes on Escape but doesn't keep the ladder from running, unless another overlay is open below it. The tooltip is the only such layer: it opens by itself, so closing it must not cost the user the Escape that cancels a gesture or clears the selection. An overlay that uses `useDismiss` is registered without extra code.
 
 **Radix overlays.** They must stop Escape before it reaches `window`. The _Color Picker_ popover is such a case. Without it the ladder would switch the tool or clear the selection while the picker stays open; instead the popover intercepts Escape (Radix `onEscapeKeyDown`) and calls `stopPropagation()`, resolving it in two local steps:
 
@@ -115,8 +115,6 @@ An open overlay that handles Escape must keep the ladder from running. How depen
 2. Otherwise → close the popover and discard the preview draft (revert to the color before opening), without committing.
 
 Because the event never reaches the router, the central ladder's tool-deactivate and clear-selection rungs stay untouched. Closing a picker doesn't deactivate the active tool.
-
-The Radix tooltip is the exception. It closes on Escape without stopping the event, so the ladder runs as well.
 
 ## Paint-Merging Drafts
 

@@ -2,7 +2,6 @@ import { useStore } from 'jotai'
 import { useMemo } from 'react'
 
 import { Island } from '@/components/Island'
-import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { TopBar } from '@/components/TopBar'
 import { Artboard } from '@/features/canvas/Artboard'
 import { createCanvasBindings } from '@/features/canvas/bindings'
@@ -36,20 +35,18 @@ export default function App() {
   useGlobalShortcuts(bindings)
 
   return (
-    <TooltipProvider>
-      <div className="bg-muted dark:bg-background relative h-svh overflow-hidden">
-        <TopBar />
-        <Island id="left" label="Left panel" title="Project">
-          <IconsPanel />
-          <LayersPanel />
-        </Island>
-        <main className="absolute inset-0 flex items-center justify-center">
-          <CanvasSettingsBar />
-          <Toolbar />
-          <Artboard />
-        </main>
-        <PropertiesPanel />
-      </div>
-    </TooltipProvider>
+    <div className="bg-muted dark:bg-background relative h-svh overflow-hidden">
+      <TopBar />
+      <Island id="left" label="Left panel" title="Project">
+        <IconsPanel />
+        <LayersPanel />
+      </Island>
+      <main className="absolute inset-0 flex items-center justify-center">
+        <CanvasSettingsBar />
+        <Toolbar />
+        <Artboard />
+      </main>
+      <PropertiesPanel />
+    </div>
   )
 }

@@ -2,13 +2,13 @@ import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { isActiveToolBusy, switchTool } from '@/features/canvas/input/activeTool'
 import { showDesignGridAtom } from '@/store/atoms/designGrid'
 import { activeIconAtom } from '@/store/atoms/project'
 import { snapToPixelGridAtom } from '@/store/atoms/snapToPixelGrid'
 import { addIconCommand } from '@/store/commands/iconCommands'
 import { pressKey, renderArtboard } from '@/test/artboard'
+import { findTooltip } from '@/test/findTooltip'
 import { makeIcon, makeRect } from '@/test/fixtures/shapes'
 import { countUndoSteps, resetHistory } from '@/test/history'
 
@@ -24,9 +24,7 @@ function setup(tool: 'select' | 'rect' = 'rect') {
       switchTool(store, tool)
       resetHistory(store)
     },
-    <TooltipProvider>
-      <CanvasSettingsBar />
-    </TooltipProvider>,
+    <CanvasSettingsBar />,
   )
   const toggle = () => screen.getByRole('button', { name: 'Show design grid' })
   const designGrid = () => h.container.querySelector('[data-testid="design-grid"]')
@@ -76,7 +74,7 @@ describe('Design Grid toggle', () => {
 
     await userEvent.hover(h.toggle())
 
-    const tooltip = await screen.findByRole('tooltip')
+    const tooltip = await findTooltip(h.frames)
     expect(tooltip).toHaveTextContent('Show design grid')
     expect(tooltip).toHaveTextContent('Shift+K')
   })

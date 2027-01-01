@@ -1,5 +1,5 @@
 // beui: tooltip, 2027-01-02
-// Changed: anyLayerOwnsEscape is ours, see docs/ui-primitives.md.
+// Changed: anyLayerOwnsEscape and passEscape are ours, see docs/ui-primitives.md.
 /**
  * Every open overlay on the page, innermost last: focus traps, modal scopes
  * and dismissable menus all register here. Overlays have no shared z-order to
@@ -14,6 +14,8 @@ export interface Layer {
   traps?: boolean;
   /** False for a layer that ignores Escape, so the key reaches the one below. */
   escape?: boolean;
+  /** True for a layer that closes on Escape but leaves the key to the Keyboard Router too. */
+  passEscape?: boolean;
 }
 
 const stack: Layer[] = [];
@@ -46,9 +48,12 @@ export function openLayer(layer: Layer) {
   };
 }
 
-/** Whether this Escape is `layer`'s to answer: it was innermost when the key went down. */
+/**
+ * Whether this Escape is `layer`'s to answer: it was innermost when the key went down.
+ * A `passEscape` layer closes even if the Keyboard Router has already handled the key.
+ */
 export function ownsEscape(layer: Layer, event: KeyboardEvent) {
-  if (event.defaultPrevented) return false;
+  if (event.defaultPrevented && !layer.passEscape) return false;
   const owner = escapeOwners.has(event)
     ? escapeOwners.get(event)
     : innermostEscapeLayer();
@@ -58,12 +63,14 @@ export function ownsEscape(layer: Layer, event: KeyboardEvent) {
 /**
  * Whether this Escape is any open layer's to answer. Unlike `ownsEscape` it
  * ignores `defaultPrevented`, which other code may set for its own reasons.
+ * A `passEscape` layer only counts if a layer without it is open as well.
  */
 export function anyLayerOwnsEscape(event: KeyboardEvent) {
   const owner = escapeOwners.has(event)
     ? escapeOwners.get(event)
     : innermostEscapeLayer();
-  return owner !== undefined;
+  if (!owner?.passEscape) return owner !== undefined;
+  return stack.some((layer) => layer.escape !== false && !layer.passEscape);
 }
 
 /** Whether `target` sits in a layer opened on top of `layer`. */

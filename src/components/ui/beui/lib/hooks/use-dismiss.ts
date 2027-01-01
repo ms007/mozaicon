@@ -1,4 +1,5 @@
 // beui: tooltip, 2027-01-02
+// Changed: the passEscape option is ours, see docs/ui-primitives.md.
 "use client";
 
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
@@ -29,6 +30,8 @@ export interface DismissOptions {
   behavior?: DismissBehavior;
   /** Dismiss on Escape as well. Default true. */
   escape?: boolean;
+  /** Close on Escape but leave the key to the Keyboard Router too. Default false. */
+  passEscape?: boolean;
   /** Dismiss when focus moves outside, as a combobox does on Tab. Default false. */
   focusOutside?: boolean;
   /**
@@ -98,6 +101,7 @@ export function useDismiss(
   {
     behavior = "pass-through",
     escape: dismissOnEscape = true,
+    passEscape = false,
     focusOutside = false,
     outsidePress = true,
     ignore,
@@ -123,6 +127,7 @@ export function useDismiss(
         ? (target) => Boolean(layerRef.current?.contains(target))
         : inside,
       escape: dismissOnEscape,
+      passEscape,
     };
     const closeLayer = openLayer(layer);
     const onKey = (event: KeyboardEvent) => {
@@ -157,5 +162,5 @@ export function useDismiss(
       window.removeEventListener("pointerdown", onPointer, true);
       window.removeEventListener("focusin", onFocus);
     };
-  }, [open, ref, behavior, dismissOnEscape, focusOutside, outsidePress, layerRef]);
+  }, [open, ref, behavior, dismissOnEscape, passEscape, focusOutside, outsidePress, layerRef]);
 }

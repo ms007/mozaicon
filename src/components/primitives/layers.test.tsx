@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createStore, Provider } from 'jotai'
 import { type PropsWithChildren, type ReactNode, useRef, useState } from 'react'
@@ -12,7 +12,7 @@ import { buildBindings, type ShortcutBinding } from '@/features/shortcuts/regist
 import { useGlobalShortcuts } from '@/features/shortcuts/useGlobalShortcuts'
 
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './AlertDialog'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './Tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from './Tooltip'
 
 function Overlay({ name, escape }: { name: string; escape?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -143,22 +143,65 @@ describe('Escape with an open Radix overlay', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(activeTool()).toBe('rect')
   })
+})
 
-  // Radix prevents the default of this Escape, so the router must not read defaultPrevented.
-  it('closes a tooltip and runs the ladder', async () => {
-    const { user, activeTool } = setup(
-      <TooltipProvider>
-        <Tooltip defaultOpen>
-          <TooltipTrigger>Undo</TooltipTrigger>
-          <TooltipContent>Undo the last step</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>,
-    )
-    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+describe('Escape with an open tooltip', () => {
+  const tooltip = (
+    <Tooltip defaultOpen>
+      <TooltipTrigger>Undo</TooltipTrigger>
+      <TooltipContent>Undo the last step</TooltipContent>
+    </Tooltip>
+  )
+  const expectTooltipClosed = () =>
+    waitFor(() => {
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    })
+
+  it('closes the tooltip and runs the ladder', async () => {
+    const { user, activeTool } = setup(tooltip)
+    await screen.findByRole('tooltip')
 
     await user.keyboard('{Escape}')
 
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await expectTooltipClosed()
     expect(activeTool()).toBe('select')
+  })
+
+  // The router then listens before the tooltip and has already prevented the default.
+  it('closes a tooltip that opened after the router and runs the ladder', async () => {
+    const { user, activeTool } = setup(
+      <Tooltip>
+        <TooltipTrigger>Undo</TooltipTrigger>
+        <TooltipContent>Undo the last step</TooltipContent>
+      </Tooltip>,
+    )
+    await user.tab()
+    await screen.findByRole('tooltip')
+
+    await user.keyboard('{Escape}')
+
+    await expectTooltipClosed()
+    expect(activeTool()).toBe('select')
+  })
+
+  it('closes only the tooltip when it lies above another overlay', async () => {
+    const { user, activeTool } = setup(
+      <>
+        <Overlay name="Menu" />
+        {tooltip}
+      </>,
+    )
+    await user.click(openOverlay('Menu'))
+    await user.hover(screen.getByRole('button', { name: 'Undo' }))
+    await screen.findByRole('tooltip')
+
+    await user.keyboard('{Escape}')
+    await expectTooltipClosed()
+    expect(overlay('Menu')).toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
+
+    await user.keyboard('{Escape}')
+    expect(overlay('Menu')).not.toBeInTheDocument()
+    expect(activeTool()).toBe('rect')
   })
 })
