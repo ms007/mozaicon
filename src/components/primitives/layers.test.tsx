@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createStore, Provider } from 'jotai'
 import { type PropsWithChildren, type ReactNode, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { describe, expect, it } from 'vitest'
 
 import { useDismiss } from '@/components/ui/beui/lib/hooks/use-dismiss'
@@ -19,7 +20,10 @@ function Overlay({ name, escape }: { name: string; escape?: boolean }) {
   useDismiss(
     open,
     () => {
-      setOpen(false)
+      // As in the browser, the layer is gone before the next window listener runs.
+      flushSync(() => {
+        setOpen(false)
+      })
     },
     ref,
     { escape, outsidePress: false },

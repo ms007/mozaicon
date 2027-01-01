@@ -1,5 +1,5 @@
 // beui: tooltip, 2027-01-02
-// Changed: layerOwnsEscape is ours, see docs/ui-primitives.md.
+// Changed: anyLayerOwnsEscape is ours, see docs/ui-primitives.md.
 /**
  * Every open overlay on the page, innermost last: focus traps, modal scopes
  * and dismissable menus all register here. Overlays have no shared z-order to
@@ -59,7 +59,7 @@ export function ownsEscape(layer: Layer, event: KeyboardEvent) {
  * Whether this Escape is any open layer's to answer. Unlike `ownsEscape` it
  * ignores `defaultPrevented`, which other code may set for its own reasons.
  */
-export function layerOwnsEscape(event: KeyboardEvent) {
+export function anyLayerOwnsEscape(event: KeyboardEvent) {
   const owner = escapeOwners.has(event)
     ? escapeOwners.get(event)
     : innermostEscapeLayer();

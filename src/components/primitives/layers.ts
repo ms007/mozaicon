@@ -1,1 +1,1 @@
-export { layerOwnsEscape } from '@/components/ui/beui/lib/layers'
+export { anyLayerOwnsEscape } from '@/components/ui/beui/lib/layers'

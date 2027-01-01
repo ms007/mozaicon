@@ -1,7 +1,7 @@
 import { useStore } from 'jotai'
 import { useEffect } from 'react'
 
-import { layerOwnsEscape } from '@/components/primitives/layers'
+import { anyLayerOwnsEscape } from '@/components/primitives/layers'
 import { type KeyEvent, sendKeyToActiveTool } from '@/features/canvas/input/activeTool'
 import type { Modifiers } from '@/features/canvas/input/events'
 import { trackHeldKey } from '@/features/canvas/input/heldKeys'
@@ -31,7 +31,7 @@ export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && layerOwnsEscape(event)) return
+      if (event.key === 'Escape' && anyLayerOwnsEscape(event)) return
       const inEditable = isEditableTarget(event.target)
       if (!inEditable && event.key !== 'Escape') {
         const ev: KeyEvent = {

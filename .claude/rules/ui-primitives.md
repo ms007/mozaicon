@@ -16,8 +16,9 @@ composition, fork) in full.
   `pnpm dlx shadcn@latest add <name>` to regenerate.
 - **`src/components/ui/beui/*` is vendored by hand.** Never run `shadcn add` for
   beui: it would replace our `src/lib/utils.ts`. Change only import paths and
-  sound code, and name the slug and the date in the first line. Only the springs
-  in `lib/ease.ts` differ from upstream, to stay within 250ms.
+  sound code, and name the slug and the date in the first line. Two files
+  differ from upstream: the springs in `lib/ease.ts` stay within 250ms, and
+  `lib/layers.ts` has our `anyLayerOwnsEscape`.
 - **Key listeners are allowed only in the beui folder** and in the Keyboard
   Router. A wrapper in `primitives/` may not add one.
 - **App code never imports from `@/components/ui/*`.** Always import from
