@@ -9,15 +9,15 @@ const size = async (locator: Locator) => {
   return { width, height }
 }
 
-type Look = Record<'backgroundColor' | 'color' | 'boxShadow' | 'opacity', string>
+type Look = Record<'backgroundColor' | 'color' | 'boxShadow' | 'opacity' | 'filter', string>
 
 // The colours once every CSS transition has ended.
 const look = (page: Page, name: string) =>
   page.evaluate<Look>(`(async () => {
     const element = document.querySelector('button[aria-label=${JSON.stringify(name)}]')
     await Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
-    const { backgroundColor, color, boxShadow, opacity } = getComputedStyle(element)
-    return { backgroundColor, color, boxShadow, opacity }
+    const { backgroundColor, color, boxShadow, opacity, filter } = getComputedStyle(element)
+    return { backgroundColor, color, boxShadow, opacity, filter }
   })()`)
 
 test.describe('Buttons', () => {
@@ -66,9 +66,7 @@ test.describe('Buttons', () => {
         const hover = await look(page, name)
 
         await page.mouse.down()
-        await expect
-          .poll(async () => (await look(page, name)).backgroundColor, `${name} press`)
-          .not.toBe(hover.backgroundColor)
+        await expect.poll(() => look(page, name), `${name} press`).not.toEqual(hover)
         await page.mouse.move(640, 360)
         await page.mouse.up()
 
@@ -77,7 +75,13 @@ test.describe('Buttons', () => {
         await expect
           .poll(async () => (await look(page, name)).boxShadow, name)
           .not.toBe(rest.boxShadow)
+
+        const focused = await look(page, name)
+        await page.keyboard.down('Space')
+        await expect.poll(() => look(page, name), `${name} press with Space`).not.toEqual(focused)
+        // Leaving the button before the key comes up keeps it from being clicked.
         await target.blur()
+        await page.keyboard.up('Space')
       }
     })
   }

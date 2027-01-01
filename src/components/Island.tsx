@@ -59,7 +59,7 @@ export function Island({ id, label, title, children }: IslandProps) {
               variant="ghost"
               size="icon"
               aria-label={`${action} ${title} panel`}
-              className="text-muted-foreground absolute top-1.5 right-1.5 rounded-full"
+              className="text-muted-foreground absolute top-1.5 right-1.5"
               onClick={() => {
                 toggleIsland(id)
               }}

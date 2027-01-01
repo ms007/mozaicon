@@ -115,7 +115,7 @@ Why named re-exports: `export *` breaks the react-refresh boundary because the b
 
 Use when you want to bake in a default className, a default variant, or props that are always forwarded the same way. Keep the underlying primitive's full prop surface intact.
 
-Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). It wraps beui's `button-base`, maps our variants (`default`, `primary`, `ghost`, `destructive`) and sizes onto it, and adds a focus ring and the `pressed` prop. `pressed` sets `aria-pressed`, and the pressed look reads that attribute.
+Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). It wraps beui's `button-base`, maps our variants (`default`, `primary`, `ghost`, `destructive`) and sizes onto it, and adds a focus ring and the `pressed` prop. It leaves out beui's `ripple` and `pressScale`, so every button gives the same press feedback. `pressed` sets `aria-pressed`, and the pressed look reads that attribute.
 
 `Button` has no `asChild`. To give a Radix part the look of a button, put the part on the outside and the button inside:
 

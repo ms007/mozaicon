@@ -151,6 +151,8 @@ export const AllSizes: Story = {
 const VARIANTS = ['default', 'primary', 'ghost', 'destructive'] as const
 
 export const BothThemes: Story = {
+  // The light tokens sit on :root, so the left column is only light while the page is.
+  globals: { theme: 'light' },
   parameters: { layout: 'fullscreen' },
   render: () => (
     <div className="grid grid-cols-2">

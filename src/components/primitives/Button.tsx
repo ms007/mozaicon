@@ -26,10 +26,10 @@ const buttonVariants = cva(
           'bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground hover:border-border-hover active:bg-track aria-pressed:border-primary',
         // The ring has the button's own colour, so a gap sets it apart.
         primary:
-          'hover:bg-primary-hover active:bg-primary ring-offset-card focus-visible:ring-offset-2',
+          'hover:bg-primary-hover active:brightness-90 ring-offset-card focus-visible:ring-offset-2',
         ghost: 'hover:bg-accent active:bg-track',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive ring-offset-card focus-visible:ring-offset-2',
+          'bg-destructive text-destructive-foreground hover:bg-destructive-hover active:brightness-90 ring-offset-card focus-visible:ring-offset-2',
       },
       size: {
         default: 'h-8 px-3',

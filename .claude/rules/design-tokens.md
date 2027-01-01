@@ -39,8 +39,7 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   table in `docs/design-tokens.md` (`rounded-md` covers "small inputs").
 - **beui look:** a component that moves to beui uses `rounded-full` and 32px
   (`h-8`) for controls, 40px (`h-10`) for export buttons and `rounded-3xl` (24px) for
-  islands and overlays. `Button` has moved: its sizes `default` and `icon` are 32px, `lg` is
-  40px. Components that have not moved keep the radii above.
+  islands and overlays. Components that have not moved keep the radii above.
 - **Focus ring:** always brand. `ring-ring` resolves to `--primary`.
 - **Motion:** `transition-*` utilities default to **120ms** + DS `ease-out`
   via `--default-transition-duration` / `--default-transition-timing-function`.
