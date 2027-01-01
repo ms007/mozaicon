@@ -3,7 +3,11 @@ import './ColorPicker.css' // react-colorful DS overrides + picker layout
 import { type CSSProperties, type KeyboardEvent, useRef, useState } from 'react'
 import { HexColorPicker } from 'react-colorful'
 
-import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
+import {
+  INPUT_DISABLED_CLASSES,
+  INPUT_SURFACE_CLASSES,
+  INPUT_TEXT_CLASSES,
+} from '@/components/primitives/Input'
 import { cn } from '@/lib/utils'
 
 const HEX6_RE = /^[0-9a-f]{6}$/i
@@ -41,13 +45,7 @@ function rgbToHex(r: number, g: number, b: number): string {
   return `#${channel(r)}${channel(g)}${channel(b)}`
 }
 
-const FIELD_CLASSES = cn(
-  INPUT_SURFACE_CLASSES,
-  'flex min-w-0 items-center gap-1',
-  'transition-colors',
-  'focus-within:border-ring',
-  'has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid',
-)
+const FIELD_CLASSES = cn(INPUT_SURFACE_CLASSES, 'flex min-w-0 items-center gap-1 px-2')
 
 const FIELD_INPUT_CLASSES = cn(
   'min-w-0 flex-1 border-0 bg-transparent p-0',
@@ -189,7 +187,7 @@ export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
       </div>
 
       <div className="flex gap-1">
-        <label className={cn(FIELD_CLASSES, 'flex-[1.8]')}>
+        <label className={cn(FIELD_CLASSES, 'flex-[2.2]')}>
           <span aria-hidden="true" className="text-muted-foreground text-md select-none">
             #
           </span>
@@ -207,7 +205,7 @@ export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
         <ChannelInput label="Red" value={r} onCommit={commitChannel(0)} />
         <ChannelInput label="Green" value={g} onCommit={commitChannel(1)} />
         <ChannelInput label="Blue" value={b} onCommit={commitChannel(2)} />
-        <label className={cn(FIELD_CLASSES, 'flex-1 justify-center px-1 opacity-50')}>
+        <label className={cn(FIELD_CLASSES, 'flex-1 justify-center px-1', INPUT_DISABLED_CLASSES)}>
           <input
             type="text"
             aria-label="Opacity (not editable)"

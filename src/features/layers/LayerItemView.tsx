@@ -67,11 +67,9 @@ export function LayerItemView({
         }
       }}
       className={cn(
-        'group/layer flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2',
+        'group/layer flex h-8 cursor-pointer items-center gap-0.5 rounded-full pl-2',
         'transition-colors outline-none',
-        // Let the rename field run to the row's right edge while editing,
-        // keeping a hair of padding so the focus ring isn't clipped.
-        editing && 'pr-0.5',
+        !editing && 'pr-2',
         'focus-visible:ring-ring focus-visible:ring-1',
         selected ? 'bg-primary-muted' : hovered ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent',
         isDragging && 'opacity-40',

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
+import { INPUT_SURFACE_CLASSES } from '@/components/primitives/Input'
 import { cn } from '@/lib/utils'
 
 interface EditableLabelProps {
@@ -53,14 +54,7 @@ export function EditableLabel({ name, onRename, onEditingChange, className }: Ed
   }, [name, onEditingChange])
 
   return (
-    <span
-      className={cn(
-        'relative flex h-6 min-w-0 flex-1 items-center rounded-sm ring-1 transition-shadow',
-        // Ring fade-in is delayed on enter so the text selection paints first;
-        // on leave, no delay so the ring vanishes with the input.
-        editing ? 'ring-ring delay-[15ms]' : 'ring-transparent',
-      )}
-    >
+    <span className="relative flex h-8 min-w-0 flex-1 items-center">
       {/* The owning row handles selection + keyboard; this span is a passive
           label whose only mouse affordances exist to suppress Chrome's native
           word-select on dblclick (which would leak a document selection into
@@ -72,7 +66,9 @@ export function EditableLabel({ name, onRename, onEditingChange, className }: Ed
         }}
         onDoubleClick={enterEditMode}
         className={cn(
-          'block min-w-0 flex-1 truncate px-1.5 pt-0.5 text-sm',
+          // The transparent border and the padding match the field, so the name
+          // stays in place when editing starts.
+          'block min-w-0 flex-1 truncate border border-transparent px-2.5 pt-0.5 text-sm',
           editing && 'invisible',
           className,
         )}
@@ -83,6 +79,7 @@ export function EditableLabel({ name, onRename, onEditingChange, className }: Ed
         <input
           ref={inputRef}
           type="text"
+          data-slot="rename-field"
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value)
@@ -97,7 +94,10 @@ export function EditableLabel({ name, onRename, onEditingChange, className }: Ed
             }
           }}
           onBlur={commit}
-          className="text-foreground bg-primary-faint absolute inset-0 block w-full rounded-sm px-1.5 pt-0.5 text-sm outline-none"
+          className={cn(
+            INPUT_SURFACE_CLASSES,
+            'text-foreground absolute inset-0 block w-full pt-0.5 text-sm',
+          )}
         />
       )}
     </span>

@@ -33,11 +33,9 @@ export function IconItem({ icon, iconCount }: IconItemProps) {
         data-slot="icon-item"
         data-editing={editing ? 'true' : 'false'}
         className={cn(
-          'group/icon flex h-7 cursor-pointer items-center rounded-md px-2 text-sm transition-colors',
+          'group/icon flex h-8 cursor-pointer items-center rounded-full text-sm transition-colors',
           'focus-visible:ring-ring outline-none focus-visible:ring-1',
-          // Let the rename field run to both row edges while editing, keeping a
-          // hair of padding so the focus ring isn't clipped.
-          editing && 'px-0.5',
+          !editing && 'pr-2',
           isActive
             ? 'bg-primary-muted text-primary-subtle'
             : 'text-muted-foreground hover:bg-accent hover:text-foreground',

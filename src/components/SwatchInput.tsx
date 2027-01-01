@@ -22,15 +22,7 @@ function toHexDigits(color: string): string {
   return HEX_DISPLAY_RE.test(trimmed) ? trimmed : ''
 }
 
-// `has-[input:...]` (not `has-[:...]`) so the field outline reacts only to the
-// hex input — the swatch button owns its own focus ring.
-const FIELD_CLASSES = cn(
-  INPUT_SURFACE_CLASSES,
-  'flex min-w-0 items-center gap-1.5',
-  'transition-colors',
-  'focus-within:border-ring',
-  'has-[input:focus-visible]:outline-ring has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-solid',
-)
+const FIELD_CLASSES = cn(INPUT_SURFACE_CLASSES, 'flex min-w-0 items-center gap-1 px-1.5')
 
 const FIELD_INPUT_CLASSES = cn(
   'min-w-0 flex-1 border-0 bg-transparent p-0',
@@ -114,7 +106,7 @@ export function SwatchInput({
         active={swatchActive}
         onSelect={onSwatchClick}
         aria-label={swatchLabel}
-        className="size-4"
+        className="size-4 rounded-full"
       />
       <input
         ref={inputRef}

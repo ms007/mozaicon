@@ -159,12 +159,12 @@ One knob retints the whole app:
 
 Derived scale (exposed under Tailwind):
 
-| Tailwind     | CSS var       | Formula          | Pixels | Use                                          |
-| ------------ | ------------- | ---------------- | ------ | -------------------------------------------- |
-| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.            |
-| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | Tags, badges, compact (28px / `h-7`) inputs. |
-| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**, full-size inputs.         |
-| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                    |
+| Tailwind     | CSS var       | Formula          | Pixels | Use                                                                                      |
+| ------------ | ------------- | ---------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.                                                        |
+| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | Tags and badges, and 28px (`h-7`) controls that have not moved yet, such as `Segmented`. |
+| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**.                                                                       |
+| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                                                                |
 
 ### Radii of the beui look
 
@@ -186,7 +186,29 @@ Both classes are Tailwind defaults and don't depend on `--radius`.
 
 Controls that have not moved to the beui look yet keep their current
 height, mostly 28px (`h-7`). `Button` has moved: `default` and `icon` are 32px,
-`lg` is 40px. The close button of the color picker stays at 24px (`icon-sm`).
+`lg` is 40px. The text fields have moved: `Input`, `NumberInput`, `SwatchInput`,
+the rename field of `EditableLabel` and the fields of the color picker are 32px.
+The layer and icon rows are 32px and `rounded-full` too, so the rename field fits.
+The close button of the color picker stays at 24px (`icon-sm`).
+
+## Text fields
+
+Every text field takes its look from `INPUT_SURFACE_CLASSES` in
+`src/components/primitives/Input.tsx`.
+
+| State    | Look                                                          |
+| -------- | ------------------------------------------------------------- |
+| Rest     | `bg-input`, `border-border`                                   |
+| Hover    | `border-border-hover`                                         |
+| Focus    | `border-ring` and a 2px ring in `--ring` at 40%               |
+| Invalid  | `border-destructive` and a 2px ring in `--destructive` at 25% |
+| Disabled | 50% opacity and no pointer events (`INPUT_DISABLED_CLASSES`)  |
+
+The classes sit on the input itself, or on a container whose direct child is a
+borderless input. The variants `field-focus:` and `field-invalid:` in
+`src/index.css` match both cases. Invalid wins over focus, and focus over hover.
+Invalid follows `aria-invalid` on the input. No field sets it yet, because a
+field restores its last value when the entry can't be read.
 
 ## Type Scale
 

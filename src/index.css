@@ -3,6 +3,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* States of a text field. The classes sit on the input itself or on the container
+ * that holds a borderless one. Tailwind sorts these after `hover:` and in this order,
+ * so focus wins over hover and invalid wins over both. */
+@custom-variant field-focus (&:is(:focus, :has(> input:focus)));
+@custom-variant field-invalid (&:is([aria-invalid='true'], :has(> input[aria-invalid='true'])));
+
 /* ─────────────────────────────────────────────────────────────────────
  * Design-system tokens.
  *
