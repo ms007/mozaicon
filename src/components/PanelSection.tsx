@@ -95,7 +95,7 @@ export function PanelSection({
         >
           <div
             className="grid items-center"
-            style={{ gridTemplateColumns: 'minmax(0, 1fr) 28px 28px' }}
+            style={{ gridTemplateColumns: 'minmax(0, 1fr) 32px 28px' }}
           >
             <h2 className="col-span-full row-start-1">
               <CollapsibleTrigger
@@ -129,7 +129,7 @@ export function PanelSection({
                     className={cn(
                       'size-7 shrink-0',
                       !folded && 'ml-auto',
-                      headerAction != null && folded && 'ml-7',
+                      headerAction != null && folded && 'ml-8',
                     )}
                   />
                 </span>

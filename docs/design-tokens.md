@@ -159,12 +159,12 @@ One knob retints the whole app:
 
 Derived scale (exposed under Tailwind):
 
-| Tailwind     | CSS var       | Formula          | Pixels | Use                                                       |
-| ------------ | ------------- | ---------------- | ------ | --------------------------------------------------------- |
-| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.                         |
-| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | **Buttons**, tags, badges, compact (28px / `h-7`) inputs. |
-| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**, full-size inputs.                      |
-| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                                 |
+| Tailwind     | CSS var       | Formula          | Pixels | Use                                          |
+| ------------ | ------------- | ---------------- | ------ | -------------------------------------------- |
+| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.            |
+| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | Tags, badges, compact (28px / `h-7`) inputs. |
+| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**, full-size inputs.         |
+| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                    |
 
 ### Radii of the beui look
 
@@ -185,7 +185,8 @@ Both classes are Tailwind defaults and don't depend on `--radius`.
 | Export buttons          | 40px   | `h-10`   |
 
 Controls that have not moved to the beui look yet keep their current
-height, mostly 28px (`h-7`).
+height, mostly 28px (`h-7`). `Button` has moved: `default` and `icon` are 32px,
+`lg` is 40px. The close button of the color picker stays at 24px (`icon-sm`).
 
 ## Type Scale
 
@@ -272,8 +273,9 @@ different cadence (e.g. slide indicators) opt out explicitly.
 
 - **Animated:** folding, opening and closing, press feedback, and the change of
   an active selection.
-  Press feedback animates only in beui components. The others keep the instant
-  `active:scale-[0.97]` from the table above.
+  Press feedback animates only in beui components, such as `Button`. The others
+  keep the instant `active:scale-[0.97]` from the table above. `Button` also
+  changes its colour while pressed, so the press shows under reduced motion.
 - **Never animated:** shapes on the canvas and numbers in fields.
 - **A transition takes at most 250ms.** New input interrupts a running one.
   A spring counts as finished once it stays within 1% of its target. beui's

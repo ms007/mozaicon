@@ -18,7 +18,7 @@ src/
 Each folder has one role:
 
 - **`src/components/ui/`** — vendor code. Populated by `pnpm dlx shadcn@latest add <name>`. Treated like `node_modules`: don't hand-edit, don't reformat, don't lint for react-refresh boundaries. `eslint.config.js` disables `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban (`no-restricted-syntax` keeps only its other selectors) here so regenerated files stay byte-identical to shadcn output.
-- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Five more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-object-type`, `restrict-template-expressions` and `react-hooks/refs`.
+- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Six more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `restrict-template-expressions` and `react-hooks/refs`.
 - **`src/components/primitives/`** — our stable seam. Every shadcn or beui primitive the app uses has exactly one wrapper file here. This is what call-sites import.
 - **`src/components/*.tsx`** (top level) and **`src/features/**`** — application code. Imports primitives by `@/components/primitives/<Name>`, never from `@/components/ui/\*`.
 
@@ -115,23 +115,14 @@ Why named re-exports: `export *` breaks the react-refresh boundary because the b
 
 Use when you want to bake in a default className, a default variant, or props that are always forwarded the same way. Keep the underlying primitive's full prop surface intact.
 
-```tsx
-// Pseudo-template — create the real file only when needed.
-import { cn } from '@/lib/utils'
-import { Button as UIButton } from '@/components/ui/button'
-import type { ComponentProps } from 'react'
+Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). It wraps beui's `button-base`, maps our variants (`default`, `primary`, `ghost`, `destructive`) and sizes onto it, and adds a focus ring and the `pressed` prop. `pressed` sets `aria-pressed`, and the pressed look reads that attribute.
 
-export function IconButton({ className, ref, ...props }: ComponentProps<typeof UIButton>) {
-  return (
-    <UIButton
-      ref={ref}
-      variant="ghost"
-      size="icon"
-      className={cn('rounded-full', className)}
-      {...props}
-    />
-  )
-}
+`Button` has no `asChild`. To give a Radix part the look of a button, put the part on the outside and the button inside:
+
+```tsx
+<AlertDialogPrimitive.Cancel asChild>
+  <Button>Cancel</Button>
+</AlertDialogPrimitive.Cancel>
 ```
 
 Notes:
@@ -152,7 +143,7 @@ When forking, copy the shadcn file into `src/components/primitives/<Name>.tsx`, 
 
 The date is the day of the fork, ISO format (e.g. `2026-04-23`). The header is a tripwire: whoever next updates shadcn sees it and knows this file needs manual reconciliation rather than a blind regen.
 
-Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). The tripwire header is right at the top of the file, and the fork collapses the shadcn variant/size surface onto the DS vocabulary — shadcn `default` → our `primary` (loud export action), shadcn `outline` → our `default` (quiet chrome), `secondary`/`link` removed, `ghost`/`destructive` kept, plus a `pressed` prop that surfaces toggle state via `aria-pressed` so DS pressed-state styling keys off the DOM attribute.
+Live example: [`src/components/primitives/Badge.tsx`](../src/components/primitives/Badge.tsx). The header is at the top of the file, and the fork reduces shadcn's variants to `default`, `primary` and `outline`.
 
 A beui component can be forked too, when its behaviour has to change. [`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the example. Its header names the beui slug and the date, and the original is not kept in `ui/beui/`.
 

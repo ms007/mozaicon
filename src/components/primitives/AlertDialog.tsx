@@ -4,7 +4,7 @@
 //   - keydown isolation: Escape closes only the dialog, and no key pressed
 //     inside it reaches the window-level shortcut / Nudge listeners.
 //   - DS chrome: card surface, DS type scale, and Cancel/Action rendered with
-//     our forked Button (`default` / `destructive`) instead of shadcn's.
+//     our Button (`default` / `destructive`) instead of shadcn's.
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 import type { ComponentProps, KeyboardEvent } from 'react'
 
@@ -63,24 +63,18 @@ export function AlertDialogDescription({
   return <UIAlertDialogDescription className={cn('text-base', className)} {...props} />
 }
 
-type ActionProps = ComponentProps<typeof AlertDialogPrimitive.Action> &
-  Pick<ButtonProps, 'variant' | 'size'>
-
-export function AlertDialogAction({ variant = 'destructive', size, ...props }: ActionProps) {
+export function AlertDialogAction({ variant = 'destructive', ...props }: ButtonProps) {
   return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Action data-slot="alert-dialog-action" {...props} />
-    </Button>
+    <AlertDialogPrimitive.Action asChild>
+      <Button data-slot="alert-dialog-action" variant={variant} {...props} />
+    </AlertDialogPrimitive.Action>
   )
 }
 
-type CancelProps = ComponentProps<typeof AlertDialogPrimitive.Cancel> &
-  Pick<ButtonProps, 'variant' | 'size'>
-
-export function AlertDialogCancel({ variant = 'default', size, ...props }: CancelProps) {
+export function AlertDialogCancel(props: ButtonProps) {
   return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Cancel data-slot="alert-dialog-cancel" {...props} />
-    </Button>
+    <AlertDialogPrimitive.Cancel asChild>
+      <Button data-slot="alert-dialog-cancel" {...props} />
+    </AlertDialogPrimitive.Cancel>
   )
 }

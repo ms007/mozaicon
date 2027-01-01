@@ -42,7 +42,7 @@ export function ExportSection() {
             <Button
               key={id}
               variant={variant}
-              size="default"
+              size="lg"
               disabled={allDisabled}
               onClick={() => {
                 handleClick(id)

@@ -183,7 +183,7 @@
  * `text-xs`, `font-sans`, etc. all resolve to DS values after this block.
  * ───────────────────────────────────────────────────────────────────── */
 @theme inline {
-  /* Radii — DS mapping: md=4px (buttons), lg=6px (cards), xl=10px (reserved). */
+  /* Radii — DS mapping: md=4px (compact inputs), lg=6px (cards), xl=10px (reserved). */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

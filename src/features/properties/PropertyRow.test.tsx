@@ -7,7 +7,7 @@ describe('PropertyRow', () => {
   it('reserves the gutter column even when no gutter content is supplied', () => {
     const { container } = render(<PropertyRow>Content</PropertyRow>)
     const row = container.querySelector('[data-slot="property-row"]')
-    expect(row).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr) 28px' })
+    expect(row).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr) 32px' })
   })
 
   it('renders gutter content in the right-hand slot', () => {

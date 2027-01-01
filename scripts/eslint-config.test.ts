@@ -151,6 +151,7 @@ describe('vendored beui files', () => {
   it.each([
     '@typescript-eslint/array-type',
     '@typescript-eslint/no-confusing-void-expression',
+    '@typescript-eslint/no-empty-function',
     '@typescript-eslint/no-empty-object-type',
     '@typescript-eslint/restrict-template-expressions',
     'react-hooks/refs',
