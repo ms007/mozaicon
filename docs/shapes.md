@@ -16,15 +16,16 @@ Shapes are stored as a **discriminated union** in `src/types/shapes.ts`, keyed o
 
 Every shape must support these operations:
 
-| Operation     | Where                           | Required |
-| ------------- | ------------------------------- | -------- |
-| Schema        | `src/types/shapes.ts`           | Yes      |
-| Element tree  | `src/lib/svg/shapeElement.ts`   | Yes      |
-| Bounding box  | `src/lib/svg/bbox/`             | Yes      |
-| Translate     | `src/lib/geometry/translate.ts` | Yes      |
-| Scale         | `src/lib/geometry/scale.ts`     | Yes      |
-| Properties UI | `src/features/properties/`      | Yes      |
-| Drawing tool  | `src/features/toolbar/tools/`   | Optional |
+| Operation     | Where                               | Required |
+| ------------- | ----------------------------------- | -------- |
+| Schema        | `src/types/shapes.ts`               | Yes      |
+| Element tree  | `src/lib/svg/shapeElement.ts`       | Yes      |
+| Bounding box  | `src/lib/svg/bbox/`                 | Yes      |
+| Translate     | `src/lib/geometry/translate.ts`     | Yes      |
+| Scale         | `src/lib/geometry/scale.ts`         | Yes      |
+| Fit to box    | `src/lib/geometry/fitShapeToBox.ts` | Yes      |
+| Properties UI | `src/features/properties/`          | Yes      |
+| Drawing tool  | `src/features/toolbar/tools/`       | Optional |
 
 If any of these is missing, `pnpm check` should fail via the exhaustiveness check (see "Exhaustiveness" below).
 
@@ -140,7 +141,9 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
 }
 ```
 
-`src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft and `resizeShapeCommand` use.
+`src/lib/geometry/scale.ts` gets the matching branch in `scaleShape(shape, anchor, sx, sy)`, which the resize draft uses.
+
+`src/lib/geometry/fitShapeToBox.ts` gets the branch that maps the shape from its own bbox to a target box. `setBboxCommand` uses it for the X, Y, W and H fields.
 
 ### 5. Properties UI
 
@@ -165,7 +168,9 @@ At minimum, add:
 - `src/lib/svg/bbox/bboxOf.test.ts` — bbox correctness
 - `src/lib/geometry/translate.test.ts` — translate preserves invariants
 - `src/lib/geometry/scale.test.ts` — scale around an anchor, flips included
+- `src/lib/geometry/fitShapeToBox.test.ts` — the result has the target bbox, other fields unchanged
 - `src/lib/svg/shapeElement.test.ts` — element tree output (tag + attrs)
+- `src/features/canvas/shapePipeline.test.ts` — a fixture and a strict schema; `tsc` fails until both exist
 
 ### 8. Verify
 

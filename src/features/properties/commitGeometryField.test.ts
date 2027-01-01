@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CORNERS } from '@/lib/geometry/corner-radius'
 import { canUndoAtom } from '@/store/atoms/history'
 import { activeIconAtom } from '@/store/atoms/project'
+import { beginLiveEditAtom } from '@/store/commands/liveEdit'
+import { resizeShapeCommand } from '@/store/commands/resizeShape'
 import { selectShapesCommand } from '@/store/commands/selectionCommands'
 import { seedMarquee } from '@/test/fixtures/marquee'
 import { countUndoSteps } from '@/test/history'
@@ -125,5 +127,21 @@ describe('commitGeometryFieldAtom', () => {
     store.set(commitGeometryFieldAtom, { field: 'x', value: 2 })
 
     expect(countUndoSteps(store)).toBe(stackBefore)
+  })
+
+  it('does not share a Live Edit with a resize', () => {
+    const store = makeStore()
+    store.set(selectShapesCommand, ['r1'])
+    const stackBefore = countUndoSteps(store)
+    store.set(beginLiveEditAtom)
+
+    store.set(commitGeometryFieldAtom, { field: 'width', value: 20 })
+    store.set(resizeShapeCommand, { r2: { x: 0, y: 0, width: 4, height: 4 } })
+
+    expect(store.get(activeIconAtom).shapes).toMatchObject([
+      { id: 'r1', width: 20 },
+      { id: 'r2', width: 4 },
+    ])
+    expect(countUndoSteps(store)).toBe(stackBefore + 2)
   })
 })
