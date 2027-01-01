@@ -10,9 +10,11 @@ import { GLOBALS_UPDATED, SET_GLOBALS } from 'storybook/internal/core-events'
 import { addons } from 'storybook/preview-api'
 
 import { toolViewAtom } from '../src/features/canvas/input/toolView'
+import { followReducedMotion } from '../src/lib/reducedMotion'
 import { registerToolView } from '../src/store/atoms/gestures/activeGesture'
 
 registerToolView(toolViewAtom)
+const stopFollowingReducedMotion = followReducedMotion()
 
 const themes = { light: '', dark: 'dark' } as const
 
@@ -42,6 +44,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     channel.off(SET_GLOBALS, applyTheme)
     channel.off(GLOBALS_UPDATED, applyTheme)
+    stopFollowingReducedMotion()
   })
 }
 

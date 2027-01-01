@@ -72,4 +72,6 @@ collapses `animation-duration`, `animation-iteration-count`,
 `transform` itself is left alone so Radix floating positioning, tooltips, and
 layout transforms keep working.
 
-No per-component authoring is needed — the base-layer rule covers everything.
+Animations that `motion` runs in JavaScript are out of reach for that rule.
+`followReducedMotion` in `src/lib/reducedMotion.ts` turns them off for the whole
+app. See `docs/design-tokens.md` for the motion rules.

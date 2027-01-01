@@ -120,3 +120,42 @@ describe('I9: one keyboard router', () => {
     expect((await restrictions(filePath, LISTENER)).filter((m) => m.includes('I9'))).toHaveLength(2)
   })
 })
+
+describe('vendored beui files', () => {
+  const BEUI = 'src/components/ui/beui/probe.tsx'
+  const LISTENER = "window.addEventListener('keydown', f)"
+  const LONG_FILE = 'f()\n'.repeat(301)
+
+  async function tooLong(filePath: string) {
+    const [result] = await eslint.lintText(LONG_FILE, { filePath })
+    return result.messages.some((m) => m.ruleId === 'max-lines')
+  }
+
+  it('may listen for keys', async () => {
+    expect(await restrictions(BEUI, LISTENER)).toEqual([])
+  })
+
+  it.each([
+    'src/components/ui/probe.tsx',
+    'src/components/primitives/Probe.tsx',
+    'src/components/Probe.tsx',
+  ])('leave the key listener ban in force in %s', async (filePath) => {
+    expect(await restrictions(filePath, LISTENER)).toEqual([expect.stringContaining('I9')])
+  })
+
+  it('may exceed the file length limit, unlike the rest of ui/', async () => {
+    expect(await tooLong(BEUI)).toBe(false)
+    expect(await tooLong('src/components/ui/probe.tsx')).toBe(true)
+  })
+
+  it('may not render raw HTML', async () => {
+    const code = '<p dangerouslySetInnerHTML={{ __html: a }} />'
+    expect(await restrictions(BEUI, code)).toHaveLength(1)
+  })
+
+  it('are imported only by the primitives layer', async () => {
+    const code = "import { Collapsible } from '@/components/ui/beui/collapsible'"
+    expect(await restrictions('src/features/layers/Probe.tsx', code)).toHaveLength(1)
+    expect(await restrictions('src/components/primitives/Probe.tsx', code)).toEqual([])
+  })
+})

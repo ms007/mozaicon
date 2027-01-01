@@ -12,7 +12,8 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
 
 - **One keyboard router.** `useGlobalShortcuts`
   (`src/features/shortcuts/useGlobalShortcuts.ts`, on the allowlist in
-  `eslint.config.js`) is the only `keydown`/`keyup` listener. It routes
+  `eslint.config.js`) is the only `keydown`/`keyup` listener outside the
+  vendored `src/components/ui/beui/`. It routes
   editable focus → `bypassEditable` bindings, then the active tool through
   `capturesKey`, then the registry bindings with the repeat filter. Never add
   another listener. Component-local `onKeyDown`/`onKeyUp` props are fine.

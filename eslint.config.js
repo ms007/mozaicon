@@ -210,6 +210,15 @@ export default defineConfig([
     },
   },
   {
+    // beui overlays bring their own key listeners and some files are longer than our limit.
+    // See docs/ui-primitives.md, "Vendoring a beui file".
+    files: ['src/components/ui/beui/**/*.{ts,tsx}'],
+    rules: {
+      'max-lines': 'off',
+      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
+    },
+  },
+  {
     // The primitives layer is allowed to reach into shadcn output,
     // and wrappers often re-export helpers (variants, types) alongside
     // the component itself, which react-refresh can't statically verify.

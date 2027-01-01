@@ -37,6 +37,9 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   panels, and any full-size input use `rounded-lg` (6px). `rounded-xl` (10px)
   is for the Artboard / stage surface — don't use it elsewhere. See the Radii
   table in `docs/design-tokens.md` (`rounded-md` covers "small inputs").
+- **beui look:** a component that moves to beui uses `rounded-full` and 32px
+  (`h-8`) for controls, 40px (`h-10`) for export buttons and `rounded-2xl` for
+  islands and overlays. Components that have not moved keep the radii above.
 - **Focus ring:** always brand. `ring-ring` resolves to `--primary`.
 - **Motion:** `transition-*` utilities default to **120ms** + DS `ease-out`
   via `--default-transition-duration` / `--default-transition-timing-function`.
@@ -44,6 +47,8 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   `duration-*` / `ease-*` needed. Override only when the cadence genuinely
   differs (e.g. `duration-200` for slide indicators). `active:scale-[0.97]`
   for press feedback (snaps instantly).
+- **`motion` animations:** at most 250ms, never on canvas shapes or numbers in
+  fields. Reduced motion is handled once in `src/lib/reducedMotion.ts`.
 - **Dark mode:** `.dark` class on an ancestor (not `[data-theme="dark"]`).
 
 ## Where to change things

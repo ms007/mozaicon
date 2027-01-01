@@ -13,7 +13,7 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 - **`docs/canvas-chrome.md`** — surface hierarchy, Artboard, Pixel Grid, Canvas-is-SVG invariant
 - **`docs/shapes.md`** — shape model and how to add a new shape type
 - **`docs/testing.md`** — test layers, golden-file conventions, Jotai test helpers
-- **`docs/ui-primitives.md`** — shadcn vendoring and the `primitives/` wrapper seam
+- **`docs/ui-primitives.md`** — shadcn and beui vendoring and the `primitives/` wrapper seam
 - **`docs/design-tokens.md`** — token storage in `src/index.css`, the DS ↔ shadcn ↔ Tailwind mapping, theme mechanics
 - **`docs/export.md`** — export pipeline, Export Parity invariant, naming rules, Sticky Export Target
 - **`docs/tools.md`** — canvas input event model, tool contract (reducers, transitions, commits), tool state and derived drafts, gesture fragments
@@ -21,7 +21,7 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 ## Tech Stack
 
 - **Build:** Vite 8, React 19, TypeScript strict
-- **UI:** Tailwind CSS v4, Radix UI via shadcn/ui
+- **UI:** Tailwind CSS v4, Radix UI via shadcn/ui, being replaced by beui and `motion` (`docs/adr/0005-beui-replaces-radix.md`)
 - **State:** Jotai + Immer (`jotai-immer`)
 - **Canvas/SVG:** Native SVG in JSX, hand-written geometry in `src/lib/geometry/`
 - **Export:** SVGO, `file-saver`. Persistence is not wired yet (see `docs/architecture.md`)
@@ -67,7 +67,7 @@ src/
   lib/              # Pure utilities, no React (svg/, geometry/, util/, ids, utils)
   components/       # App-level components
     primitives/     # Wrapper seam over shadcn — import from here
-    ui/             # Vendored shadcn (don't hand-edit, don't import directly)
+    ui/             # Vendored shadcn, and beui in ui/beui/ (don't hand-edit, don't import directly)
   types/            # Shared TS types + Zod schemas
 ```
 
@@ -143,6 +143,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 | Add a gesture           | `docs/gestures.md`      | `src/store/atoms/gestures/registry.ts`                                         |
 | Add a tool              | `docs/tools.md`         | `src/features/toolbar/registry.tsx` (`TOOL_REGISTRY`)                          |
 | Add a shadcn primitive  | `docs/ui-primitives.md` | `pnpm dlx shadcn@latest add <name>`, then wrap in `src/components/primitives/` |
+| Vendor a beui component | `docs/ui-primitives.md` | copy into `src/components/ui/beui/` by hand, never with `shadcn add`           |
 | Add an export format    | `docs/export.md`        | `src/features/export/`                                                         |
 | Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (one-shot only, see below)                |
 | Write tests             | `docs/testing.md`       | Co-located `*.test.ts` next to source                                          |
@@ -162,13 +163,17 @@ Before starting, open the matching doc — it has the full walkthrough.
 - ❌ Don't use `dangerouslySetInnerHTML`. For user SVG content, parse it via DOMParser and validate. ESLint rejects the attribute.
 - ❌ Don't bypass the command pattern for "small" changes. Undo/redo depends on it.
 - ❌ Don't import from `@/components/ui/*` outside `src/components/primitives/**`. App code goes through the primitives seam; see `docs/ui-primitives.md`. ESLint will flag it.
-- ❌ Don't add a global `keydown`/`keyup` listener. The one Keyboard Router in `src/features/shortcuts/useGlobalShortcuts.ts` is the only one (I9, enforced by ESLint; its file is the only entry on the key-listener allowlist in `eslint.config.js`). A one-shot shortcut goes in a binding table (`src/features/shortcuts/registry.ts`); a held-key Gesture (like Nudge) is a tool fragment that takes its keys through `capturesKey`. See `docs/tools.md` § Keyboard Router.
+- ❌ Don't add a global `keydown`/`keyup` listener. The one Keyboard Router in `src/features/shortcuts/useGlobalShortcuts.ts` is the only one (I9, enforced by ESLint). The key-listener allowlist in `eslint.config.js` holds its file and the vendored `src/components/ui/beui/`. A one-shot shortcut goes in a binding table (`src/features/shortcuts/registry.ts`); a held-key Gesture (like Nudge) is a tool fragment that takes its keys through `capturesKey`. See `docs/tools.md` § Keyboard Router.
 - ❌ Don't add comments that restate the code. Default is no comment; only the three buckets in `Conventions > Comments` are allowed.
 - ❌ Don't commit without running `pnpm check`.
 
 ## MCP Servers Configured
 
-No project-level MCP servers are configured (`.mcp.json` absent). Available via user-level config:
+Project-level, in `.mcp.json`:
+
+- **beui** (`https://mcp.beui.dev/mcp`, no login) — find beui components and read their usage and source. Don't follow its install commands; see `docs/ui-primitives.md`.
+
+Available via user-level config:
 
 - **Context7** (`claude.ai Context7` + `plugin:context7:context7`) — fetch up-to-date library/framework docs. Prefer this over web search for API/CLI/SDK questions.
 

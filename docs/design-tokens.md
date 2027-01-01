@@ -156,6 +156,26 @@ Derived scale (exposed under Tailwind):
 | `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**, full-size inputs.                      |
 | `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                                 |
 
+### Radii of the beui look
+
+Spec #352 moves the UI to rounder forms, one component per pull request. A
+component takes these values when it moves. Until then it keeps the table above.
+Both classes are Tailwind defaults and don't depend on `--radius`.
+
+| Tailwind       | Pixels | Use                                                            |
+| -------------- | ------ | -------------------------------------------------------------- |
+| `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups.             |
+| `rounded-2xl`  | 16px   | Islands and overlays: panels, popovers, color picker, dialogs. |
+
+## Control Height
+
+| Control                 | Height | Tailwind |
+| ----------------------- | ------ | -------- |
+| Controls in the islands | 32px   | `h-8`    |
+| Export buttons          | 40px   | `h-10`   |
+
+Controls that have not moved to the beui look yet keep their 28px (`h-7`).
+
 ## Type Scale
 
 Base is 16px (browser default). Tailwind's `text-*` utilities are overridden
@@ -237,12 +257,36 @@ different cadence (e.g. slide indicators) opt out explicitly.
 | Press feedback   | `active:scale-[0.97]`                        | Tactile compress on `:active`. Snaps instantly — `transition-colors` doesn't cover transform. |
 | Reduced motion   | `@media (prefers-reduced-motion: reduce)`    | Global base-layer rule collapses animations and transitions to ~0.                            |
 
-Reduced-motion suppression is deliberately authored at the **token layer**
+### What moves
+
+- **Animated:** folding, opening and closing, press feedback, and the change of
+  an active selection.
+- **Never animated:** shapes on the canvas and numbers in fields.
+- **A transition takes at most 250ms.** New input interrupts a running one.
+  beui's springs are not all that short: `SPRING_MORPH` in
+  `src/components/ui/beui/lib/ease.ts` runs for 500ms. The wrapper corrects it.
+- **A shortcut takes effect at once.** The animation runs alongside and blocks
+  nothing.
+- **No sounds.**
+
+### Reduced motion
+
+Under reduced motion every change is immediate. CSS and `motion` each need their
+own switch.
+
+**CSS.** Reduced-motion suppression is deliberately authored at the **token layer**
 (base CSS) rather than per-component: every component inherits the reduction
 without re-authoring. The rule collapses `animation-duration`,
 `animation-iteration-count`, `transition-duration`, `transition-delay`, and
 `scroll-behavior`; `transform` itself is left alone so Radix floating
 positioning, tooltip placement, and layout transforms keep working.
+
+**`motion`.** The CSS rule does not reach animations that `motion` runs in
+JavaScript. `followReducedMotion` in `src/lib/reducedMotion.ts` sets motion's
+global `skipAnimations` flag and follows the system setting while the app is
+open. `src/main.tsx` and `.storybook/preview.ts` call it once. It covers
+`animate`, `exit` and `layout` on every element. It does not cover `useSpring`,
+so a component that uses it must check `useReducedMotion` itself.
 
 ## Where to change things
 
