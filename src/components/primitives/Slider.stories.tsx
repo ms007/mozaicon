@@ -1,39 +1,62 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
 
-import { Slider } from './Slider'
+import { Slider, type SliderProps } from './Slider'
+
+function StatefulSlider({ value: initial, ...props }: SliderProps) {
+  const [value, setValue] = useState(initial)
+  return <Slider {...props} value={value} onValueChange={setValue} />
+}
 
 const meta = {
   title: 'Primitives/Slider',
   component: Slider,
-  parameters: {
-    layout: 'centered',
-    // In real usage the slider thumb is labelled by the surrounding property
-    // row (e.g. "Opacity"). The bare primitive has no context to label itself,
-    // so we disable the rule here rather than inventing a fake label.
-    a11y: { config: { rules: [{ id: 'aria-input-field-name', enabled: false }] } },
-  },
-  decorators: [(Story) => <div className="w-64">{Story()}</div>],
+  parameters: { layout: 'centered' },
+  decorators: [(Story) => <div className="w-48">{Story()}</div>],
+  render: (args) => <StatefulSlider {...args} />,
+  args: { label: 'Smoothing', value: 50, format: (value) => `${String(value)}%` },
 } satisfies Meta<typeof Slider>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Default: Story = {
-  args: { defaultValue: [50], min: 0, max: 100 },
+export const Default: Story = {}
+
+export const AtMin: Story = {
+  args: { value: 0 },
 }
 
-export const CustomRange: Story = {
-  args: { defaultValue: [180], min: 0, max: 360, step: 1 },
-}
-
-export const SmallStep: Story = {
-  args: { defaultValue: [0.5], min: 0, max: 1, step: 0.01 },
+export const AtMax: Story = {
+  args: { value: 100 },
 }
 
 export const Disabled: Story = {
-  args: { defaultValue: [30], min: 0, max: 100, disabled: true },
+  args: { disabled: true },
 }
 
-export const RangeSlider: Story = {
-  args: { defaultValue: [20, 80], min: 0, max: 100 },
+export const Steps: Story = {
+  args: { label: 'Opacity', value: 0.5, max: 1, step: 0.05, format: String },
+}
+
+const VALUES = [0, 15, 50, 85, 100]
+
+export const BothThemes: Story = {
+  // The light tokens sit on :root, so the left column is only light while the page is.
+  globals: { theme: 'light' },
+  parameters: { layout: 'fullscreen' },
+  decorators: [(Story) => <div className="w-screen">{Story()}</div>],
+  render: (args) => (
+    <div className="grid grid-cols-2">
+      {['light', 'dark'].map((theme) => (
+        <div key={theme} className={`${theme} bg-card text-card-foreground p-6`}>
+          <div className="flex w-48 flex-col gap-3">
+            {VALUES.map((value) => (
+              <StatefulSlider key={value} {...args} value={value} />
+            ))}
+            <StatefulSlider {...args} disabled />
+          </div>
+        </div>
+      ))}
+    </div>
+  ),
 }

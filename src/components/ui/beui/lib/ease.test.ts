@@ -16,8 +16,9 @@ function msUntilSettled(transition: object) {
   return settled
 }
 
+// SPRING_GLIDE has no `type`, because upstream passes it to useSpring.
 const transitions = Object.entries(ease).filter(
-  ([, value]) => typeof value === 'object' && 'type' in value,
+  ([name, value]) => name === 'SPRING_GLIDE' || (typeof value === 'object' && 'type' in value),
 )
 
 describe('beui springs', () => {

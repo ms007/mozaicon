@@ -78,7 +78,7 @@ Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
 2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
-4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. The one exception is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer.
+4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. The one exception is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT`, `SPRING_GLIDE` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer.
 5. **Add a header** as the first line, with the slug and the date of the copy:
    ```ts
    // beui: collapsible, 2027-01-01
@@ -146,6 +146,8 @@ The date is the day of the fork, ISO format (e.g. `2026-04-23`). The header is a
 Live example: [`src/components/primitives/Badge.tsx`](../src/components/primitives/Badge.tsx). The header is at the top of the file, and the fork reduces shadcn's variants to `default`, `primary` and `outline`.
 
 A beui component can be forked too, when its behaviour has to change. [`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the example. Its header names the beui slug and the date, and the original is not kept in `ui/beui/`.
+
+[`src/components/primitives/Slider.tsx`](../src/components/primitives/Slider.tsx) is the second one. beui's `range-slider-inline` can only rest on ten stops, and our slider has to reach every step. The fork still takes its ARIA attributes, focus ring and plain keys from the vendored `use-slider` hook in `ui/beui/lib/hooks/`.
 
 ### When no pattern fits
 

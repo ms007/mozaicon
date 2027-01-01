@@ -187,6 +187,7 @@ Controls that have not moved to the beui look yet keep their current
 height, mostly 28px (`h-7`). `Button` has moved: `default` and `icon` are 32px,
 `lg` is 40px. The text fields have moved: `Input`, `NumberInput`, `SwatchInput`,
 the rename field of `EditableLabel` and the fields of the color picker are 32px.
+`Slider` has moved and is 32px.
 The layer and icon rows are 32px and `rounded-full` too, so the rename field fits.
 The close button of the color picker stays at 24px (`icon-sm`).
 
@@ -210,20 +211,30 @@ Forced colours drop the ring, so a focused field gets an outline there.
 Invalid follows `aria-invalid` on the input. No field sets it yet, because a
 field restores its last value when the entry can't be read.
 
+## Slider
+
+`Slider` shows its label and its value inside the track. The track uses `bg-input`
+and the border and focus ring of a text field. The fill is `bg-foreground/15` and
+the handle is `--primary`. Where the handle crosses a text, it splits into two dots.
+
+While dragging, the handle and the fill follow the pointer without a transition.
+After a click on the track, a key or a change from outside they glide to the new
+value. The number never animates.
+
 ## Type Scale
 
 Base is 16px (browser default). Tailwind's `text-*` utilities are overridden
 via `@theme inline` to target DS pixel sizes:
 
-| Utility     | Size | Line height | Role                                        |
-| ----------- | ---- | ----------- | ------------------------------------------- |
-| `text-xs`   | 10px | 1.2         | Labels, eyebrows, status readouts.          |
-| `text-sm`   | 11px | 1.3         | Layer rows, slider readouts, mono captions. |
-| `text-md`   | 12px | 1.3         | Buttons, compact labels.                    |
-| `text-base` | 13px | 1.5         | Body copy (applied globally on `<body>`).   |
-| `text-lg`   | 14px | 1.4         | Subsection titles.                          |
-| `text-xl`   | 18px | 1.3         | Section / h2.                               |
-| `text-2xl`  | 34px | 1.1         | Display / page title.                       |
+| Utility     | Size | Line height | Role                                      |
+| ----------- | ---- | ----------- | ----------------------------------------- |
+| `text-xs`   | 10px | 1.2         | Labels, eyebrows, status readouts.        |
+| `text-sm`   | 11px | 1.3         | Layer rows, mono captions.                |
+| `text-md`   | 12px | 1.3         | Buttons, fields, sliders, compact labels. |
+| `text-base` | 13px | 1.5         | Body copy (applied globally on `<body>`). |
+| `text-lg`   | 14px | 1.4         | Subsection titles.                        |
+| `text-xl`   | 18px | 1.3         | Section / h2.                             |
+| `text-2xl`  | 34px | 1.1         | Display / page title.                     |
 
 The 16px base matters for two reasons:
 
@@ -293,8 +304,8 @@ different cadence (e.g. slide indicators) opt out explicitly.
 
 ### What moves
 
-- **Animated:** folding, opening and closing, press feedback, and the change of
-  an active selection.
+- **Animated:** folding, opening and closing, press feedback, the change of
+  an active selection, and the handle and fill of `Slider` (§ Slider).
   Press feedback animates only in beui components, such as `Button`. The others
   keep the instant `active:scale-[0.97]` from the table above. `Button` also
   changes its colour while pressed, so the press shows under reduced motion.

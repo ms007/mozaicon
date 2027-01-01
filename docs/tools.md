@@ -91,7 +91,7 @@ A `keyup` goes only to a busy tool that captures the key, wherever the focus is,
 
 The router also records which keys are down outside editable fields (`trackHeldKey`, `input/heldKeys.ts`), and the dispatcher puts them on the `down` as `heldKeys`. A window blur, a hidden tab and the release of Cmd (macOS sends no key-up for keys released while it is down) clear the record.
 
-Overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). `Segmented` stops its arrow keys the same way: they move the focus between its options and would otherwise also nudge the selection. A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
+Overlays that handle Escape themselves (the Color Picker popover) stop it before it reaches `window`, so the router never sees it (K-10). `Segmented` stops its arrow keys the same way: they move the focus between its options and would otherwise also nudge the selection. `Slider` stops the keys that move its value for the same reason. A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
 

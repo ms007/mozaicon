@@ -55,22 +55,19 @@ function SmoothingControls() {
   const dispatch = useSetAtom(setSmoothingCommand)
 
   return (
-    <PropertyRow className="mt-1.5">
-      <div className="grid grid-cols-2 items-center gap-1.5">
+    <>
+      <PropertyRow className="mt-1.5">
         <Slider
-          aria-label="Smoothing"
-          min={0}
-          max={100}
-          step={1}
-          value={[typeof smoothing === 'number' ? smoothing : 0]}
-          onValueChange={(values) => {
-            dispatch(values[0])
-          }}
-          className="min-w-0"
+          label="Smoothing"
+          value={typeof smoothing === 'number' ? smoothing : 0}
+          format={(value) => formatSummary([smoothing === MIXED ? MIXED : value], { unit: '%' })}
+          onValueChange={dispatch}
         />
+      </PropertyRow>
+      <PropertyRow className="mt-1.5">
         <SmoothingField />
-      </div>
-    </PropertyRow>
+      </PropertyRow>
+    </>
   )
 }
 

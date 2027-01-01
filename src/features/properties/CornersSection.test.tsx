@@ -308,6 +308,27 @@ describe('CornersSection', () => {
       expect(propertyRow).toBeInTheDocument()
     })
 
+    const smoothDoc = (...smoothings: number[]): Icon => ({
+      ...testDoc,
+      shapes: smoothings.map((smoothing, index) => ({
+        ...testDoc.shapes[index],
+        corners: corners({ radii: [4, 4, 4, 4], style: 'smooth', smoothing }),
+      })),
+    })
+
+    it('names the slider and shows its value in percent', () => {
+      renderSection(smoothDoc(50), ['r1'])
+      const slider = screen.getByRole('slider', { name: 'Smoothing' })
+      expect(slider).toHaveAttribute('aria-valuetext', '50%')
+      expect(screen.getByText('50%')).toBeInTheDocument()
+    })
+
+    it('shows Mixed in the slider when smoothing differs across selection', () => {
+      renderSection(smoothDoc(30, 70), ['r1', 'r2'])
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Mixed')
+      expect(screen.getByText('Mixed')).toBeInTheDocument()
+    })
+
     it('dispatches smoothing via slider', async () => {
       const doc: Icon = {
         ...testDoc,
