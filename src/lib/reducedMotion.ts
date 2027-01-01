@@ -1,4 +1,4 @@
-import { MotionGlobalConfig } from 'motion/react'
+import { MotionGlobalConfig } from 'motion'
 
 // The global flag instead of <MotionConfig>: reducedMotion="user" keeps opacity and colour
 // animations, and an element reads its config only when it mounts.

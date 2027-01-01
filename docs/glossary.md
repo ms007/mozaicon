@@ -86,7 +86,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Gesture Fragment** — The states, transitions, gesture case (`xGestureOf(state, read)`) and cancel rule of one gesture, embedded in one or more tools; e.g. the draw fragment (`pressing`, `drawing`) of every drag tool. See [`tools.md`](./tools.md) § Gesture Fragments.
 
-**Keyboard Router** — The only `keydown`/`keyup` listener (`useGlobalShortcuts`). It routes a key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
+**Keyboard Router** — The only `keydown`/`keyup` listener in our own code (`useGlobalShortcuts`). It routes a key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
 
 **Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input: Escape cancels it, and a tool switch cancels it first. Distinct from _Frozen_: a press is busy but not frozen.
 

@@ -229,7 +229,7 @@ export default defineConfig([
     },
   },
   {
-    // The Keyboard Router, the only file that may listen for keys (I9).
+    // The Keyboard Router, the only file of ours that may listen for keys (I9).
     files: ['src/features/shortcuts/useGlobalShortcuts.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc],

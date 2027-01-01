@@ -71,12 +71,12 @@ If you ever need to bypass this, stop: the right move is almost always a new wra
 3. **Import from the wrapper.** At every call-site in the app, import from `@/components/primitives/<Name>` — never from `@/components/ui/<name>`. ESLint will flag violations.
 4. **Run `pnpm check`.** It runs `tsc`, ESLint, Prettier, and Vitest. This is the gate for "does this pass CI".
 
-## Vendoring a beui File
+## Vendoring a beui file
 
 Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into `src/lib/` and replace ours.
 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
-2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components.
+2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
 4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes.
 5. **Add a header** as the first line, with the slug and the date of the copy:

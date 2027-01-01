@@ -38,8 +38,8 @@ tests or types). Review also covers what the lint rules don't catch:
 - **I7** Every tool reducer matches on `state.s` with ts-pattern and ends in
   `.exhaustive()`. A catch-all is allowed only on the event level.
 - **I8** New tools register only through `TOOL_REGISTRY`.
-- **I9** The keyboard router is the only `keydown`/`keyup` listener. Enforced by
-  ESLint.
+- **I9** The keyboard router is the only `keydown`/`keyup` listener outside the
+  vendored `src/components/ui/beui/`. Enforced by ESLint.
 - **I10** Only the dispatcher module (`src/features/canvas/input/`) writes
   `activeToolAtom` and the tool state atoms. Everything else calls
   `switchTool`.

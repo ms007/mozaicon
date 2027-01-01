@@ -66,7 +66,7 @@ src/
     hooks/          # Composed hooks (reserved)
   lib/              # Pure utilities, no React (svg/, geometry/, util/, ids, utils)
   components/       # App-level components
-    primitives/     # Wrapper seam over shadcn — import from here
+    primitives/     # Wrapper seam over shadcn and beui — import from here
     ui/             # Vendored shadcn, and beui in ui/beui/ (don't hand-edit, don't import directly)
   types/            # Shared TS types + Zod schemas
 ```

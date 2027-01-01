@@ -167,14 +167,15 @@ Both classes are Tailwind defaults and don't depend on `--radius`.
 | `rounded-full` | —      | Controls: buttons, inputs, sliders, toggle groups.             |
 | `rounded-2xl`  | 16px   | Islands and overlays: panels, popovers, color picker, dialogs. |
 
-## Control Height
+## Control height
 
 | Control                 | Height | Tailwind |
 | ----------------------- | ------ | -------- |
 | Controls in the islands | 32px   | `h-8`    |
 | Export buttons          | 40px   | `h-10`   |
 
-Controls that have not moved to the beui look yet keep their 28px (`h-7`).
+Controls that have not moved to the beui look yet keep their current
+height, mostly 28px (`h-7`).
 
 ## Type Scale
 
@@ -261,10 +262,14 @@ different cadence (e.g. slide indicators) opt out explicitly.
 
 - **Animated:** folding, opening and closing, press feedback, and the change of
   an active selection.
+  Press feedback animates only in beui components. The others keep the instant
+  `active:scale-[0.97]` from the table above.
 - **Never animated:** shapes on the canvas and numbers in fields.
 - **A transition takes at most 250ms.** New input interrupts a running one.
-  beui's springs are not all that short: `SPRING_MORPH` in
-  `src/components/ui/beui/lib/ease.ts` runs for 500ms. The wrapper corrects it.
+  Three of beui's springs in `src/components/ui/beui/lib/ease.ts` run longer:
+  `SPRING_LAYOUT`, `SPRING_PANEL` and `SPRING_MORPH`. Pass a shorter transition from the
+  wrapper where the component accepts one. Not every component does:
+  `collapsible` sets its own after the props.
 - **A shortcut takes effect at once.** The animation runs alongside and blocks
   nothing.
 - **No sounds.**

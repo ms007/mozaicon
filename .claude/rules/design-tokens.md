@@ -48,7 +48,8 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   differs (e.g. `duration-200` for slide indicators). `active:scale-[0.97]`
   for press feedback (snaps instantly).
 - **`motion` animations:** at most 250ms, never on canvas shapes or numbers in
-  fields. Reduced motion is handled once in `src/lib/reducedMotion.ts`.
+  fields. Reduced motion is handled once in `src/lib/reducedMotion.ts`,
+  except for `useSpring`, where the component checks `useReducedMotion`.
 - **Dark mode:** `.dark` class on an ancestor (not `[data-theme="dark"]`).
 
 ## Where to change things

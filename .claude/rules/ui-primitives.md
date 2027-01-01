@@ -33,4 +33,4 @@ composition, fork) in full.
 3. Update call-sites to import from `@/components/primitives/<Name>`
 4. `pnpm check`
 
-For a beui component follow "Vendoring a beui File" in the doc.
+For a beui component follow "Vendoring a beui file" in the doc.

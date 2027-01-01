@@ -81,7 +81,7 @@ Rung 1 covers a nudge as well: one Escape during a nudge cancels it and nothing 
 
 ### Keyboard Router
 
-The only `keydown`/`keyup` listener in our own code (I9). Vendored beui overlays in `src/components/ui/beui/` bring theirs. It lives in `useGlobalShortcuts` (`src/features/shortcuts/useGlobalShortcuts.ts`, the file on the listener allowlist in `eslint.config.js`), mounted once by `App`. The shortcut registry (`src/features/shortcuts/registry.ts`) is a table of key, action and hint, without a listener of its own. A `keydown` is routed in a fixed order:
+The only `keydown`/`keyup` listener in our own code (I9). It lives in `useGlobalShortcuts` (`src/features/shortcuts/useGlobalShortcuts.ts`, on the listener allowlist in `eslint.config.js`), mounted once by `App`. The allowlist's other entry is `src/components/ui/beui/`, because vendored beui overlays bring their own listeners. The shortcut registry (`src/features/shortcuts/registry.ts`) is a table of key, action and hint, without a listener of its own. A `keydown` is routed in a fixed order:
 
 1. **Editable focus** (`isEditableTarget`): only bindings with `bypassEditable` (K-09). The tool never sees the key.
 2. **The active tool.** Escape is never offered. Otherwise `sendKeyToActiveTool` (`input/activeTool.ts`) asks `capturesKey(state, { key, code, mods })`; a captured key goes to the tool as `key-down`, auto-repeat included (`repeat: true`). If the tool took it — its state changed or it is still busy — the key is `preventDefault`ed and goes no further. A captured key the tool leaves in `idle` as the same object (an arrow key with nothing to nudge) falls through.
