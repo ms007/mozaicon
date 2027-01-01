@@ -38,6 +38,9 @@ before non-trivial changes here; @docs/gestures.md when touching gestures,
 - **Live Edit payloads are cumulative.** A command that can run inside a Live
   Edit takes absolute values (width 27), never increments (`+1`): each call is
   computed from the base. See @docs/commands.md § Live Edit.
+- **Never spread a `Rect` or partial geometry onto a `Shape`.** It compiles,
+  but corrupts any shape that is not a rect. Only `fitShapeToBox` writes box
+  geometry. See @docs/shapes.md § Anti-Patterns.
 - **Every command needs tests:** at least one happy path and one no-op case.
 - **The store does not import features:** `src/store/**` never imports
   `@/features/*` (ADR 0003). The active tool reaches the store through
