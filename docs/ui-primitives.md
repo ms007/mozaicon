@@ -25,7 +25,7 @@ Each folder has one role:
 
 ## Why a Wrapper Layer
 
-When we vendor a beui file again, the new version replaces the old one. Without the primitives seam, every customization, such as a default variant or a tweaked class, would either live inside vendor code and get lost, or every call-site would have to pass the same props.
+When we vendor a beui file again, the new version replaces the old one. A customization inside the vendored file, such as a default variant or a tweaked class, would get lost. The wrapper keeps it in one place, so call-sites don't have to repeat it.
 
 - Call-sites import a stable path (`@/components/primitives/Button`). They don't change when a beui file is updated.
 - Our customizations live in the wrapper, not in vendor code.

@@ -136,7 +136,7 @@ leaking into other components stays scoped like this. Keep it out of
 
 ## Radii
 
-One knob retints the whole app:
+One variable sets the derived scale below:
 
 ```css
 --radius: 0.375rem; /* 6px */
@@ -146,7 +146,7 @@ Derived scale (exposed under Tailwind):
 
 | Tailwind     | CSS var       | Formula          | Pixels | Use                                 |
 | ------------ | ------------- | ---------------- | ------ | ----------------------------------- |
-| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.   |
+| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Focus ring of small inner elements. |
 | `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | No component uses it at the moment. |
 | `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | No component uses it at the moment. |
 | `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.           |
