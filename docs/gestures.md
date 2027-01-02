@@ -107,14 +107,16 @@ The ladder is "one step up" — Escape never reaches past the first rung that ap
 
 An open overlay that handles Escape must keep the ladder from running. How depends on where the overlay comes from.
 
-**beui overlays.** They listen for Escape on `window`, as the Keyboard Router does, so they can't stop the event before it reaches the router. Each open overlay is a layer in beui's stack (`src/components/ui/beui/lib/layers.ts`). The router asks `anyLayerOwnsEscape(event)` and does nothing if a layer answers this Escape. Only the innermost layer that handles Escape closes, so two open overlays take two presses, and the next press runs the ladder. A layer opened with `escape: false` doesn't count. A layer opened with `passEscape: true` closes on Escape, even if a focused field stops the event, but doesn't keep the ladder from running, unless another beui overlay is open below it. A Radix overlay closes together with it. The tooltip is the only such layer: it opens by itself, so closing it must not cost the user the Escape that cancels a gesture or clears the selection. An overlay that uses `useDismiss` is registered without extra code.
+**beui overlays.** They listen for Escape on `window`, as the Keyboard Router does, so they can't stop the event before it reaches the router. Each open overlay is a layer in beui's stack (`src/components/ui/beui/lib/layers.ts`). The router asks `anyLayerOwnsEscape(event)` and does nothing if a layer answers this Escape. Only the innermost layer that handles Escape closes, so two open overlays take two presses, and the next press runs the ladder. A layer opened with `escape: false` doesn't count. A layer opened with `passEscape: true` closes on Escape, even if a focused field stops the event, but doesn't keep the ladder from running, unless another beui overlay is open below it. A Radix overlay closes together with the tooltip. The tooltip is the only such layer: it opens by itself, so closing it must not cost the user the Escape that cancels a gesture or clears the selection. So a tooltip over the open Color Picker takes the first press and the picker the next one. An overlay that uses `useDismiss` is registered without extra code.
 
-**Radix overlays.** They must stop Escape before it reaches `window`. The _Color Picker_ popover is such a case. Without it the ladder would switch the tool or clear the selection while the picker stays open; instead the popover intercepts Escape (Radix `onEscapeKeyDown`) and calls `stopPropagation()`, resolving it in two local steps:
+**The Color Picker.** Its popover is a beui overlay. Escape takes two steps:
 
-1. Hex field with an uncommitted buffer → discard the buffer (NumberInput semantics), keep the popover open.
-2. Otherwise → close the popover and discard the preview draft (revert to the color before opening), without committing.
+1. A hex or RGB field with uncommitted text discards the text and stops the event. The popover stays open.
+2. Otherwise the popover closes and discards the preview draft, without committing. The color is the one from before opening, and the focus returns to the swatch.
 
-Because the event never reaches the router, the central ladder's tool-deactivate and clear-selection rungs stay untouched. Closing a picker doesn't deactivate the active tool.
+The hex field next to the swatch does the same while the picker is open. The ladder doesn't run in either step, so the tool and the selection stay.
+
+**Radix overlays.** They must stop Escape before it reaches `window`. Only `AlertDialog` is left.
 
 ## Paint-Merging Drafts
 

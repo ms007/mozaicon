@@ -18,7 +18,7 @@ src/
 Each folder has one role:
 
 - **`src/components/ui/`** — vendor code. Populated by `pnpm dlx shadcn@latest add <name>`. Treated like `node_modules`: don't hand-edit, don't reformat, don't lint for react-refresh boundaries. `eslint.config.js` disables `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban (`no-restricted-syntax` keeps only its other selectors) here so regenerated files stay byte-identical to shadcn output.
-- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Ten more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
+- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Eleven more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-condition`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
 - **`src/components/primitives/`** — our stable seam. Every shadcn or beui primitive the app uses has exactly one wrapper file here. This is what call-sites import.
 - **`src/components/*.tsx`** (top level) and **`src/features/**`** — application code. Imports primitives by `@/components/primitives/<Name>`, never from `@/components/ui/\*`.
 
@@ -98,10 +98,10 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 Use when the shadcn component's default API is exactly what the app needs. The wrapper is a named re-export — nothing more.
 
-Live example: [`src/components/primitives/Popover.tsx`](../src/components/primitives/Popover.tsx)
+No wrapper is a pure pass-through at the moment. It would look like this:
 
 ```tsx
-export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+export { Accordion, AccordionContent } from '@/components/ui/accordion'
 ```
 
 Why named re-exports: `export *` breaks the react-refresh boundary because the bundler can't statically enumerate what's leaving the module. List exports explicitly.
@@ -145,6 +145,8 @@ Live example: [`src/components/primitives/Badge.tsx`](../src/components/primitiv
 A beui component can be forked too, when its behaviour has to change. [`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the example. Its header names the beui slug and the date, and the original is not kept in `ui/beui/`.
 
 [`src/components/primitives/Slider.tsx`](../src/components/primitives/Slider.tsx) is the second one. beui's `range-slider-inline` can only rest on ten stops, and our slider has to reach every step. The fork still takes its ARIA attributes, focus ring and plain keys from the vendored `use-slider` hook in `ui/beui/lib/hooks/`.
+
+[`src/components/primitives/Popover.tsx`](../src/components/primitives/Popover.tsx) is the third one. beui's `popover` opens only above or below its trigger, can leave the window, keeps every closed panel in the document, and draws a liquid neck that would cover the island between the swatch and the panel. The fork opens on any side, stays 8px inside the window and grows out of the trigger. It still closes through the vendored `useDismiss`. The owner holds `open` and sets it to false in `onDismiss(reason)`, which runs for Escape, for a press outside and when the focus moves outside. Anything in `anchorRef` counts as inside. On a press outside the focused field loses the focus first, so it commits its text before `onDismiss` runs. While the panel closes it stays in the document for a moment, hidden from assistive technology, so a test should look for the `dialog` role and not for a label.
 
 ### When no pattern fits
 

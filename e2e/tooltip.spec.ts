@@ -88,7 +88,7 @@ test.describe('Tooltips', () => {
     await expect(selected).toHaveCount(0)
   })
 
-  test('Escape closes a tooltip and an open color picker and keeps the selection', async ({
+  test('Escape closes a tooltip, then an open color picker, and keeps the selection', async ({
     page,
   }) => {
     await drawRect(page, await getBox(page.locator(CANVAS_SELECTOR)), 100, 100, 300, 250)
@@ -101,6 +101,10 @@ test.describe('Tooltips', () => {
     await page.keyboard.press('Escape')
 
     await expect(tooltip(page)).toHaveCount(0)
+    await expect(close).toBeVisible()
+
+    await page.keyboard.press('Escape')
+
     await expect(close).toHaveCount(0)
     await expect(button(page, 'Remove fill')).toBeVisible()
   })

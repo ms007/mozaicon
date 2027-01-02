@@ -99,6 +99,11 @@ function ChannelInput({ label, value, onCommit }: ChannelInputProps) {
             e.preventDefault()
             commit()
           }
+          if (e.key === 'Escape' && buffer !== String(base)) {
+            e.preventDefault()
+            e.stopPropagation()
+            setBuffer(String(base))
+          }
         }}
         className={cn(FIELD_INPUT_CLASSES, 'text-center tabular-nums')}
       />
@@ -109,10 +114,9 @@ function ChannelInput({ label, value, onCommit }: ChannelInputProps) {
 export type ColorPickerProps = {
   color: string
   onChange: (hex: string) => void
-  onEscape?: () => void
 }
 
-export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
+export function ColorPicker({ color, onChange }: ColorPickerProps) {
   const [buffer, setBuffer] = useState(() => color.replace(/^#/, ''))
   const [baseColor, setBaseColor] = useState(color)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -152,12 +156,13 @@ export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
       commitBuffer()
       return
     }
-    if (e.key === 'Escape') {
+    // With nothing to discard, Escape goes on to the popover around the picker.
+    const current = baseColor.replace(/^#/, '')
+    if (e.key === 'Escape' && buffer !== current) {
       e.preventDefault()
       e.stopPropagation()
-      setBuffer(baseColor.replace(/^#/, ''))
+      setBuffer(current)
       inputRef.current?.select()
-      onEscape?.()
     }
   }
 

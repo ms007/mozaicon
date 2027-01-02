@@ -44,6 +44,6 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   not deactivate the tool or clear the selection. The router asks
   `anyLayerOwnsEscape` for beui overlays and never reads `defaultPrevented`.
   Only the tooltip (`passEscape`) closes and lets the ladder run as well. A
-  Radix overlay (e.g. the Color Picker popover) must `stopPropagation()`
-  before the event reaches `window`. See @docs/gestures.md § Overlay Escape
+  Radix overlay (`AlertDialog`) must `stopPropagation()` before the event
+  reaches `window`. See @docs/gestures.md § Overlay Escape
   interception.

@@ -554,7 +554,7 @@ describe('Artboard keyboard: editable focus and overlays', () => {
 
     await userEvent.keyboard('{Escape}')
 
-    expect(screen.queryByLabelText('Hex color')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).toBeNull()
     expect(h.store.get(paintPreviewDraftAtom)).toBeNull()
     expect(h.store.get(activeIconAtom).shapes[0]).toMatchObject({ fill: '#000000' })
     expect(h.store.get(selectedIdsAtom)).toEqual(['a'])

@@ -69,7 +69,7 @@ describe('ColorPicker', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('Escape does not propagate (would close a parent popover)', async () => {
+  it('Escape that discards text does not propagate (would close a parent popover)', async () => {
     const outerHandler = vi.fn()
     render(
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -128,17 +128,34 @@ describe('ColorPicker', () => {
     expect(onChange).toHaveBeenCalledWith('#aabb11')
   })
 
-  it('calls onEscape when Escape is pressed in the hex field', async () => {
-    const onEscape = vi.fn()
-    render(<ColorPicker color="#000000" onChange={vi.fn()} onEscape={onEscape} />)
+  it.each([
+    ['Hex color', 'abc', '000000'],
+    ['Red', '12', '0'],
+  ])(
+    '%s: the first Escape discards the text, the next one propagates',
+    async (label, text, before) => {
+      const onChange = vi.fn()
+      const outerHandler = vi.fn()
+      render(
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+        <div onKeyDown={outerHandler}>
+          <ColorPicker color="#000000" onChange={onChange} />
+        </div>,
+      )
+      const input = screen.getByLabelText(label)
+      await userEvent.clear(input)
+      await userEvent.type(input, text)
+      outerHandler.mockClear()
 
-    const input = hexInput()
-    await userEvent.clear(input)
-    await userEvent.type(input, 'abc')
-    await userEvent.keyboard('{Escape}')
+      await userEvent.keyboard('{Escape}')
+      expect(input).toHaveValue(before)
+      expect(outerHandler).not.toHaveBeenCalled()
 
-    expect(onEscape).toHaveBeenCalledOnce()
-  })
+      await userEvent.keyboard('{Escape}')
+      expect(outerHandler).toHaveBeenCalledOnce()
+      expect(onChange).not.toHaveBeenCalled()
+    },
+  )
 
   it('reverts partial-length hex (3 valid chars) on commit', async () => {
     const onChange = vi.fn()

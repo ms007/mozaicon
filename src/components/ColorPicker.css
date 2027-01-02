@@ -31,14 +31,14 @@
 .color-picker-board .react-colorful__saturation {
   grid-area: sat;
   height: 150px;
-  border-radius: var(--radius-lg);
+  border-radius: 10px; /* the popover's 24px less its 14px padding */
   border-bottom: none;
 }
 
 .color-picker-board .react-colorful__hue {
   grid-area: hue;
   height: 14px;
-  border-radius: var(--radius-md);
+  border-radius: 9999px;
 }
 
 .color-picker-board .react-colorful__pointer {
@@ -67,7 +67,7 @@
   grid-area: alpha;
   position: relative;
   height: 14px;
-  border-radius: var(--radius-md);
+  border-radius: 9999px;
   background-color: #fff;
   background-image:
     linear-gradient(45deg, #c8c8c8 25%, transparent 25%),
@@ -101,6 +101,6 @@
   border-radius: 50%;
   background: #fff;
   box-shadow:
-    0 0 0 2px #fff,
-    0 0 2px rgba(0, 0, 0, 0.4);
+    0 0 0 1px rgba(0, 0, 0, 0.15),
+    0 1px 3px rgba(0, 0, 0, 0.3);
 }
