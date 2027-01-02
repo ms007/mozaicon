@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useRef, useState } from 'react'
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
 
 import { Button } from './Button'
 import { Popover } from './Popover'
@@ -66,3 +67,19 @@ export const Sides: Story = {
 export const Light: Story = { ...Sides, globals: { theme: 'light' } }
 
 export const Dark: Story = { ...Sides, globals: { theme: 'dark' } }
+
+// It ends open and settled, because axe checks the page as the play function leaves it.
+const Open: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'bottom' }))
+
+    const panel = await screen.findByRole('dialog', { name: 'Opens bottom' })
+    await waitFor(() => expect(panel).toHaveStyle({ opacity: '1', transform: 'none' }))
+    await expect(panel).toBeVisible()
+    await expect(within(panel).getByRole('button', { name: 'Close' })).toHaveFocus()
+  },
+}
+
+export const OpenLight: Story = { ...Open, globals: { theme: 'light' } }
+
+export const OpenDark: Story = { ...Open, globals: { theme: 'dark' } }

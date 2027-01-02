@@ -61,17 +61,18 @@ OKLCH → dark OKLCH. Copy-paste OKLCH values from this table; they match
 
 ### Brand (Indigo)
 
-| DS name      | CSS var                | Role           | Tailwind utility          | Light OKLCH                      | Dark OKLCH                       |
-| ------------ | ---------------------- | -------------- | ------------------------- | -------------------------------- | -------------------------------- |
-| brand        | `--primary`            | `primary`      | `bg-primary`              | `oklch(0.525 0.211 275.4)`       | `oklch(0.585 0.204 277.1)`       |
-| brand-fg     | `--primary-foreground` | `primary-fg`   | `text-primary-foreground` | `oklch(1 0 0)`                   | `oklch(1 0 0)`                   |
-| brand-hover  | `--primary-hover`      | (DS extension) | `bg-primary-hover`        | `oklch(0.585 0.204 277.1)`       | `oklch(0.68 0.158 276.9)`        |
-| brand-muted  | `--primary-muted`      | (DS extension) | `bg-primary-muted`        | `oklch(0.525 0.211 275.4 / 12%)` | `oklch(0.585 0.204 277.1 / 15%)` |
-| brand-subtle | `--primary-subtle`     | (DS extension) | `text-primary-subtle`     | `oklch(0.398 0.177 277.4)`       | `oklch(0.785 0.104 274.7)`       |
+| DS name      | CSS var                | Role           | Tailwind utility          | Light OKLCH                      | Dark OKLCH                      |
+| ------------ | ---------------------- | -------------- | ------------------------- | -------------------------------- | ------------------------------- |
+| brand        | `--primary`            | `primary`      | `bg-primary`              | `oklch(0.525 0.211 275.4)`       | `oklch(0.58 0.204 277.1)`       |
+| brand-fg     | `--primary-foreground` | `primary-fg`   | `text-primary-foreground` | `oklch(1 0 0)`                   | `oklch(1 0 0)`                  |
+| brand-hover  | `--primary-hover`      | (DS extension) | `bg-primary-hover`        | `oklch(0.585 0.204 277.1)`       | `oklch(0.68 0.158 276.9)`       |
+| brand-muted  | `--primary-muted`      | (DS extension) | `bg-primary-muted`        | `oklch(0.525 0.211 275.4 / 12%)` | `oklch(0.58 0.204 277.1 / 15%)` |
+| brand-subtle | `--primary-subtle`     | (DS extension) | `text-primary-subtle`     | `oklch(0.398 0.177 277.4)`       | `oklch(0.785 0.104 274.7)`      |
 
 Brand indigo is the single accent: active tool, selection, focus ring, slider
-thumb. The resting brand is `#4f52e0` on light and `#6366f1` (Indigo 500) on
-dark. `--primary-hover` always **lifts toward lighter** — `#6366f1` (Indigo 500)
+thumb. The resting brand is `#4f52e0` on light and `#6264ef` on dark, a step
+darker than Indigo 500, so that white text on it reaches a contrast of 4.5:1.
+`--primary-hover` always **lifts toward lighter** — `#6366f1` (Indigo 500)
 on light, `#818cf8` (Indigo 400) on dark. The raw hex sources differ per theme.
 
 Browser text selection (`::selection`) is wired to `--primary` /
@@ -84,12 +85,13 @@ indigo in both themes.
 | ---------- | -------------------------- | -------------- | ----------------------------- | ------------------------- | -------------------------- |
 | success    | `--success`                | (DS extension) | `bg-success` / `text-success` | `oklch(0.627 0.17 149.2)` | `oklch(0.773 0.153 163.2)` |
 | —          | `--success-foreground`     | (DS extension) | `text-success-foreground`     | `oklch(1 0 0)`            | `oklch(0.141 0.004 285.8)` |
-| `--danger` | `--destructive`            | `destructive`  | `bg-destructive`              | `oklch(0.577 0.215 27.3)` | `oklch(0.637 0.208 25.3)`  |
+| `--danger` | `--destructive`            | `destructive`  | `bg-destructive`              | `oklch(0.577 0.215 27.3)` | `oklch(0.577 0.215 27.3)`  |
 | —          | `--destructive-foreground` | (DS extension) | `text-destructive-foreground` | `oklch(1 0 0)`            | `oklch(1 0 0)`             |
 | —          | `--destructive-hover`      | (DS extension) | `bg-destructive-hover`        | `oklch(0.505 0.19 27.5)`  | `oklch(0.704 0.191 22.2)`  |
 
 Status colors are reserved for their role per DS usage rules — never use
-`--destructive` for neutral emphasis.
+`--destructive` for neutral emphasis. `--destructive` is `#dc2626` in both themes:
+white text on the DS `#ef4444` has a contrast of only 3.76:1.
 
 ### Borders, Rings, Track
 
@@ -97,7 +99,7 @@ Status colors are reserved for their role per DS usage rules — never use
 | ------------- | ---------------- | -------------- | --------------------- | -------------------------- | -------------------------- |
 | border        | `--border`       | `border`       | `border-border`       | `oklch(0.897 0.011 286.2)` | `oklch(0.255 0.011 285.6)` |
 | border-hover  | `--border-hover` | (DS extension) | `border-border-hover` | `oklch(0.836 0.017 286)`   | `oklch(0.326 0.023 285.1)` |
-| ring          | `--ring`         | `ring`         | `ring-ring`           | `oklch(0.525 0.211 275.4)` | `oklch(0.585 0.204 277.1)` |
+| ring          | `--ring`         | `ring`         | `ring-ring`           | `oklch(0.525 0.211 275.4)` | `oklch(0.58 0.204 277.1)`  |
 | `--bg-active` | `--track`        | (DS extension) | `bg-track`            | `oklch(0.885 0.011 286.2)` | `oklch(0.288 0.014 285.5)` |
 
 Focus ring is always the brand color — `--ring` = `--primary`.

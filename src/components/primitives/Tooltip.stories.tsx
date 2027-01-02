@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, screen, userEvent, waitFor } from 'storybook/test'
 
 import { Button } from './Button'
 import { Tooltip, TooltipContent, TooltipTrigger } from './Tooltip'
@@ -53,3 +54,20 @@ export const Sides: Story = {
 export const Light: Story = { ...Sides, globals: { theme: 'light' } }
 
 export const Dark: Story = { ...Sides, globals: { theme: 'dark' } }
+
+// It ends open and settled, because axe checks the page as the play function leaves it.
+const Open: Story = {
+  play: async ({ canvas }) => {
+    const trigger = canvas.getByRole('button', { name: 'top' })
+    await userEvent.hover(trigger)
+
+    const tooltip = await screen.findByRole('tooltip', { name: 'Rectangle (R)' })
+    await waitFor(() => expect(tooltip).toHaveStyle({ opacity: '1', transform: 'none' }))
+    await expect(tooltip).toBeVisible()
+    await expect(trigger).toHaveAccessibleDescription('Rectangle (R)')
+  },
+}
+
+export const OpenLight: Story = { ...Open, globals: { theme: 'light' } }
+
+export const OpenDark: Story = { ...Open, globals: { theme: 'dark' } }

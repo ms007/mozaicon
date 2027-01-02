@@ -49,6 +49,8 @@ if (import.meta.hot) {
 }
 
 const preview: Preview = {
+  // The decorator below sets the class in an effect that never runs in the Vitest story tests.
+  beforeEach: applyTheme,
   parameters: {
     controls: { matchers: { color: /(background|color)$/i, date: /Date$/i } },
     a11y: { test: 'error' },

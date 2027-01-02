@@ -112,7 +112,12 @@ function AlertDialogPanel({ className, children }: AlertDialogContentProps) {
           tabIndex={-1}
           data-slot="alert-dialog"
           initial={{ clipPath: FOLDED_CLIP }}
-          animate={{ clipPath: OPEN_CLIP, transition: UNFOLD }}
+          // axe skips the colours of a clipped element, so the clip goes once the panel is open.
+          animate={{
+            clipPath: OPEN_CLIP,
+            transition: UNFOLD,
+            transitionEnd: { clipPath: 'none' },
+          }}
           exit={{ clipPath: FOLDED_CLIP, transition: FOLD }}
           onKeyDown={(event) => {
             // useFocusTrap listens for these two on document. The Keyboard Router leaves the

@@ -17,7 +17,8 @@
  * Light theme lives in :root; `.dark` carries dark overrides. The theme
  * switch picks one, by default the system's. OKLCH is the storage format; hex→OKLCH conversions are
  * exact except for --primary-muted, which is alpha-composited from the DS
- * rgba source and thus approximate.
+ * rgba source and thus approximate. Dark --primary and --destructive are darker than
+ * the DS, so that white text on them reaches a contrast of 4.5:1.
  * ───────────────────────────────────────────────────────────────────── */
 
 :root {
@@ -118,22 +119,22 @@
 
   --accent: oklch(0.255 0.011 285.6); /* #222228 · DS --bg-hover */
 
-  --primary: oklch(0.585 0.204 277.1); /* #6366f1 · DS --accent */
+  --primary: oklch(0.58 0.204 277.1); /* #6264ef · DS --accent, darkened for contrast */
   --primary-foreground: oklch(1 0 0);
   --primary-hover: oklch(0.68 0.158 276.9); /* #818cf8 · DS --accent-hover */
-  --primary-muted: oklch(0.585 0.204 277.1 / 15%); /* DS --accent-muted (indigo @ 15%) */
+  --primary-muted: oklch(0.58 0.204 277.1 / 15%); /* DS --accent-muted (indigo @ 15%) */
   --primary-subtle: oklch(0.785 0.104 274.7); /* #a5b4fc · DS --accent-text */
 
   --success: oklch(0.773 0.153 163.2); /* #34d399 · DS --success */
   --success-foreground: oklch(0.141 0.004 285.8);
-  --destructive: oklch(0.637 0.208 25.3); /* #ef4444 · DS --danger */
+  --destructive: oklch(0.577 0.215 27.3); /* #dc2626 · DS --danger, darkened for contrast */
   --destructive-foreground: oklch(1 0 0);
   --destructive-hover: oklch(0.704 0.191 22.2); /* #f87171 · lighter on dark */
 
   --border: oklch(0.255 0.011 285.6); /* #222228 · DS --border */
   --border-hover: oklch(0.326 0.023 285.1); /* #333340 · DS --border-hover */
 
-  --ring: oklch(0.585 0.204 277.1);
+  --ring: oklch(0.58 0.204 277.1);
 
   --track: oklch(0.288 0.014 285.5); /* #2a2a32 · DS --bg-active */
 
