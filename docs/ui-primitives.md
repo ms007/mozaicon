@@ -114,13 +114,7 @@ Live example: [`src/components/primitives/Button.tsx`](../src/components/primiti
 
 [`src/components/primitives/Tooltip.tsx`](../src/components/primitives/Tooltip.tsx) is a smaller one. It re-exports `Tooltip` and `TooltipTrigger` and puts `TooltipContent` on our popover colours. A tooltip needs no provider: the delay of 120ms and the rule that a neighbour opens at once are built in. `TooltipTrigger asChild` sets only a `ref` and `aria-describedby` on its child, so the child keeps its own `data-state`.
 
-`Button` has no `asChild`. To give a Radix part the look of a button, put the part on the outside and the button inside:
-
-```tsx
-<AlertDialogPrimitive.Cancel asChild>
-  <Button>Cancel</Button>
-</AlertDialogPrimitive.Cancel>
-```
+`Button` has no `asChild`.
 
 Notes:
 
@@ -147,6 +141,8 @@ A beui component can be forked too, when its behaviour has to change. [`src/comp
 [`src/components/primitives/Slider.tsx`](../src/components/primitives/Slider.tsx) is the second one. beui's `range-slider-inline` can only rest on ten stops, and our slider has to reach every step. The fork still takes its ARIA attributes, focus ring and plain keys from the vendored `use-slider` hook in `ui/beui/lib/hooks/`.
 
 [`src/components/primitives/Popover.tsx`](../src/components/primitives/Popover.tsx) is the third one. beui's `popover` opens only above or below its trigger, can leave the window, keeps every closed panel in the document, and draws a liquid neck that would cover the island between the swatch and the panel. The fork opens on any side, stays 8px inside the window and grows out of the trigger. It still closes through the vendored `useDismiss`, and Tab stays inside the panel. The owner holds `open` and sets it to false in `onDismiss(reason)`, which runs for Escape, for a press outside and when the focus moves outside. Anything in `anchorRef` counts as inside. On a press outside the focused field loses the focus first, so it commits its text before `onDismiss` runs. While the panel closes it stays in the document for a moment, hidden from assistive technology, so a test should look for the `dialog` role and not for a label.
+
+[`src/components/primitives/AlertDialog.tsx`](../src/components/primitives/AlertDialog.tsx) is the fourth one. beui's `center-morph-modal` has `role="dialog"`, closes on a press on its backdrop and unfolds in 430ms. The fork is an `alertdialog`, named by `AlertDialogTitle` and described by `AlertDialogDescription`, so it needs both. Only Cancel, the action and Escape close it. It unfolds from its centre in 250ms. The vendored `useFocusTrap` keeps Tab inside, returns the focus on close and puts it on the first control on open. Put `AlertDialogCancel` before `AlertDialogAction`, so that Enter by reflex cancels. The fork has no close button, so it doesn't use beui's tooltip. Like the popover, it stays in the document for a moment while it closes.
 
 ### When no pattern fits
 

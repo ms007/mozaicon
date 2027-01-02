@@ -43,7 +43,5 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
 - **An open overlay keeps Escape from the ladder.** Closing an overlay must
   not deactivate the tool or clear the selection. The router asks
   `anyLayerOwnsEscape` for beui overlays and never reads `defaultPrevented`.
-  Only the tooltip (`passEscape`) closes and lets the ladder run as well. A
-  Radix overlay (`AlertDialog`) must `stopPropagation()` before the event
-  reaches `window`. See @docs/gestures.md § Overlay Escape
-  interception.
+  Only the tooltip (`passEscape`) closes and lets the ladder run as well. See
+  @docs/gestures.md § Overlay Escape interception.

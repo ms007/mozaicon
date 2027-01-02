@@ -196,7 +196,7 @@ export default defineConfig([
   {
     // shadcn-generated output. Treated as vendor code: do not reformat,
     // do not lint for react-refresh boundaries — it is regenerated verbatim.
-    // Sibling ui/ imports (e.g. alert-dialog → button), `switch` and `||` chains come
+    // Sibling ui/ imports, `switch` and `||` chains come
     // straight from shadcn; we can't rewrite them without breaking byte-for-
     // byte regen parity.
     files: ['src/components/ui/**/*.{ts,tsx}'],

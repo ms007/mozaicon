@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,10 +14,24 @@ import {
   AlertDialogTitle,
 } from '@/components/primitives/AlertDialog'
 
-function ConfirmDelete({ onConfirm }: { onConfirm?: () => void }) {
-  const [open, setOpen] = useState(true)
+function ConfirmDelete({
+  initialOpen = true,
+  onConfirm,
+}: {
+  initialOpen?: boolean
+  onConfirm?: () => void
+}) {
+  const [open, setOpen] = useState(initialOpen)
   return (
     <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        Open
+      </button>
       <button type="button">Outside</button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
@@ -47,6 +61,12 @@ describe('AlertDialog', () => {
     window.removeEventListener('keydown', windowKeydown)
   })
 
+  it('is an alert dialog with a name and a description', () => {
+    render(<ConfirmDelete />)
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete “Arrow”?' })
+    expect(dialog).toHaveAccessibleDescription('This cannot be undone.')
+  })
+
   it('focuses Cancel by default when opened', () => {
     render(<ConfirmDelete />)
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
@@ -59,11 +79,55 @@ describe('AlertDialog', () => {
     )
   })
 
-  it('closes on Escape without the key reaching window listeners', async () => {
+  // That the Keyboard Router ignores this Escape is tested in layers.test.tsx.
+  it('closes on Escape and then leaves the document', async () => {
     render(<ConfirmDelete />)
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(windowKeydown).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull()
+    })
+  })
+
+  it.each([
+    [
+      'Escape',
+      async () => {
+        await userEvent.keyboard('{Escape}')
+      },
+    ],
+    [
+      'Cancel',
+      async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      },
+    ],
+  ])('returns the focus on %s', async (_, close) => {
+    render(<ConfirmDelete initialOpen={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+
+    await close()
+
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
+  })
+
+  it('keeps Tab inside in both directions', async () => {
+    render(<ConfirmDelete />)
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus()
+  })
+
+  it('takes the focus back when it moves outside', () => {
+    render(<ConfirmDelete />)
+    act(() => {
+      screen.getByText('Outside').focus()
+    })
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
   })
 
   it('keeps other keys pressed inside the dialog away from window listeners', async () => {

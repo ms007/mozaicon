@@ -11,7 +11,12 @@ import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { buildBindings, type ShortcutBinding } from '@/features/shortcuts/registry'
 import { useGlobalShortcuts } from '@/features/shortcuts/useGlobalShortcuts'
 
-import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './AlertDialog'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from './AlertDialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from './Tooltip'
 
 function Overlay({ name, escape }: { name: string; escape?: boolean }) {
@@ -39,6 +44,18 @@ function Overlay({ name, escape }: { name: string; escape?: boolean }) {
       </button>
       {open && <div ref={ref} role="dialog" aria-label={name} />}
     </>
+  )
+}
+
+function ConfirmDelete() {
+  const [open, setOpen] = useState(true)
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogContent>
+        <AlertDialogTitle>Delete?</AlertDialogTitle>
+        <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 
@@ -128,20 +145,16 @@ describe('Escape with an open beui overlay', () => {
   })
 })
 
-describe('Escape with an open Radix overlay', () => {
-  it('closes an alert dialog without running the ladder', async () => {
-    const { user, activeTool } = setup(
-      <AlertDialog defaultOpen>
-        <AlertDialogContent aria-describedby={undefined}>
-          <AlertDialogTitle>Delete?</AlertDialogTitle>
-        </AlertDialogContent>
-      </AlertDialog>,
-    )
+describe('Escape with an open alert dialog', () => {
+  it('closes the dialog without running the ladder, then runs it again', async () => {
+    const { user, activeTool } = setup(<ConfirmDelete />)
 
     await user.keyboard('{Escape}')
-
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(activeTool()).toBe('rect')
+
+    await user.keyboard('{Escape}')
+    expect(activeTool()).toBe('select')
   })
 })
 

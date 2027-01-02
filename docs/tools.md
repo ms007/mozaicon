@@ -91,7 +91,7 @@ A `keyup` goes only to a busy tool that captures the key, wherever the focus is,
 
 The router also records which keys are down outside editable fields (`trackHeldKey`, `input/heldKeys.ts`), and the dispatcher puts them on the `down` as `heldKeys`. A window blur, a hidden tab and the release of Cmd (macOS sends no key-up for keys released while it is down) clear the record.
 
-`AlertDialog`, the last Radix overlay, stops Escape before it reaches `window`, so the router never sees it. The Color Picker popover is a beui overlay, so the router leaves its Escape alone (K-10). `ToggleGroup`, which the toolbar and `Segmented` use, stops its arrow keys the same way, with a modifier too: they move the focus between its items and would otherwise also nudge the selection. `Slider` stops the keys that move its value for the same reason. A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
+`AlertDialog` and the Color Picker popover are beui overlays, so the router leaves their Escape alone (K-10). `AlertDialog` stops every other key except Tab before it reaches `window`, so the router never sees it. `ToggleGroup`, which the toolbar and `Segmented` use, stops its arrow keys the same way, with a modifier too: they move the focus between its items and would otherwise also nudge the selection. `Slider` stops the keys that move its value for the same reason. A new held-key gesture is a fragment whose `capturesKey` takes its keys; it adds no listener.
 
 ## Tool Contract (`src/features/toolbar/tools/types.ts`)
 
