@@ -1,15 +1,45 @@
 # Canvas Chrome
 
-Static visual scaffolding around and inside the canvas. Gesture-driven overlays (selection, marquee, draft shapes) live in [`gestures.md`](./gestures.md).
+Everything around and inside the canvas that is not a shape. Gesture-driven overlays (selection, marquee, draft shapes) live in [`gestures.md`](./gestures.md).
+
+## Window Layout
+
+`src/App.tsx`
+
+Everything floats over one Page. The Artboard is centred in the window, not in the space between the islands.
+
+| Part                | Place                                                            |
+| ------------------- | ---------------------------------------------------------------- |
+| Top bar             | Top row, without a surface of its own. Wordmark and theme switch |
+| Canvas Settings Bar | Centred in the row of the top bar. Tooltips open downwards       |
+| Left island         | Left edge, below the top bar. Icons and Layers                   |
+| Right island        | Right edge, below the top bar. Position to Export                |
+| Toolbar             | Centred at the bottom edge. Tooltips open upwards                |
+
+`<main>` fills the window and holds the Artboard and both bars. The islands are positioned on their own, so a change of an island moves none of the three. In a window of 1280 × 720 nothing overlaps; `e2e/islands.spec.ts` checks both.
+
+## Islands
+
+`src/components/Island.tsx`, `src/components/PanelSection.tsx`
+
+An island is 248px wide and as tall as its content, up to 12px above the bottom edge of the window. Beyond that its content scrolls. The surface is an opaque `bg-card` with `shadow-island`, which the toolbar and the Canvas Settings Bar share. One line separates the title row from the sections. The sections have no lines between them.
+
+**Sections.** Each section is a `PanelSection` with an `id` from `src/types/islands.ts`. Its title is a button with `aria-expanded`. A folded section shows its `summary` next to the title, "Mixed" for a mixed selection. The folded content is `inert`, and a focused control hands the focus to the title. The optional `headerAction` sits outside the title button. An overlay opened from a section is rendered elsewhere, so it has to close itself when the section folds: `ColorControl` does this with `useEnclosingCollapsible`.
+
+**Strip.** A shrunk island is the same element at a width of 44px. Its content keeps the full width and the surface clips it, so the section icons stay at the left edge and nothing reflows. Every section folds while the island is shrunk, and the titles and actions fade out. The stored folded state is untouched, so an island comes back as it was. A click on an icon runs `openSectionAtom` and highlights the section with a ring.
+
+**Animation.** The width and the section heights animate with `SPRING_LAYOUT`. `primitives/Collapsible.tsx` is a fork of beui's `collapsible`, because the original gives the island its final height in the first frame and cuts off the sections that are still moving.
+
+The state lives in `src/store/atoms/islands.ts`, see [`state.md`](./state.md) § Islands. `.` is the binding `islands.toggleAll` (`src/features/islands/bindings.ts`): it shrinks both islands, and opens both only when both are strips.
 
 ## Surface Hierarchy
 
 The canvas area is a three-layer surface stack, outermost in:
 
 ```
-┌── Page (bg-muted) ─────────────────────────┐
+┌── Page (bg-muted, dark: bg-background) ────┐
 │                                             │
-│  ┌── Artboard (bg-card, rounded-xl) ────────┐
+│  ┌── Artboard (bg-card, rounded-[28px]) ────┐
 │  │  padding                                 │
 │  │  ┌── Canvas (bg-card, <svg>, 528px) ───┐ │
 │  │  │  viewBox = document.viewBox         │ │
@@ -20,13 +50,13 @@ The canvas area is a three-layer surface stack, outermost in:
 └─────────────────────────────────────────────┘
 ```
 
-| Layer        | Element | Surface token | Role                                                        |
-| ------------ | ------- | ------------- | ----------------------------------------------------------- |
-| **Page**     | `<div>` | `bg-muted`    | App background, muted neutral.                              |
-| **Artboard** | `<div>` | `bg-card`     | Frames the canvas with padding; same surface as the canvas. |
-| **Canvas**   | `<svg>` | `bg-card`     | The work area; shares the Artboard's surface.               |
+| Layer        | Element | Surface token                            | Role                                                        |
+| ------------ | ------- | ---------------------------------------- | ----------------------------------------------------------- |
+| **Page**     | `<div>` | `bg-muted`, in dark mode `bg-background` | App background, darker than the Artboard in both themes.    |
+| **Artboard** | `<div>` | `bg-card`                                | Frames the canvas with padding; same surface as the canvas. |
+| **Canvas**   | `<svg>` | `bg-card`                                | The work area; shares the Artboard's surface.               |
 
-Artboard and Canvas share `bg-card` and read as one raised surface; the surrounding Page (`bg-muted`) sets it off. The single brightness step muted → card frames the work area — no border or shadow is needed.
+Artboard and Canvas share `bg-card` and read as one raised surface; the surrounding Page is darker and sets it off. In dark mode `bg-muted` is lighter than `bg-card`, so the Page uses `bg-background` there. The single brightness step from Page to card frames the work area — no border or shadow is needed.
 
 ## Artboard
 
@@ -35,11 +65,11 @@ Artboard and Canvas share `bg-card` and read as one raised surface; the surround
 The gesture-origin surface. A `<div>` that frames the canvas with padding. The **Canvas Input Dispatcher** (`src/features/canvas/input/`, see [`tools.md`](./tools.md) § Canvas Input Dispatcher) listens on it, captures the pointer on it and sets its cursor; the Artboard only mounts the dispatcher (`useCanvasDispatcher`). A press on the Artboard itself — the padding ring included — or inside the `<svg>` is a canvas press: Drag-to-Draw when a draw tool is active, Drag-to-Select (marquee) when Select is active. A press on chrome inside the Artboard never is. Coordinates map through the canvas CTM and are used unclamped; out-of-viewBox values in the padding produce off-canvas geometry, consistent with resize and move.
 
 ```
-bg-card  rounded-xl  style.padding = ARTBOARD_PADDING  style.cursor from the active tool's cursor(state)
+bg-card  rounded-[28px]  style.padding = ARTBOARD_PADDING  style.cursor from the active tool's cursor(state)
 ```
 
-- **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the `bg-muted` page.
-- **`rounded-xl`** (10px) — the only DS-sanctioned use of this radius token. See [`design-tokens.md`](./design-tokens.md) → Radii.
+- **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the darker page.
+- **`rounded-[28px]`** — the Artboard is the only place with this radius. See [`design-tokens.md`](./design-tokens.md) → Radii.
 - **Padding** — `ARTBOARD_PADDING` (`store/atoms/canvas.ts`), derived as `CANVAS_SIZE / 24`: one unit of a 24×24 icon, 22px. It is set inline so it follows the canvas size instead of repeating it.
 - No border, no shadow.
 - **Cursor** — `cursor(state)` of the active tool (`canvasCursorAtom`), set inline on the Artboard div so it covers the padding; the canvas SVG inherits it. Rect returns `crosshair`. Select returns `default`, and the handle's resize cursor while a handle is pressed or resizing, because the pointer capture on the Artboard hides the handle's own CSS cursor; in `idle` the handles' CSS cursors apply.
@@ -116,7 +146,7 @@ Parts in viewBox units, back to front (boxes are `x, y, width, height`):
 
 `src/features/canvas/CanvasSettingsBar.tsx`
 
-A small `bg-card` bar floating at the top left of the main area (`absolute top-3 left-3`, `role="toolbar"`, label "Canvas settings"). It holds settings for working on the canvas; the toolbar (left edge, vertically centred) chooses the tool and the properties panel edits the selection. `App` mounts it in `<main>` next to the Toolbar, **outside the Artboard**, so a press on it never reaches the dispatcher and never starts a gesture.
+A small `bg-card` bar centred at the top of the window, in the row of the top bar (`role="toolbar"`, label "Canvas settings"). It holds settings for working on the canvas; the toolbar (centred at the bottom) chooses the tool and the right island edits the selection. `App` mounts it in `<main>` next to the Toolbar, **outside the Artboard**, so a press on it never reaches the dispatcher and never starts a gesture.
 
 It holds two toggles. The first, **Snap to pixel grid**, is pressed on load because snapping is on by default: a `primitives/Button` (`variant="ghost"`, `size="icon"`) whose `pressed` prop follows `snapToPixelGridAtom`, so it exposes `aria-pressed` and takes the DS pressed styling while snapping is on. Its tooltip shows the label, `Shift+G` and "Hold G while dragging to turn it off" (`holdGHint`), ending in "to turn it on" while snapping is off. Clicking it and the `canvas.toggleSnapToPixelGrid` binding (`canvas/bindings.ts`) both call `toggleSnapToPixelGrid`, which flips the atom directly: no command, no _History Entry_, no shape change.
 
@@ -137,7 +167,8 @@ The Canvas is the `<svg>` element and is 1:1 with the icon coordinate system. Sh
 **Outside the SVG** (app-space chrome):
 
 - Artboard (gesture-origin `<div>`; the dispatcher listens on it and sets the cursor)
-- Canvas Settings Bar (outside the Artboard, in the main area)
+- Canvas Settings Bar and toolbar (outside the Artboard, in `<main>`)
+- Islands (outside `<main>`)
 - Future chrome: rulers, zoom HUD, pixel inspector
 
 Chrome that frames or annotates the canvas mounts as a sibling or ancestor of the `<svg>` under the Artboard — never inside it. The Pixel Grid and the Design Grid are the only exceptions: they mark positions in the icon coordinate system, so they are drawn inside the `<svg>`. This keeps the SVG a pure projection of that coordinate system.

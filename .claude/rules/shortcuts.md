@@ -12,7 +12,9 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
 
 - **One keyboard router.** `useGlobalShortcuts`
   (`src/features/shortcuts/useGlobalShortcuts.ts`, on the allowlist in
-  `eslint.config.js`) is the only `keydown`/`keyup` listener. It routes
+  `eslint.config.js`) is the only `keydown`/`keyup` listener outside the
+  overlay layer code (`src/components/primitives/overlay/`) and the vendored
+  `src/components/ui/beui/`. It routes
   editable focus → `bypassEditable` bindings, then the active tool through
   `capturesKey`, then the registry bindings with the repeat filter. Never add
   another listener. Component-local `onKeyDown`/`onKeyUp` props are fine.
@@ -24,6 +26,8 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   `Shift+G` doesn't toggle there. `Shift+K` (show the Design Grid) is
   `canvas.toggleDesignGrid`, matched on `k` or `KeyK`, never in editable
   fields; no tool captures `K`, so it also toggles during a gesture.
+  `.` (shrink or open both islands) is `islands.toggleAll` in
+  `src/features/islands/bindings.ts`, never in editable fields.
 - **Tools get the physical key code.** `KeyInput` carries `code`
   (`KeyboardEvent.code`) next to `key`; match a letter on either, as
   bindings do, since macOS's Option turns it into another character.
@@ -37,7 +41,11 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   offered to a tool as a key. `canvas.escape` only calls it and keeps no rung
   of its own. Never combine rungs in one press. See @docs/gestures.md
   § Cancellation & Escape Priority.
-- **Overlay primitives intercept Escape locally** (e.g. the Color Picker
-  popover) and must `stopPropagation()` so the `window`-level router is never
-  reached — closing an overlay must not deactivate the tool or clear the
-  selection. See @docs/gestures.md § Overlay Escape interception.
+- **An open overlay keeps Escape from the ladder.** Closing an overlay must
+  not deactivate the tool or clear the selection. The router asks
+  `anyLayerOwnsEscape` (`primitives/overlay/layers.ts`) and never reads `defaultPrevented`.
+  Only the tooltip (`passEscape`) closes and lets the ladder run as well. See
+  @docs/gestures.md § Overlay Escape interception.
+- **No `stopPropagation` to keep a key from the router.** The router ignores
+  every key while a focus trap is open (`anyLayerTrapsKeys`) and the navigation keys
+  of a focused `role="slider"` or `role="radio"` (`isNavigationInControl`).

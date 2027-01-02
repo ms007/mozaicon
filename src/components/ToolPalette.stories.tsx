@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 
-import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { Ellipse, Rect, toolIcons } from '@/icons'
 
 import { type ToolOption, ToolPalette } from './ToolPalette'
@@ -12,13 +11,6 @@ const meta = {
   title: 'Components/ToolPalette',
   component: ToolPalette,
   parameters: { layout: 'centered' },
-  decorators: [
-    (Story) => (
-      <TooltipProvider>
-        <Story />
-      </TooltipProvider>
-    ),
-  ],
 } satisfies Meta<typeof ToolPalette>
 
 export default meta
@@ -77,4 +69,20 @@ export const SixTools: Story = {
     onChange: noop,
     'aria-label': 'Drawing tools',
   },
+}
+
+export const BothThemes: Story = {
+  ...Interactive,
+  // The light tokens sit on :root, so the left column is only light while the page is.
+  globals: { theme: 'light' },
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <div className="grid grid-cols-2">
+      {['light', 'dark'].map((theme) => (
+        <div key={theme} className={`${theme} bg-card text-card-foreground p-6`}>
+          <InteractiveToolPalette />
+        </div>
+      ))}
+    </div>
+  ),
 }

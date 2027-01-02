@@ -101,7 +101,7 @@ describe('SwatchInput', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('Escape reverts the buffer and calls onEscape without committing', async () => {
+  it('the first Escape discards the text, the next one calls onEscape', async () => {
     const onChange = vi.fn()
     const onEscape = vi.fn()
     render(<SwatchInput color="#aabb00" onChange={onChange} onEscape={onEscape} />)
@@ -111,8 +111,11 @@ describe('SwatchInput', () => {
     await userEvent.keyboard('{Escape}')
 
     expect(hexInput()).toHaveValue('aabb00')
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onEscape).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Escape}')
     expect(onEscape).toHaveBeenCalledOnce()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('Escape does not propagate (would close a parent popover)', async () => {

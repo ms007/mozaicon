@@ -21,7 +21,7 @@ export const TOOL_REGISTRY: readonly ToolDescriptor[] = [
   {
     id: 'select',
     label: 'Select',
-    icon: <Pointer />,
+    icon: <Pointer className="size-3.5" />,
     mode: 'sticky',
     hotkey: 'V',
     tool: selectTool,
@@ -29,7 +29,7 @@ export const TOOL_REGISTRY: readonly ToolDescriptor[] = [
   {
     id: 'rect',
     label: 'Rectangle',
-    icon: <Rect />,
+    icon: <Rect className="size-3.5" />,
     mode: 'oneShot',
     hotkey: 'R',
     tool: rectTool,

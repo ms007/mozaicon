@@ -12,7 +12,7 @@ type RadiusFieldProps = {
   fieldKey: CornerRadiusFieldKey
   label: string
   value: FieldValue
-  icon: ReactNode
+  icon?: ReactNode
   suffix?: ReactNode
 }
 
@@ -25,7 +25,7 @@ export function RadiusField({ fieldKey, label, value, icon, suffix }: RadiusFiel
       data-slot="radius-field"
       className="min-w-0 flex-1"
       label={label}
-      prefix={<span className="flex items-center">{icon}</span>}
+      prefix={icon && <span className="flex items-center">{icon}</span>}
       suffix={suffix}
       {...fieldValueProps(value)}
       min={0}

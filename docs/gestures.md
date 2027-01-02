@@ -105,12 +105,22 @@ The ladder is "one step up" — Escape never reaches past the first rung that ap
 
 ### Overlay Escape interception
 
-Overlay primitives resolve Escape locally and must stop it before it reaches the `window`-level ladder. The _Color Picker_ popover is the first such case. Without it the ladder would switch the tool or clear the selection while the picker stays open; instead the popover intercepts Escape (Radix `onEscapeKeyDown`) and calls `stopPropagation()`, resolving it in two local steps:
+An open overlay that handles Escape must keep the ladder from running.
 
-1. Hex field with an uncommitted buffer → discard the buffer (NumberInput semantics), keep the popover open.
-2. Otherwise → close the popover and discard the preview draft (revert to the color before opening), without committing.
+**How it works.** Most overlays listen for Escape on `window`, as the Keyboard Router does, so they can't stop the event before it reaches the router. Each open overlay is a layer in the stack of `src/components/primitives/overlay/layers.ts`. The router asks `anyLayerOwnsEscape(event)` and does nothing if a layer answers this Escape. It doesn't check `event.defaultPrevented`, because its listener usually runs before the overlay's. Only the innermost layer that handles Escape closes, so two open overlays take two presses, and the next press runs the ladder. A layer opened with `escape: false` doesn't count. An overlay that uses `useDismiss` or `useFocusTrap` is registered without extra code.
 
-Because the event never reaches `window`, the central ladder's tool-deactivate and clear-selection rungs stay untouched — closing a picker never doubles as deactivating the active tool.
+**Other keys.** The router also asks `anyLayerTrapsKeys()` and ignores every key while a focus trap is open, which today means the alert dialog. A popover has no trap, so a shortcut still runs while the focus is in the Color Picker: `.` shrinks the islands, which closes the picker.
+
+**The tooltip.** A layer opened with `passEscape: true` closes on Escape, even if a focused field stops the event, but doesn't keep the ladder from running, unless another beui overlay is open below it. The tooltip is the only `passEscape` layer: it opens by itself, so closing it must not cost the user the Escape that cancels a gesture or clears the selection. So a tooltip over the open Color Picker takes the first press and the picker the next one.
+
+**The Color Picker.** Its popover is a beui overlay. Escape takes two steps:
+
+1. A hex or RGB field with uncommitted text discards the text and stops the event. The popover stays open.
+2. Otherwise the popover closes and discards the preview draft, without committing. The color is the one from before opening, and the focus returns to the swatch.
+
+The hex field next to the swatch does the same while the picker is open. The ladder doesn't run in either step, so the tool and the selection stay.
+
+**The alert dialog.** It uses `useFocusTrap`, which listens on `document`. Escape closes it and the focus returns to the button that opened it. While it is open the Keyboard Router ignores every other key, wherever the focus is, so no shortcut and no tool sees it.
 
 ## Paint-Merging Drafts
 
@@ -124,5 +134,5 @@ The channel-neutral paint-merging draft: `paintPreviewDraftAtom` in `src/store/a
 
 Two consumers write this draft:
 
-- **Stroke Color Picker** (`previewStrokeColor`): the picker keeps the draft populated for its whole open session — pad, hue, and hex edits write only the draft (stroke color override per selected shape). A deliberate close (outside-click, confirm) clears the draft + commits one `setStrokeColorCommand`; Escape clears without committing (revert).
+- **Stroke Color Picker** (`previewStrokeColor`): the picker keeps the draft populated for its whole open session — pad, hue, and hex edits write only the draft (stroke color override per selected shape). A deliberate close (a press outside, focus that moves outside, the swatch or the close button) clears the draft + commits one `setStrokeColorCommand`; Escape clears without committing (revert).
 - **Fill Color Picker** (`previewFillColor`): same lifecycle as the stroke picker but writes fill overrides. Deliberate close commits one `setFillColorCommand`; Escape reverts.

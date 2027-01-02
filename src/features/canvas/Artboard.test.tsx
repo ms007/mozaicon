@@ -32,7 +32,7 @@ describe('Artboard', () => {
     })
 
     const wrapper = getArtboardDiv(container)
-    expect(wrapper).toHaveClass('bg-card', 'rounded-xl')
+    expect(wrapper).toHaveClass('bg-card', 'rounded-[28px]')
   })
 
   it('does not apply border or shadow classes', () => {

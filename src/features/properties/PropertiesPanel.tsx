@@ -1,43 +1,43 @@
-import { PanelSection } from '@/components/PanelSection'
+import { Island } from '@/components/Island'
 import { ExportSection } from '@/features/export/ExportSection'
+import { Position, Size } from '@/icons'
 
 import { CornersSection } from './CornersSection'
 import { FillSection } from './FillSection'
-import { GeometryField } from './GeometryField'
-import { PropertyRow } from './PropertyRow'
+import { GeometrySection } from './GeometrySection'
 import { StrokeSection } from './StrokeSection'
+
+const POSITION_FIELDS = [
+  { key: 'x', label: 'X' },
+  { key: 'y', label: 'Y' },
+] as const
+
+const LAYOUT_FIELDS = [
+  { key: 'width', label: 'W' },
+  { key: 'height', label: 'H' },
+] as const
 
 export function PropertiesPanel() {
   return (
-    <aside
-      aria-label="Properties"
-      className="bg-sidebar text-sidebar-foreground border-sidebar-border flex w-60 flex-col border-l"
-    >
-      <PanelSection title="Position">
-        <PropertyRow>
-          <div className="flex gap-2">
-            <GeometryField fieldKey="x" label="X" />
-            <GeometryField fieldKey="y" label="Y" />
-          </div>
-        </PropertyRow>
-      </PanelSection>
-
-      <PanelSection title="Layout" divided>
-        <PropertyRow>
-          <div className="flex gap-2">
-            <GeometryField fieldKey="width" label="W" />
-            <GeometryField fieldKey="height" label="H" />
-          </div>
-        </PropertyRow>
-      </PanelSection>
-
+    <Island id="right" label="Properties" title="Properties">
+      <GeometrySection
+        id="position"
+        title="Position"
+        icon={<Position />}
+        fields={POSITION_FIELDS}
+        separator=", "
+      />
+      <GeometrySection
+        id="layout"
+        title="Layout"
+        icon={<Size />}
+        fields={LAYOUT_FIELDS}
+        separator=" × "
+      />
       <CornersSection />
       <FillSection />
       <StrokeSection />
-
-      <div className="mt-auto mb-2">
-        <ExportSection />
-      </div>
-    </aside>
+      <ExportSection />
+    </Island>
   )
 }

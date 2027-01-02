@@ -152,11 +152,20 @@ Canvas input is characterized through the rendered Artboard with real pointer an
 | `mockCapture(el)`                          | Replaces `setPointerCapture` / `releasePointerCapture` / `hasPointerCapture` with spies.                                                                                                                                                                                                                                                                                                                  |
 | `mockScreenCTM(svg, scale?)`               | `getScreenCTM` as a pure scale (`CTM_SCALE` 2), so client `(20, 20)` is viewBox `(10, 10)` exactly.                                                                                                                                                                                                                                                                                                       |
 | `mockAnimationFrames()`                    | Queues `requestAnimationFrame` callbacks. `flush()` runs one frame, `pending()` counts queued ones (the Gesture Sampler throttle).                                                                                                                                                                                                                                                                        |
+| `findTooltip(frames)`                      | In `src/test/findTooltip.ts`. Waits for a tooltip and runs the mocked frames it needs for its position.                                                                                                                                                                                                                                                                                                   |
 | `pressKey(key)`, `setVisibility`           | `keydown`+`keyup` on `window`; a `visibilitychange` to the given state.                                                                                                                                                                                                                                                                                                                                   |
 
 Characterization tests carry the row ID of the input spec in their name, e.g. `it('R-05: click below the threshold draws a 4x4 rect at the click point')`. The reference is `src/features/canvas/Artboard.draw.test.tsx`.
 
 A dispatch across a feature seam counts as observable behavior: `ExportSection` calling `performExport(doc, target)` _is_ the component's contract. Mock the seam module and assert the call — what happens behind the seam (filenames, pipeline, downloads) is verified in that module's own tests (`performExport.test.ts`), not re-tested through the component.
+
+### Story Tests
+
+Every story runs in Chromium and fails on an axe violation (`a11y.test: 'error'` in `.storybook/preview.ts`). Run them with `pnpm exec vitest run --project=storybook`.
+
+- **Open overlays in `play`.** axe checks the page as `play` leaves it. End with the overlay open, and wait for the final styles of its opening animation. `Popover.stories.tsx` is the reference.
+- **One story per theme.** An overlay renders into the body, so it needs a story with `globals: { theme: 'light' }` and one with `'dark'`. The `beforeEach` in `preview.ts` sets the class, because the effect of the theme decorator does not run in story tests.
+- **A pass can mean "not checked".** axe reports a colour it cannot determine as incomplete, and an incomplete result does not fail the story. `clip-path` causes this. For a new overlay, put low-contrast text in the open panel once and check that the story fails.
 
 ## Layer 4: Export / Golden Files
 

@@ -58,7 +58,7 @@ describe('FillColorControl', () => {
 
   it('keeps the picker closed until the trigger is clicked', async () => {
     renderControl()
-    expect(screen.queryByLabelText('Hex color')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).not.toBeInTheDocument()
 
     await openPicker()
     expect(screen.getByLabelText('Hex color')).toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('FillColorControl', () => {
 
     await userEvent.click(screen.getByLabelText('Close color picker'))
 
-    expect(screen.queryByLabelText('Hex color')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).not.toBeInTheDocument()
     expect(store.get(activeIconAtom).shapes[0].fill).toBe('#ff5500')
     expect(store.get(paintPreviewDraftAtom)).toBeNull()
     expect(countUndoSteps(store)).toBe(baseline + 1)
@@ -101,7 +101,7 @@ describe('FillColorControl', () => {
 
     await userEvent.keyboard('{Escape}')
 
-    expect(screen.queryByLabelText('Hex color')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).not.toBeInTheDocument()
     expect(store.get(paintPreviewDraftAtom)).toBeNull()
     expect(store.get(activeIconAtom).shapes[0].fill).toBe('#000000')
     expect(countUndoSteps(store)).toBe(baseline)

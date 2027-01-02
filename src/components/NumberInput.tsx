@@ -14,7 +14,11 @@ import {
   initNumberInputState,
   numberInputReducer,
 } from '@/components/numberInputState'
-import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
+import {
+  INPUT_DISABLED_CLASSES,
+  INPUT_SURFACE_CLASSES,
+  INPUT_TEXT_CLASSES,
+} from '@/components/primitives/Input'
 import { clamp, parseNumber, step as stepValue } from '@/lib/util/number'
 import { cn } from '@/lib/utils'
 
@@ -172,13 +176,8 @@ export function NumberInput({
       data-slot={dataSlot}
       className={cn(
         INPUT_SURFACE_CLASSES,
-        'flex items-center gap-1',
-        'transition-colors',
-        // Focus recipe mirrors primitives/Input's DS spec, surfaced from the
-        // child input via focus-within / has-[:focus-visible].
-        'focus-within:border-ring',
-        'has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid',
-        disabled && 'pointer-events-none opacity-50',
+        'flex items-center gap-1.5',
+        disabled && INPUT_DISABLED_CLASSES,
         className,
       )}
     >
@@ -210,7 +209,6 @@ export function NumberInput({
           INPUT_TEXT_CLASSES,
           'outline-none',
           'placeholder:text-muted-foreground placeholder:italic',
-          'disabled:cursor-not-allowed',
         )}
       />
       {suffix != null && (

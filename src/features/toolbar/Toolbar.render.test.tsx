@@ -2,18 +2,13 @@ import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { renderWithStore } from '@/test/renderWithStore'
 
 import { Toolbar } from './Toolbar'
 
 function renderToolbar() {
-  return renderWithStore(
-    <TooltipProvider>
-      <Toolbar />
-    </TooltipProvider>,
-  )
+  return renderWithStore(<Toolbar />)
 }
 
 describe('Toolbar', () => {

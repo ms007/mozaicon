@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { TooltipProvider } from '@/components/primitives/Tooltip'
 import { type ToolOption, ToolPalette } from '@/components/ToolPalette'
 
 const TOOL_OPTIONS: ToolOption[] = [
@@ -28,11 +27,7 @@ function renderPalette(props: Partial<Parameters<typeof ToolPalette>[0]> = {}) {
     onChange: () => undefined,
     ...props,
   }
-  return render(
-    <TooltipProvider>
-      <ToolPalette {...defaultProps} />
-    </TooltipProvider>,
-  )
+  return render(<ToolPalette {...defaultProps} />)
 }
 
 describe('ToolPalette', () => {

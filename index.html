@@ -14,6 +14,20 @@
     <meta name="msapplication-TileColor" content="#09090b" />
     <meta name="msapplication-config" content="/browserconfig.xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Sets the theme before the first paint. src/store/followTheme.ts takes over once the app runs.
+      {
+        let theme = null
+        try {
+          theme = localStorage.getItem('mozaicon:theme')
+        } catch {
+          // Storage is blocked, so the system decides.
+        }
+        const systemDark = matchMedia('(prefers-color-scheme: dark)').matches
+        const dark = theme === '"dark"' || (theme !== '"light"' && systemDark)
+        document.documentElement.classList.toggle('dark', dark)
+      }
+    </script>
     <title>Mozaicon – SVG Icon Editor</title>
     <meta
       name="description"

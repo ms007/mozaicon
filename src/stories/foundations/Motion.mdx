@@ -5,7 +5,8 @@ import { TokenTable } from './_helpers/TokenTable'
 
 # Motion
 
-Motion is short (80–200ms) and always on the same ease curve. Transforms only
+Motion is short (at most 250ms). CSS transitions share one ease curve, and beui
+components run on springs. Transforms only
 scale small (0.97 button press) or slide segmented pills. Long transitions do
 not exist — the app is a tool, not a narrative.
 
@@ -27,8 +28,7 @@ explicit `duration-*` when the cadence genuinely differs.
 | Interaction        | Utility                   | Value | Applies to                              |
 | ------------------ | ------------------------- | ----- | --------------------------------------- |
 | Button / nav state | `transition-colors`       | 120ms | Hover, focus, pressed color/border swap |
-| Pill slide         | `duration-200` (override) | 200ms | Segmented-control indicator, tab slides |
-| Slider thumb hover | `duration-100` (override) | 100ms | Scale transform on hover                |
+| Pill slide         | `duration-200` (override) | 200ms | Marker of the toggle group              |
 | Press feedback     | instant                   | —     | `active:scale-[0.97]`, no transition    |
 | Focus ring         | instant                   | —     | 3px accent ring, no transition          |
 
@@ -69,7 +69,9 @@ visibility).
 The global `@media (prefers-reduced-motion: reduce)` rule in `src/index.css`
 collapses `animation-duration`, `animation-iteration-count`,
 `transition-duration`, and `transition-delay` to near-zero for all elements.
-`transform` itself is left alone so Radix floating positioning, tooltips, and
-layout transforms keep working.
+`transform` itself is left alone, because popovers and tooltips are positioned
+with it.
 
-No per-component authoring is needed — the base-layer rule covers everything.
+Animations that `motion` runs in JavaScript are out of reach for that rule.
+`followReducedMotion` in `src/lib/reducedMotion.ts` turns them off for the whole
+app. See `docs/design-tokens.md` for the motion rules.

@@ -58,7 +58,7 @@ const noToolModuleState = [
   },
 ]
 
-// On top of no-restricted-imports, so the shadcn ban stays in force for tools.
+// On top of no-restricted-imports, so the ban on ui/ stays in force for tools.
 const noToolSideEffectImports = [
   { group: ['jotai', 'jotai-*'], allowTypeImports: true, message: toolPurityMessage },
   {
@@ -80,10 +80,16 @@ const noSwitch = {
     "Use ts-pattern's match(...).exhaustive() instead of switch, so a new union member fails the build at every unhandled site.",
 }
 
-const noShadcnImport = {
+const noVendorImport = {
   group: ['@/components/ui/*'],
   message:
-    'Import shadcn primitives from @/components/primitives/* instead. The ui/ folder is shadcn-generated output and is overwritten on regeneration; the primitives/ layer is a stable pass-through seam so that app-wide imports never drift with the shadcn update cadence.',
+    'Import primitives from @/components/primitives/* instead. The ui/ folder holds vendored beui files, which are replaced on an update. Our defaults live in the primitives/ wrappers.',
+}
+
+const noMotionImport = {
+  group: ['motion', 'motion/*'],
+  message:
+    'Features do not animate by themselves. Use a component from src/components/, which takes its transition from @/components/primitives/transitions. Shapes on the canvas never animate. See docs/design-tokens.md § Motion.',
 }
 
 const noFeatureImport = {
@@ -143,7 +149,7 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          patterns: [noShadcnImport],
+          patterns: [noVendorImport],
         },
       ],
     },
@@ -152,6 +158,12 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc, noKeyListener],
+    },
+  },
+  {
+    files: ['src/features/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noVendorImport, noMotionImport] }],
     },
   },
   {
@@ -190,15 +202,12 @@ export default defineConfig([
   {
     files: ['src/store/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [noShadcnImport, noFeatureImport] }],
+      'no-restricted-imports': ['error', { patterns: [noVendorImport, noFeatureImport] }],
     },
   },
   {
-    // shadcn-generated output. Treated as vendor code: do not reformat,
-    // do not lint for react-refresh boundaries — it is regenerated verbatim.
-    // Sibling ui/ imports (e.g. toggle-group → toggle), `switch` and `||` chains come
-    // straight from shadcn; we can't rewrite them without breaking byte-for-
-    // byte regen parity.
+    // Vendor code. Its import order, sibling ui/ imports, `switch` and `||` chains
+    // come from upstream. We keep them, so that a diff against upstream stays small.
     files: ['src/components/ui/**/*.{ts,tsx}'],
     rules: {
       'simple-import-sort/imports': 'off',
@@ -210,7 +219,28 @@ export default defineConfig([
     },
   },
   {
-    // The primitives layer is allowed to reach into shadcn output,
+    // beui overlays bring their own key listeners and some files are longer than our limit.
+    // The other rules are off because upstream code breaks them and we keep it unchanged.
+    // See docs/ui-primitives.md, "Vendoring a beui file".
+    files: ['src/components/ui/beui/**/*.{ts,tsx}'],
+    rules: {
+      'max-lines': 'off',
+      '@typescript-eslint/array-type': 'off',
+      '@typescript-eslint/no-confusing-void-expression': 'off',
+      '@typescript-eslint/no-empty-function': 'off',
+      '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/no-unnecessary-condition': 'off',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
+      '@typescript-eslint/restrict-template-expressions': 'off',
+      'react-hooks/exhaustive-deps': 'off',
+      'react-hooks/immutability': 'off',
+      'react-hooks/refs': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'no-restricted-syntax': ['error', ...restrictedSyntaxEverywhere],
+    },
+  },
+  {
+    // The primitives layer is allowed to reach into vendor code,
     // and wrappers often re-export helpers (variants, types) alongside
     // the component itself, which react-refresh can't statically verify.
     files: ['src/components/primitives/**/*.{ts,tsx}'],
@@ -220,8 +250,12 @@ export default defineConfig([
     },
   },
   {
-    // The Keyboard Router, the only file that may listen for keys (I9).
-    files: ['src/features/shortcuts/useGlobalShortcuts.ts'],
+    // The Keyboard Router, and the layer code that tells it which keys an open overlay
+    // keeps. No other file of ours may listen for keys (I9).
+    files: [
+      'src/features/shortcuts/useGlobalShortcuts.ts',
+      'src/components/primitives/overlay/*.ts',
+    ],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc],
     },
@@ -245,7 +279,7 @@ export default defineConfig([
     // component, which trips react-refresh's only-export-components rule.
     // The `no-restricted-imports` ban on `@/components/ui/*` stays on — per
     // parent #57 the catalog only ever covers primitives + semantic components,
-    // never shadcn vendor output.
+    // never vendor code.
     files: ['**/*.stories.{ts,tsx}', '.storybook/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',

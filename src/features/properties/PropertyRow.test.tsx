@@ -4,10 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { PropertyRow } from './PropertyRow'
 
 describe('PropertyRow', () => {
-  it('reserves the gutter column even when no gutter content is supplied', () => {
+  it('gives the content the full width when there is no gutter content', () => {
     const { container } = render(<PropertyRow>Content</PropertyRow>)
     const row = container.querySelector('[data-slot="property-row"]')
-    expect(row).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr) 28px' })
+    expect(row).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr)' })
+  })
+
+  it('keeps a 32px column for gutter content', () => {
+    const { container } = render(<PropertyRow gutter={<button>icon</button>}>Content</PropertyRow>)
+    const row = container.querySelector('[data-slot="property-row"]')
+    expect(row).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr) 32px' })
   })
 
   it('renders gutter content in the right-hand slot', () => {

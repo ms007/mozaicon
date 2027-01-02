@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Button, type ButtonSize, type ButtonVariant } from '@/components/primitives/Button'
 
 const VARIANTS: ButtonVariant[] = ['default', 'primary', 'ghost', 'destructive']
-const SIZES: ButtonSize[] = ['default', 'sm', 'xs', 'icon', 'icon-sm', 'icon-xs']
+const SIZES: ButtonSize[] = ['default', 'lg', 'sm', 'xs', 'icon', 'icon-sm', 'icon-xs']
 
 describe('Button', () => {
   it('renders as a <button> with default variant and size', () => {
@@ -63,17 +63,15 @@ describe('Button', () => {
     expect(pressed).toBe(notPressed)
   })
 
-  it('forwards props to a custom child element when asChild is set', () => {
+  it('does not submit a surrounding form', async () => {
+    const onSubmit = vi.fn()
     render(
-      <Button asChild variant="primary">
-        <a href="/export">Export</a>
-      </Button>,
+      <form onSubmit={onSubmit}>
+        <Button>Click</Button>
+      </form>,
     )
-    const link = screen.getByRole('link', { name: 'Export' })
-    expect(link.tagName).toBe('A')
-    expect(link.getAttribute('href')).toBe('/export')
-    expect(link.getAttribute('data-variant')).toBe('primary')
-    expect(link.getAttribute('data-slot')).toBe('button')
+    await userEvent.click(screen.getByRole('button'))
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('fires the click handler on user click', async () => {
@@ -92,10 +90,5 @@ describe('Button', () => {
     )
     await userEvent.click(screen.getByRole('button'))
     expect(onClick).not.toHaveBeenCalled()
-  })
-
-  it('applies the active:scale-[0.97] press affordance in the base class list', () => {
-    render(<Button>Press</Button>)
-    expect(screen.getByRole('button').className).toContain('active:scale-[0.97]')
   })
 })

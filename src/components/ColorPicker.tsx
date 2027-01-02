@@ -3,7 +3,11 @@ import './ColorPicker.css' // react-colorful DS overrides + picker layout
 import { type CSSProperties, type KeyboardEvent, useRef, useState } from 'react'
 import { HexColorPicker } from 'react-colorful'
 
-import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
+import {
+  INPUT_DISABLED_CLASSES,
+  INPUT_SURFACE_CLASSES,
+  INPUT_TEXT_CLASSES,
+} from '@/components/primitives/Input'
 import { cn } from '@/lib/utils'
 
 const HEX6_RE = /^[0-9a-f]{6}$/i
@@ -41,13 +45,7 @@ function rgbToHex(r: number, g: number, b: number): string {
   return `#${channel(r)}${channel(g)}${channel(b)}`
 }
 
-const FIELD_CLASSES = cn(
-  INPUT_SURFACE_CLASSES,
-  'flex min-w-0 items-center gap-1',
-  'transition-colors',
-  'focus-within:border-ring',
-  'has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-solid',
-)
+const FIELD_CLASSES = cn(INPUT_SURFACE_CLASSES, 'flex min-w-0 items-center gap-1 px-2')
 
 const FIELD_INPUT_CLASSES = cn(
   'min-w-0 flex-1 border-0 bg-transparent p-0',
@@ -101,6 +99,11 @@ function ChannelInput({ label, value, onCommit }: ChannelInputProps) {
             e.preventDefault()
             commit()
           }
+          if (e.key === 'Escape' && buffer !== String(base)) {
+            e.preventDefault()
+            e.stopPropagation()
+            setBuffer(String(base))
+          }
         }}
         className={cn(FIELD_INPUT_CLASSES, 'text-center tabular-nums')}
       />
@@ -111,10 +114,9 @@ function ChannelInput({ label, value, onCommit }: ChannelInputProps) {
 export type ColorPickerProps = {
   color: string
   onChange: (hex: string) => void
-  onEscape?: () => void
 }
 
-export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
+export function ColorPicker({ color, onChange }: ColorPickerProps) {
   const [buffer, setBuffer] = useState(() => color.replace(/^#/, ''))
   const [baseColor, setBaseColor] = useState(color)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -154,12 +156,13 @@ export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
       commitBuffer()
       return
     }
-    if (e.key === 'Escape') {
+    // With nothing to discard, Escape goes on to the popover around the picker.
+    const current = baseColor.replace(/^#/, '')
+    if (e.key === 'Escape' && buffer !== current) {
       e.preventDefault()
       e.stopPropagation()
-      setBuffer(baseColor.replace(/^#/, ''))
+      setBuffer(current)
       inputRef.current?.select()
-      onEscape?.()
     }
   }
 
@@ -189,7 +192,7 @@ export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
       </div>
 
       <div className="flex gap-1">
-        <label className={cn(FIELD_CLASSES, 'flex-[1.8]')}>
+        <label className={cn(FIELD_CLASSES, 'flex-[2.2]')}>
           <span aria-hidden="true" className="text-muted-foreground text-md select-none">
             #
           </span>
@@ -207,7 +210,7 @@ export function ColorPicker({ color, onChange, onEscape }: ColorPickerProps) {
         <ChannelInput label="Red" value={r} onCommit={commitChannel(0)} />
         <ChannelInput label="Green" value={g} onCommit={commitChannel(1)} />
         <ChannelInput label="Blue" value={b} onCommit={commitChannel(2)} />
-        <label className={cn(FIELD_CLASSES, 'flex-1 justify-center px-1 opacity-50')}>
+        <label className={cn(FIELD_CLASSES, 'flex-1 justify-center px-1', INPUT_DISABLED_CLASSES)}>
           <input
             type="text"
             aria-label="Opacity (not editable)"

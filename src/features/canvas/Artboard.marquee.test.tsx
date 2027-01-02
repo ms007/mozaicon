@@ -600,7 +600,7 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
 
     h.down(EMPTY)
 
-    expect(screen.queryByLabelText('Hex color')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).toBeNull()
 
     h.up(EMPTY)
 
@@ -622,7 +622,7 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
   }
 
   // Flipped with the click-and-move slice: nothing stops a press on a shape any
-  // more, so Radix's document listener sees it and the picker dismisses first.
+  // more, so the picker's listener sees it and dismisses first.
   it('S-08: the color picker dismiss commits as its own entry before a click on a shape selects it', async () => {
     const h = setupWithPanel(['a'])
     await openPickerWithTypedHex(h)
@@ -630,7 +630,7 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
 
     h.fire(target, 'pointerdown', [24, 24])
 
-    expect(screen.queryByLabelText('Hex color')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).toBeNull()
 
     h.fire(target, 'pointerup', [24, 24], { buttons: 0 })
 
@@ -643,7 +643,7 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
   })
 
   // Flipped with the resize slice: nothing stops a press on a handle any more,
-  // so Radix's document listener sees it and the picker dismisses first.
+  // so the picker's listener sees it and dismisses first.
   it('S-08: the color picker dismiss commits as its own entry before a press on a handle', async () => {
     const h = setupWithPanel(['a'])
     await openPickerWithTypedHex(h)
@@ -651,7 +651,7 @@ describe('Artboard: a press on the canvas commits a focused properties field fir
 
     h.fire(se, 'pointerdown', [8, 8])
 
-    expect(screen.queryByLabelText('Hex color')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Hex color' })).toBeNull()
 
     h.fire(se, 'pointerup', [8, 8], { buttons: 0 })
 

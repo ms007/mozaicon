@@ -13,10 +13,10 @@ export function PropertyRow({ children, gutter, className }: PropertyRowProps) {
     <div
       data-slot="property-row"
       className={cn('grid items-start gap-1.5', className)}
-      style={{ gridTemplateColumns: 'minmax(0, 1fr) 28px' }}
+      style={{ gridTemplateColumns: gutter == null ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 32px' }}
     >
       <div className="col-start-1 min-w-0">{children}</div>
-      <div className="col-start-2">{gutter}</div>
+      {gutter != null && <div className="col-start-2">{gutter}</div>}
     </div>
   )
 }

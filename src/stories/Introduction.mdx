@@ -12,23 +12,23 @@ Pixel-perfect icon design with a keyboard-first workflow and instant SVG export.
 - **Atomic state** — small, focused Jotai atoms; derived atoms for computed values.
 - **Command pattern** — every mutation is undoable via the command system.
 - **Tokens over magic values** — colours, radii, and spacing come from design tokens wired through Tailwind.
-- **Primitives seam** — shadcn/ui components are vendored and wrapped; app code imports from `primitives/`.
+- **Primitives seam** — beui components are vendored and wrapped; app code imports from `primitives/`.
 
 ## Deep-Dive Docs
 
 These live in the repo's `docs/` folder and are the authoritative references.
 Paths are repo-relative — open them in your editor or on the source host.
 
-| Doc                     | Covers                                           |
-| ----------------------- | ------------------------------------------------ |
-| `docs/design-tokens.md` | Token ↔ Tailwind mapping, dark-mode strategy     |
-| `docs/ui-primitives.md` | shadcn vendoring, wrapper patterns, import rules |
-| `docs/architecture.md`  | System overview: layers, rendering, persistence  |
-| `docs/state.md`         | Data model, atom graph, state categories         |
-| `docs/commands.md`      | Command pattern, undo/redo, layer reorder        |
-| `docs/gestures.md`      | Gesture registry, drafts, Escape priority        |
-| `docs/shapes.md`        | Shape system, adding new shape types             |
-| `docs/testing.md`       | Test strategy, golden files, Jotai helpers       |
+| Doc                     | Covers                                          |
+| ----------------------- | ----------------------------------------------- |
+| `docs/design-tokens.md` | Token ↔ Tailwind mapping, dark-mode strategy    |
+| `docs/ui-primitives.md` | beui vendoring, wrapper patterns, import rules  |
+| `docs/architecture.md`  | System overview: layers, rendering, persistence |
+| `docs/state.md`         | Data model, atom graph, state categories        |
+| `docs/commands.md`      | Command pattern, undo/redo, layer reorder       |
+| `docs/gestures.md`      | Gesture registry, drafts, Escape priority       |
+| `docs/shapes.md`        | Shape system, adding new shape types            |
+| `docs/testing.md`       | Test strategy, golden files, Jotai helpers      |
 
 ## Storybook Structure
 

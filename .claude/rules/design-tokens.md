@@ -7,7 +7,7 @@ paths:
 # Design Tokens
 
 Read @docs/design-tokens.md before picking a Tailwind class, adding a colour,
-or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping.
+or adjusting spacing. It is the authoritative DS ↔ role ↔ Tailwind mapping.
 
 ## Easy traps
 
@@ -32,11 +32,12 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
 
 ## Defaults to know
 
-- **Radii:** buttons and compact controls — including the 28px (`h-7`)
-  inputs (`primitives/Input`, `NumberInput`) — use `rounded-md` (4px). Cards,
-  panels, and any full-size input use `rounded-lg` (6px). `rounded-xl` (10px)
-  is for the Artboard / stage surface — don't use it elsewhere. See the Radii
-  table in `docs/design-tokens.md` (`rounded-md` covers "small inputs").
+- **Radii:** controls and badges use `rounded-full`. Islands and overlays use
+  `rounded-3xl` (24px). `rounded-[28px]` is for the
+  Artboard. Don't use it elsewhere. See the Radii table in `docs/design-tokens.md`.
+- **Control height:** 32px (`h-8`) in the islands, 40px (`h-10`) for export buttons.
+- **Text fields:** take `INPUT_SURFACE_CLASSES` from `primitives/Input`. Don't write
+  hover, focus or invalid classes for a field by hand.
 - **Focus ring:** always brand. `ring-ring` resolves to `--primary`.
 - **Motion:** `transition-*` utilities default to **120ms** + DS `ease-out`
   via `--default-transition-duration` / `--default-transition-timing-function`.
@@ -44,7 +45,15 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
   `duration-*` / `ease-*` needed. Override only when the cadence genuinely
   differs (e.g. `duration-200` for slide indicators). `active:scale-[0.97]`
   for press feedback (snaps instantly).
+- **`motion` animations:** at most 250ms, never on canvas shapes or numbers in
+  fields. Take the transition from `primitives/transitions.ts`. `src/features/`
+  may not import `motion` (ESLint).
+- **Layout and stacking:** `--top-bar-height`, `--island-*`, `--z-chrome` and
+  `--z-overlay` in `src/index.css`. No `top-16` or `z-50` for the chrome. Reduced motion is handled once in `src/lib/reducedMotion.ts`,
+  except for `useSpring`, where the component checks `useReducedMotion`.
 - **Dark mode:** `.dark` class on an ancestor (not `[data-theme="dark"]`).
+  In the app only `followTheme` and the inline script in `index.html` set it;
+  change both together.
 
 ## Where to change things
 

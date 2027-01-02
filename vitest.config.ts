@@ -17,6 +17,8 @@ export default mergeConfig(
           test: {
             name: 'unit',
             environment: 'happy-dom',
+            // Node 25 and later define their own, empty localStorage, which hides happy-dom's.
+            execArgv: ['--no-experimental-webstorage'],
             globals: true,
             setupFiles: ['./src/test-setup.ts'],
             include: ['src/**/*.{test,spec}.{ts,tsx}'],

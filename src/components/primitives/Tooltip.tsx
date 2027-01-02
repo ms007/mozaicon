@@ -1,6 +1,15 @@
-// Pass-through wrapper for the shadcn Tooltip primitive (Pattern 1 — see
-// docs/ui-primitives.md). No behavior added; DS tokens in index.css retint it.
-//
-// Named re-exports (not `export *`) so react-refresh can statically see what
-// leaves this module.
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+// Composition wrapper for the beui Tooltip (Pattern 2, see docs/ui-primitives.md).
+// It needs no provider.
+
+import type { ComponentProps } from 'react'
+
+import { TooltipContent as UITooltipContent } from '@/components/ui/beui/tooltip'
+import { cn } from '@/lib/utils'
+
+export { Tooltip, TooltipTrigger } from '@/components/ui/beui/tooltip'
+
+export function TooltipContent({ className, ...props }: ComponentProps<typeof UITooltipContent>) {
+  return (
+    <UITooltipContent className={cn('bg-popover text-popover-foreground', className)} {...props} />
+  )
+}

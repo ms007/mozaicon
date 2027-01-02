@@ -15,7 +15,7 @@ export function Artboard() {
   return (
     <div
       ref={artboardRef}
-      className="bg-card rounded-xl"
+      className="bg-card rounded-[28px]"
       style={{ padding: ARTBOARD_PADDING, cursor }}
     >
       <CanvasStage svgRef={svgRef} />

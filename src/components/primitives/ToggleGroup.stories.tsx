@@ -1,190 +1,85 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { type ReactNode, useState } from 'react'
 
-import { Icon } from '../../icons/Icon'
+import { Ellipse, Rect } from '@/icons'
+
 import { ToggleGroup, ToggleGroupItem } from './ToggleGroup'
 
-function AlignLeftIcon() {
-  return (
-    <Icon aria-hidden>
-      <path d="M2 2v10m2-8h6m-6 3h8m-8 3h5" />
-    </Icon>
-  )
-}
+type Option = { value: string; label: string; icon?: ReactNode }
 
-function AlignCenterIcon() {
-  return (
-    <Icon aria-hidden>
-      <path d="M7 2v10M4 4h6M3 7h8M4 10h6" />
-    </Icon>
-  )
-}
+const TEXT: Option[] = [
+  { value: 'left', label: 'Left' },
+  { value: 'center', label: 'Center' },
+  { value: 'right', label: 'Right' },
+]
 
-function AlignRightIcon() {
-  return (
-    <Icon aria-hidden>
-      <path d="M12 2v10m-2-8H4m8 3H2m8 3H5" />
-    </Icon>
-  )
-}
+const ICONS: Option[] = [
+  { value: 'rect', label: 'Rectangle', icon: <Rect /> },
+  { value: 'ellipse', label: 'Ellipse', icon: <Ellipse /> },
+]
 
-function Grid2x2Icon() {
+function Example({ options, initial }: { options: Option[]; initial: string | null }) {
+  const [value, setValue] = useState(initial)
   return (
-    <Icon aria-hidden>
-      <rect x="2" y="2" width="4" height="4" rx="0.5" />
-      <rect x="8" y="2" width="4" height="4" rx="0.5" />
-      <rect x="2" y="8" width="4" height="4" rx="0.5" />
-      <rect x="8" y="8" width="4" height="4" rx="0.5" />
-    </Icon>
-  )
-}
-
-function Grid3x3Icon() {
-  return (
-    <Icon aria-hidden>
-      <path d="M2 5h10M2 9h10M5 2v10M9 2v10" />
-    </Icon>
-  )
-}
-
-function LayoutGridIcon() {
-  return (
-    <Icon aria-hidden>
-      <rect x="2" y="2" width="4" height="4" rx="0.5" />
-      <rect x="8" y="2" width="4" height="4" rx="0.5" />
-      <rect x="2" y="8" width="10" height="4" rx="0.5" />
-    </Icon>
+    <ToggleGroup
+      aria-label="Example"
+      values={options.map((option) => option.value)}
+      value={value}
+      onValueChange={setValue}
+      className="bg-secondary text-muted-foreground h-8 w-fit p-0.5"
+      markerClassName="bg-background shadow-xs"
+    >
+      {options.map(({ value: option, label, icon }) => (
+        <ToggleGroupItem
+          key={option}
+          value={option}
+          aria-label={icon ? label : undefined}
+          className="data-[state=on]:text-foreground text-md px-3"
+        >
+          {icon ?? label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }
 
 const meta = {
   title: 'Primitives/ToggleGroup',
-  component: ToggleGroup,
+  component: Example,
   parameters: { layout: 'centered' },
-} satisfies Meta<typeof ToggleGroup>
+  args: { options: TEXT, initial: 'center' },
+} satisfies Meta<typeof Example>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Default: Story = {
-  args: {
-    type: 'single',
-    defaultValue: 'center',
-    children: (
-      <>
-        <ToggleGroupItem value="left" aria-label="Align left">
-          <AlignLeftIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" aria-label="Align center">
-          <AlignCenterIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" aria-label="Align right">
-          <AlignRightIcon />
-        </ToggleGroupItem>
-      </>
-    ),
-  },
+export const Default: Story = {}
+
+export const Icons: Story = {
+  args: { options: ICONS, initial: 'rect' },
 }
 
-export const Outline: Story = {
-  args: {
-    type: 'single',
-    variant: 'outline',
-    defaultValue: 'center',
-    children: (
-      <>
-        <ToggleGroupItem value="left" aria-label="Align left">
-          <AlignLeftIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" aria-label="Align center">
-          <AlignCenterIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" aria-label="Align right">
-          <AlignRightIcon />
-        </ToggleGroupItem>
-      </>
-    ),
-  },
+export const NoneActive: Story = {
+  args: { initial: null },
 }
 
-export const Multiple: Story = {
-  args: {
-    type: 'multiple',
-    defaultValue: ['small', 'medium'],
-    children: (
-      <>
-        <ToggleGroupItem value="small" aria-label="Small grid">
-          <Grid2x2Icon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="medium" aria-label="Medium grid">
-          <Grid3x3Icon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="large" aria-label="Large grid">
-          <LayoutGridIcon />
-        </ToggleGroupItem>
-      </>
-    ),
-  },
-}
-
-export const Small: Story = {
-  args: {
-    type: 'single',
-    size: 'sm',
-    defaultValue: 'left',
-    children: (
-      <>
-        <ToggleGroupItem value="left" aria-label="Align left">
-          <AlignLeftIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" aria-label="Align center">
-          <AlignCenterIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" aria-label="Align right">
-          <AlignRightIcon />
-        </ToggleGroupItem>
-      </>
-    ),
-  },
-}
-
-export const WithLabels: Story = {
-  args: {
-    type: 'single',
-    variant: 'outline',
-    defaultValue: 'center',
-    children: (
-      <>
-        <ToggleGroupItem value="left">
-          <AlignLeftIcon /> Left
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center">
-          <AlignCenterIcon /> Center
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right">
-          <AlignRightIcon /> Right
-        </ToggleGroupItem>
-      </>
-    ),
-  },
-}
-
-export const Disabled: Story = {
-  args: {
-    type: 'single',
-    disabled: true,
-    defaultValue: 'center',
-    children: (
-      <>
-        <ToggleGroupItem value="left" aria-label="Align left">
-          <AlignLeftIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" aria-label="Align center">
-          <AlignCenterIcon />
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" aria-label="Align right">
-          <AlignRightIcon />
-        </ToggleGroupItem>
-      </>
-    ),
-  },
+export const BothThemes: Story = {
+  // The light tokens sit on :root, so the left column is only light while the page is.
+  globals: { theme: 'light' },
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <div className="grid grid-cols-2">
+      {['light', 'dark'].map((theme) => (
+        <div
+          key={theme}
+          className={`${theme} bg-card text-card-foreground flex flex-col gap-3 p-6`}
+        >
+          <Example options={TEXT} initial="left" />
+          <Example options={TEXT} initial="right" />
+          <Example options={ICONS} initial="rect" />
+          <Example options={TEXT} initial={null} />
+        </div>
+      ))}
+    </div>
+  ),
 }

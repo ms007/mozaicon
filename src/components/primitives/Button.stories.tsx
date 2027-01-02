@@ -48,7 +48,7 @@ const meta = {
     },
     size: {
       control: 'select',
-      options: ['default', 'sm', 'xs', 'icon', 'icon-sm', 'icon-xs'],
+      options: ['default', 'lg', 'sm', 'xs', 'icon', 'icon-sm', 'icon-xs'],
     },
   },
 } satisfies Meta<typeof Button>
@@ -70,6 +70,10 @@ export const Ghost: Story = {
 
 export const Destructive: Story = {
   args: { variant: 'destructive', children: 'Delete' },
+}
+
+export const Large: Story = {
+  args: { size: 'lg', children: 'SVG' },
 }
 
 export const Small: Story = {
@@ -127,6 +131,7 @@ export const AllVariants: Story = {
 export const AllSizes: Story = {
   render: () => (
     <div className="flex flex-wrap items-end gap-3">
+      <Button size="lg">Large</Button>
       <Button size="default">Default</Button>
       <Button size="sm">Small</Button>
       <Button size="xs">Extra Small</Button>
@@ -139,6 +144,39 @@ export const AllSizes: Story = {
       <Button size="icon-xs" aria-label="Icon extra small">
         <PlusIcon />
       </Button>
+    </div>
+  ),
+}
+
+const VARIANTS = ['default', 'primary', 'ghost', 'destructive'] as const
+
+export const BothThemes: Story = {
+  // The light tokens sit on :root, so the left column is only light while the page is.
+  globals: { theme: 'light' },
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <div className="grid grid-cols-2">
+      {['light', 'dark'].map((theme) => (
+        <div
+          key={theme}
+          className={`${theme} bg-card text-card-foreground flex flex-col items-start gap-3 p-6`}
+        >
+          {VARIANTS.map((variant) => (
+            <div key={variant} className="flex items-center gap-3">
+              <Button variant={variant}>{variant}</Button>
+              <Button variant={variant} disabled>
+                {variant}
+              </Button>
+              <Button variant={variant} size="icon" aria-label={`Add, ${variant}`}>
+                <PlusIcon />
+              </Button>
+            </div>
+          ))}
+          <Button variant="ghost" size="icon" pressed aria-label="Bold">
+            <BoldIcon />
+          </Button>
+        </div>
+      ))}
     </div>
   ),
 }

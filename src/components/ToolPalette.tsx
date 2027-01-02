@@ -30,40 +30,33 @@ export function ToolPalette({
 }: ToolPaletteProps) {
   return (
     <ToggleGroup
-      type="single"
-      value={value ?? ''}
-      onValueChange={(next) => {
-        if (next) onChange(next)
-      }}
+      values={options.map((option) => option.value)}
+      value={value}
+      onValueChange={onChange}
       aria-label={ariaLabel}
       className={cn(
-        'bg-card border-border flex w-12 flex-col gap-0.5 rounded-lg border p-1.5',
+        'group/palette bg-card inset-ring-border shadow-island w-fit p-1.5 inset-ring-1 [--toggle-gap:0.25rem]',
         className,
       )}
+      markerClassName="bg-primary-muted group-has-[[data-state=on]:active]/palette:scale-[0.97]"
     >
       {options.map((option) => (
         <Tooltip key={option.value}>
           <TooltipTrigger asChild>
-            {/* Isolate Tooltip's data-state from ToggleGroupItem's so the
-                toggle's data-[state=on] selector keeps working. */}
-            <div>
-              <ToggleGroupItem
-                onClick={() => onItemClick?.(option.value)}
-                value={option.value}
-                aria-label={option.label}
-                className={cn(
-                  'text-muted-foreground size-9 cursor-pointer rounded-md bg-transparent',
-                  'hover:bg-accent hover:text-foreground',
-                  'data-[state=on]:bg-primary-muted data-[state=on]:text-primary-subtle',
-                  'active:scale-[0.97]',
-                  'transition-colors',
-                )}
-              >
-                {option.icon}
-              </ToggleGroupItem>
-            </div>
+            <ToggleGroupItem
+              onClick={() => onItemClick?.(option.value)}
+              value={option.value}
+              aria-label={option.label}
+              className={cn(
+                'text-muted-foreground size-8 active:scale-[0.97]',
+                'data-[state=off]:hover:bg-accent data-[state=off]:hover:text-foreground',
+                'data-[state=on]:text-primary-subtle',
+              )}
+            >
+              {option.icon}
+            </ToggleGroupItem>
           </TooltipTrigger>
-          <TooltipContent side="right">
+          <TooltipContent side="top">
             {option.label}
             {option.shortcut ? ` (${option.shortcut})` : null}
           </TooltipContent>

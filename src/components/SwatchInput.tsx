@@ -1,4 +1,4 @@
-import { type ComponentProps, type KeyboardEvent, useRef, useState } from 'react'
+import { type ComponentProps, type KeyboardEvent, type Ref, useRef, useState } from 'react'
 
 import { INPUT_SURFACE_CLASSES, INPUT_TEXT_CLASSES } from '@/components/primitives/Input'
 import { Swatch } from '@/components/Swatch'
@@ -22,15 +22,7 @@ function toHexDigits(color: string): string {
   return HEX_DISPLAY_RE.test(trimmed) ? trimmed : ''
 }
 
-// `has-[input:...]` (not `has-[:...]`) so the field outline reacts only to the
-// hex input — the swatch button owns its own focus ring.
-const FIELD_CLASSES = cn(
-  INPUT_SURFACE_CLASSES,
-  'flex min-w-0 items-center gap-1.5',
-  'transition-colors',
-  'focus-within:border-ring',
-  'has-[input:focus-visible]:outline-ring has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-solid',
-)
+const FIELD_CLASSES = cn(INPUT_SURFACE_CLASSES, 'flex min-w-0 items-center gap-1.5')
 
 const FIELD_INPUT_CLASSES = cn(
   'min-w-0 flex-1 border-0 bg-transparent p-0',
@@ -48,13 +40,16 @@ export type SwatchInputProps = Omit<ComponentProps<'div'>, 'color' | 'onChange'>
   onSwatchClick?: () => void
   /** Highlights the swatch (e.g. while its picker is open). */
   swatchActive?: boolean
+  /** Whether the picker that the swatch opens is open. Leave it out if there is none. */
+  pickerOpen?: boolean
+  swatchRef?: Ref<HTMLButtonElement>
   /** Accessible label for the swatch trigger. */
   swatchLabel?: string
   /** Accessible label for the hex text field (keep unique across the screen). */
   hexLabel?: string
   /** Shown when the color is non-hex (e.g. a mixed selection). */
   placeholder?: string
-  /** Fired after Escape reverts the in-progress edit (e.g. to close a picker). */
+  /** Fired on Escape when there is no text to discard (e.g. to close a picker). */
   onEscape?: () => void
 }
 
@@ -63,6 +58,8 @@ export function SwatchInput({
   onChange,
   onSwatchClick,
   swatchActive = false,
+  pickerOpen,
+  swatchRef,
   swatchLabel = 'Edit color',
   hexLabel = 'Hex color',
   placeholder,
@@ -101,19 +98,23 @@ export function SwatchInput({
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      setBuffer(toHexDigits(baseColor))
+      const current = toHexDigits(baseColor)
+      if (buffer === current) onEscape?.()
+      setBuffer(current)
       inputRef.current?.select()
-      onEscape?.()
     }
   }
 
   return (
     <div data-slot="swatch-input" {...rest} className={cn(FIELD_CLASSES, className)}>
       <Swatch
+        ref={swatchRef}
         color={color}
         active={swatchActive}
         onSelect={onSwatchClick}
         aria-label={swatchLabel}
+        aria-haspopup={pickerOpen === undefined ? undefined : 'dialog'}
+        aria-expanded={pickerOpen}
         className="size-4"
       />
       <input

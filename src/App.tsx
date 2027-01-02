@@ -1,7 +1,7 @@
 import { useStore } from 'jotai'
 import { useMemo } from 'react'
 
-import { TooltipProvider } from '@/components/primitives/Tooltip'
+import { Island } from '@/components/Island'
 import { TopBar } from '@/components/TopBar'
 import { Artboard } from '@/features/canvas/Artboard'
 import { createCanvasBindings } from '@/features/canvas/bindings'
@@ -9,6 +9,7 @@ import { CanvasSettingsBar } from '@/features/canvas/CanvasSettingsBar'
 import { createExportBindings } from '@/features/export/bindings'
 import { createHistoryBindings } from '@/features/history/bindings'
 import { IconsPanel } from '@/features/icons/IconsPanel'
+import { createIslandBindings } from '@/features/islands/bindings'
 import { createLayerBindings } from '@/features/layers/bindings'
 import { LayersPanel } from '@/features/layers/LayersPanel'
 import { PropertiesPanel } from '@/features/properties/PropertiesPanel'
@@ -27,31 +28,25 @@ export default function App() {
         ...createHistoryBindings(store),
         ...createLayerBindings(store),
         ...createExportBindings(store),
+        ...createIslandBindings(store),
       ]),
     [store],
   )
   useGlobalShortcuts(bindings)
 
   return (
-    <TooltipProvider>
-      <div className="bg-muted flex h-svh flex-col">
-        <TopBar />
-        <div className="flex flex-1 overflow-hidden">
-          <aside
-            aria-label="Left panel"
-            className="bg-sidebar text-sidebar-foreground border-sidebar-border flex w-60 flex-col border-r"
-          >
-            <IconsPanel />
-            <LayersPanel />
-          </aside>
-          <main className="relative flex flex-1 items-center justify-center p-8 pl-16">
-            <CanvasSettingsBar />
-            <Toolbar />
-            <Artboard />
-          </main>
-          <PropertiesPanel />
-        </div>
-      </div>
-    </TooltipProvider>
+    <div className="bg-muted dark:bg-background relative h-svh overflow-hidden">
+      <TopBar />
+      <Island id="left" label="Left panel" title="Icons & layers">
+        <IconsPanel />
+        <LayersPanel />
+      </Island>
+      <main className="absolute inset-0 flex items-center justify-center">
+        <CanvasSettingsBar />
+        <Toolbar />
+        <Artboard />
+      </main>
+      <PropertiesPanel />
+    </div>
   )
 }

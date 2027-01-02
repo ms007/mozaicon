@@ -23,7 +23,7 @@ export function CanvasSettingsBar() {
     <div
       role="toolbar"
       aria-label="Canvas settings"
-      className="bg-card border-border absolute top-3 left-3 z-10 flex gap-0.5 rounded-lg border p-1.5"
+      className="bg-card inset-ring-border shadow-island absolute inset-x-0 top-1.5 z-(--z-chrome) mx-auto flex w-fit gap-0.5 rounded-full p-1.5 inset-ring-1"
     >
       <Tooltip>
         <TooltipTrigger asChild>
@@ -32,12 +32,12 @@ export function CanvasSettingsBar() {
             size="icon"
             pressed={snap}
             aria-label={SNAP_TO_PIXEL_GRID_LABEL}
-            className="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground rounded-full"
             onClick={() => {
               toggleSnapToPixelGrid(store)
             }}
           >
-            <SnapGrid />
+            <SnapGrid className="size-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
@@ -51,12 +51,12 @@ export function CanvasSettingsBar() {
             size="icon"
             pressed={showDesignGrid}
             aria-label={SHOW_DESIGN_GRID_LABEL}
-            className="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground rounded-full"
             onClick={() => {
               toggleDesignGrid(store)
             }}
           >
-            <DesignGrid />
+            <DesignGrid className="size-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">

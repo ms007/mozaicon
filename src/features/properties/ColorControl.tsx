@@ -1,17 +1,21 @@
 import type { Atom, PrimitiveAtom, WritableAtom } from 'jotai'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ColorPicker } from '@/components/ColorPicker'
 import { Divider } from '@/components/Divider'
 import { Button } from '@/components/primitives/Button'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/primitives/Popover'
+import { useEnclosingCollapsible } from '@/components/primitives/Collapsible'
+import { Popover } from '@/components/primitives/Popover'
 import { Swatch } from '@/components/Swatch'
 import { SwatchInput } from '@/components/SwatchInput'
 import type { ColorSlotsState } from '@/store/atoms/colorSlots'
 import { MIXED } from '@/store/atoms/selection-geometry'
 
 const FALLBACK_COLOR = '#000000'
+
+// From the field to the edge of the island, and 8px more.
+const PICKER_OFFSET = 18
 
 export type ColorControlLabels = {
   swatchLabel: string
@@ -51,7 +55,7 @@ function Slot({ index, color, active, onClick }: SlotProps) {
             ? `Color slot ${String(index + 1)} (empty)`
             : `Color slot ${String(index + 1)}: ${color}`
         }
-        className={isEmpty ? 'border-border border-dashed' : undefined}
+        className={isEmpty ? 'border-border-hover border-dashed outline-none' : undefined}
       />
     </div>
   )
@@ -74,7 +78,17 @@ export function ColorControl({
 
   const [open, setOpen] = useState(false)
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
-  const [workingColor, setWorkingColor] = useState(FALLBACK_COLOR)
+  const [workingColor, setWorkingColorState] = useState(FALLBACK_COLOR)
+  // A press outside makes a field commit its text and closes the picker before the next render.
+  // It is null while the picker is closed: the closing panel can still report a running drag.
+  const workingColorRef = useRef<string | null>(null)
+  const setWorkingColor = useCallback((color: string) => {
+    workingColorRef.current = color
+    setWorkingColorState(color)
+  }, [])
+
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const swatchRef = useRef<HTMLButtonElement>(null)
 
   const selectionColor = paint?.color
   const isMixed = selectionColor === MIXED
@@ -96,21 +110,31 @@ export function ColorControl({
     setEditingIndex(activeIndex >= 0 ? activeIndex : null)
     setOpen(true)
     previewColor(seed)
-  }, [isMixed, selectionColor, activeIndex, previewColor])
+  }, [isMixed, selectionColor, activeIndex, previewColor, setWorkingColor])
 
   const commitAndClose = useCallback(() => {
+    const color = workingColorRef.current
+    if (color === null) return
+    workingColorRef.current = null
     clearPreview()
-    commitColor(workingColor)
+    commitColor(color)
     setOpen(false)
-  }, [clearPreview, commitColor, workingColor])
+  }, [clearPreview, commitColor])
+
+  // The picker is rendered outside the section, so folding does not hide it.
+  const section = useEnclosingCollapsible(() => {
+    if (open) commitAndClose()
+  })
 
   const revertAndClose = useCallback(() => {
+    workingColorRef.current = null
     clearPreview()
     setOpen(false)
   }, [clearPreview])
 
   const handlePickerChange = useCallback(
     (hex: string) => {
+      if (workingColorRef.current === null) return
       setWorkingColor(hex)
       if (editingIndex !== null) {
         setSlots((prev) => {
@@ -121,7 +145,7 @@ export function ColorControl({
       }
       previewColor(hex)
     },
-    [editingIndex, setSlots, previewColor],
+    [editingIndex, setSlots, previewColor, setWorkingColor],
   )
 
   const handleSlotClick = useCallback(
@@ -140,52 +164,50 @@ export function ColorControl({
       setWorkingColor(slotColor)
       previewColor(slotColor)
     },
-    [slots, workingColor, setSlots, previewColor],
+    [slots, workingColor, setSlots, previewColor, setWorkingColor],
   )
 
   return (
-    <Popover open={open}>
-      <PopoverAnchor asChild>
-        <SwatchInput
-          data-slot={triggerDataSlot}
-          color={triggerColor}
-          swatchLabel={labels.swatchLabel}
-          hexLabel={labels.hexLabel}
-          placeholder={isMixed ? 'Mixed' : undefined}
-          onSwatchClick={() => {
-            if (!open) openPicker()
-          }}
-          onChange={(hex) => {
-            // While the picker is open the popover owns the edit: route trigger
-            // typing through the preview path so the in-flight draft and active
-            // slot stay in sync and the close handler commits the typed value.
-            // Closed, the field is a one-shot quick-commit.
-            if (open) {
-              handlePickerChange(hex)
-            } else {
-              commitColor(hex)
-            }
-          }}
-        />
-      </PopoverAnchor>
-      <PopoverContent
-        side="left"
-        align="start"
-        sideOffset={8}
-        className="w-72 p-3"
-        onEscapeKeyDown={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          revertAndClose()
+    <>
+      <SwatchInput
+        ref={anchorRef}
+        swatchRef={swatchRef}
+        data-slot={triggerDataSlot}
+        color={triggerColor}
+        swatchLabel={labels.swatchLabel}
+        hexLabel={labels.hexLabel}
+        placeholder={isMixed ? 'Mixed' : undefined}
+        pickerOpen={open}
+        onSwatchClick={open ? commitAndClose : openPicker}
+        onEscape={open ? revertAndClose : undefined}
+        onChange={(hex) => {
+          // While the picker is open the popover owns the edit: route trigger
+          // typing through the preview path so the in-flight draft and active
+          // slot stay in sync and the close handler commits the typed value.
+          // Closed, the field is a one-shot quick-commit.
+          if (open) {
+            handlePickerChange(hex)
+          } else {
+            commitColor(hex)
+          }
         }}
-        onInteractOutside={() => {
-          commitAndClose()
+      />
+      <Popover
+        open={open}
+        onDismiss={(reason) => {
+          if (reason === 'escape') revertAndClose()
+          else commitAndClose()
         }}
+        anchorRef={anchorRef}
+        // The swatch can't take the focus in a folded section.
+        returnFocusRef={section?.open === false ? section.triggerRef : swatchRef}
+        placement="left-start"
+        sideOffset={PICKER_OFFSET}
+        aria-label={labels.pickerTitle}
+        className="w-72"
       >
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-            {labels.pickerTitle}
-          </span>
+          <span className="text-base font-semibold">{labels.pickerTitle}</span>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -203,9 +225,9 @@ export function ColorControl({
           </Button>
         </div>
 
-        <ColorPicker color={workingColor} onChange={handlePickerChange} onEscape={revertAndClose} />
+        <ColorPicker color={workingColor} onChange={handlePickerChange} />
 
-        <div className="-mx-3 mt-3">
+        <div className="-mx-3.5 mt-3">
           <Divider />
         </div>
         <div className="mt-3 flex min-w-0 items-center justify-between" data-slot="color-slots">
@@ -221,7 +243,7 @@ export function ColorControl({
             />
           ))}
         </div>
-      </PopoverContent>
-    </Popover>
+      </Popover>
+    </>
   )
 }

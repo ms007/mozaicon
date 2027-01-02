@@ -32,7 +32,11 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Snap to Pixel Grid** — The session-local setting under which pointer gestures place shapes on the integer positions the _Pixel Grid_ draws. On by default. Moving aligns the top-left corner of the moved shapes' shared _Bbox_, so a shape off the grid lands on it. Boundary: the _Pixel Grid_ only shows the positions; toggling the setting changes no shape and is not a _History Entry_.
 
-**Canvas Settings Bar** — The bar at the top left of the main area holding settings for working on the canvas, such as _Snap to Pixel Grid_ and the _Design Grid_. Boundary: the toolbar chooses the tool, the properties panel edits the selected shapes; the bar does neither.
+**Island** — One of the two floating panels at the sides of the window. The left one holds the sections Icons and Layers, the right one Position, Layout, Corners, Fill, Stroke and Export. Each section folds on its own and then shows its value in the title row. An island shrinks to a _Strip_ with the button in its title row; `.` toggles both. Which sections are folded and which islands are shrunk survives a reload and is not a _History Entry_. Boundary: the toolbar and the _Canvas Settings Bar_ float too, but are bars, not islands. _Avoid_: "sidebar". See [`canvas-chrome.md`](./canvas-chrome.md) § Islands.
+
+**Strip** — A shrunk _Island_: 44px wide, with one icon per section. It is the same element, not a second one. A click on an icon opens the island and that section, and highlights the section for a moment.
+
+**Canvas Settings Bar** — The bar centred at the top of the window, in the row of the top bar, holding settings for working on the canvas, such as _Snap to Pixel Grid_ and the _Design Grid_. Boundary: the toolbar chooses the tool, the right _Island_ edits the selected shapes; the bar does neither.
 
 ## Rendering
 
@@ -86,7 +90,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Gesture Fragment** — The states, transitions, gesture case (`xGestureOf(state, read)`) and cancel rule of one gesture, embedded in one or more tools; e.g. the draw fragment (`pressing`, `drawing`) of every drag tool. See [`tools.md`](./tools.md) § Gesture Fragments.
 
-**Keyboard Router** — The only `keydown`/`keyup` listener (`useGlobalShortcuts`). It routes a key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
+**Keyboard Router** — The only `keydown`/`keyup` listener in our own code (`useGlobalShortcuts`). It ignores an Escape that belongs to an open beui overlay. It routes any other key to `bypassEditable` bindings while an editable target has focus, else to the active tool when its `capturesKey` takes it, else to the shortcut registry with the repeat filter. Escape never reaches a tool as a key. See [`tools.md`](./tools.md) § Keyboard Router.
 
 **Busy** — A tool's own predicate `isBusy(state)`: true in every state but `idle`, below-threshold presses included. A busy tool owns the input: Escape cancels it, and a tool switch cancels it first. Distinct from _Frozen_: a press is busy but not frozen.
 
@@ -122,7 +126,7 @@ Shared vocabulary for the Mozaicon project, grouped by topic. Entries are **defi
 
 **Color Slots** — A row of ten session-local color swatches shared across paint channels, backed by `colorSlotsAtom`. Three click modes: empty slot stores the working color, filled inactive slot applies that color, filled active slot tracks picker edits. Slot state is UI state — not undoable, not persisted. The generic `ColorControl` component receives the slots atom as a prop, so stroke and fill pickers share the same palette. See [`state.md`](./state.md) § Color Slots.
 
-**Color Picker** — The custom HSV picker (saturation/value pad, hue slider, hex field) that opens in a Popover inside a _Color Control_ when editing begins; replaces the browser-native `<input type="color">`. The whole open session feeds the _Paint Preview Draft_; one commit command fires on deliberate close (outside-click, confirm button), while Escape reverts — one undo step per visit. See [`gestures.md`](./gestures.md) § Paint Preview Draft.
+**Color Picker** — The custom HSV picker (saturation/value pad, hue slider, hex field) that opens in a Popover inside a _Color Control_ when editing begins; replaces the browser-native `<input type="color">`. The whole open session feeds the _Paint Preview Draft_; one commit command fires on deliberate close (a press outside, focus that moves outside, the swatch or the close button), while Escape first discards uncommitted text and then reverts — one undo step per visit. See [`gestures.md`](./gestures.md) § Paint Preview Draft.
 
 **Paint Preview Draft** — A paint-merging draft (`paintPreviewDraftAtom`) holding per-shape `PaintOverride` entries (optional `fill` and/or `stroke`; stroke width steps through a _Live Edit_ instead). The only written draft and one of the _Gesture Registry_'s two inputs: `renderedShapeAtom` merges its paint attributes rather than geometry, it does not freeze commands (deliberately closing the _Color Picker_ clears the draft, then dispatches the command), and it blocks a nudge from starting. See [`gestures.md`](./gestures.md) § Paint Preview Draft.
 

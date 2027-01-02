@@ -38,3 +38,23 @@ export const AllVariants: Story = {
     </div>
   ),
 }
+
+export const BothThemes: Story = {
+  // The light tokens sit on :root, so the left column is only light while the page is.
+  globals: { theme: 'light' },
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <div className="grid grid-cols-2">
+      {['light', 'dark'].map((theme) => (
+        <div
+          key={theme}
+          className={`${theme} bg-card text-card-foreground flex items-center gap-3 p-6`}
+        >
+          <Badge variant="default">beta</Badge>
+          <Badge variant="primary">new</Badge>
+          <Badge variant="outline">draft</Badge>
+        </div>
+      ))}
+    </div>
+  ),
+}

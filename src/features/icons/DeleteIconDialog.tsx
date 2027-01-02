@@ -24,7 +24,7 @@ export function DeleteIconDialog({ icon, open, onOpenChange }: DeleteIconDialogP
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent size="sm">
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{icon.name}”?</AlertDialogTitle>
           <AlertDialogDescription>

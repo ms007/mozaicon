@@ -67,15 +67,17 @@ export function LayerItemView({
         }
       }}
       className={cn(
-        'group/layer flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2',
+        'group/layer flex h-8 cursor-pointer items-center rounded-full pl-2.5',
         'transition-colors outline-none',
-        // Let the rename field run to the row's right edge while editing,
-        // keeping a hair of padding so the focus ring isn't clipped.
-        editing && 'pr-0.5',
+        !editing && 'pr-2',
         'focus-visible:ring-ring focus-visible:ring-1',
-        selected ? 'bg-primary-muted' : hovered ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent',
+        selected
+          ? 'bg-primary-muted text-primary-subtle'
+          : hovered
+            ? 'bg-accent'
+            : 'hover:bg-accent',
         isDragging && 'opacity-40',
-        isOverlay && 'bg-sidebar ring-sidebar-border shadow-md ring-1',
+        isOverlay && 'bg-card ring-border shadow-md ring-1',
       )}
     >
       {/* Icon slot — 16x16 */}

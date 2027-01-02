@@ -1,11 +1,12 @@
 import { useStore } from 'jotai'
 import { useEffect } from 'react'
 
+import { anyLayerOwnsEscape, anyLayerTrapsKeys } from '@/components/primitives/overlay/layers'
 import { type KeyEvent, sendKeyToActiveTool } from '@/features/canvas/input/activeTool'
 import type { Modifiers } from '@/features/canvas/input/events'
 import { trackHeldKey } from '@/features/canvas/input/heldKeys'
 
-import { isEditableTarget, matches } from './match'
+import { isEditableTarget, isNavigationInControl, matches } from './match'
 import type { ShortcutBinding } from './registry'
 
 function modsOf(event: KeyboardEvent): Modifiers {
@@ -30,6 +31,8 @@ export function useGlobalShortcuts(bindings: ShortcutBinding[]): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      const ownedByLayer = event.key === 'Escape' ? anyLayerOwnsEscape(event) : anyLayerTrapsKeys()
+      if (ownedByLayer || isNavigationInControl(event)) return
       const inEditable = isEditableTarget(event.target)
       if (!inEditable && event.key !== 'Escape') {
         const ev: KeyEvent = {

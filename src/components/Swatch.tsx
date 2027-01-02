@@ -1,5 +1,5 @@
 // Raw color-swatch button used by any color-selection surface (layer color,
-// palette, future pickers). Visual spec: 20×20 square, 1px inside outline for
+// palette, future pickers). Visual spec: 20×20 circle, 1px inside outline for
 // separation on light fills, 2px outer border that flips to `--primary` when
 // active. Active state is surfaced as `data-active` so tests and consumers can
 // key off DOM state rather than Tailwind classes.
@@ -37,11 +37,11 @@ export function Swatch({
       aria-pressed={active}
       onClick={onSelect}
       className={cn(
-        'box-border size-5 shrink-0 rounded-[3px] p-0',
-        'outline-border/60 border-2 border-transparent outline-1 -outline-offset-1',
+        'box-border size-5 shrink-0 rounded-full p-0',
+        'outline-foreground/20 border-2 border-transparent outline-1 -outline-offset-1',
         'data-[active=true]:border-primary',
         'cursor-pointer transition-colors',
-        'focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none',
+        'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
