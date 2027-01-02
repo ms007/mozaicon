@@ -110,11 +110,9 @@ Why named re-exports: `export *` breaks the react-refresh boundary because the b
 
 Use when you want to bake in a default className, a default variant, or props that are always forwarded the same way. Keep the underlying primitive's full prop surface intact.
 
-Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). It wraps beui's `button-base`, maps our variants (`default`, `primary`, `ghost`, `destructive`) and sizes onto it, and adds a focus ring and the `pressed` prop. It leaves out beui's `ripple` and `pressScale`, so every button gives the same press feedback. `pressed` sets `aria-pressed`, and the pressed look reads that attribute.
+Live example: [`src/components/primitives/Button.tsx`](../src/components/primitives/Button.tsx). It wraps beui's `button-base`, maps our variants (`default`, `primary`, `ghost`, `destructive`) and sizes onto it, and adds a focus ring and the `pressed` prop. It leaves out beui's `ripple` and `pressScale`, so every button gives the same press feedback. It has no `asChild`. `pressed` sets `aria-pressed`, and the pressed look reads that attribute.
 
 [`src/components/primitives/Tooltip.tsx`](../src/components/primitives/Tooltip.tsx) is a smaller one. It re-exports `Tooltip` and `TooltipTrigger` and puts `TooltipContent` on our popover colours. A tooltip needs no provider: the delay of 120ms and the rule that a neighbour opens at once are built in. `TooltipTrigger asChild` sets only a `ref` and `aria-describedby` on its child, so the child keeps its own `data-state`.
-
-`Button` has no `asChild`.
 
 Notes:
 

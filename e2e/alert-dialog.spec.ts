@@ -17,12 +17,19 @@ test.describe('Alert dialog', () => {
 
   test('keeps keys from the canvas after a press on the backdrop', async ({ page }) => {
     const shapes = page.locator(CANVAS_SELECTOR).locator(SHAPE_RECT_SELECTOR)
-    await page.keyboard.press('Delete')
-    await page.mouse.click(5, 5)
-    await page.keyboard.press('Delete')
+    const dialog = await getBox(page.getByRole('alertdialog'))
+    const presses = [
+      { x: 5, y: 5 },
+      // Outside the rounded corner, but inside the box of the dialog.
+      { x: dialog.x + 2, y: dialog.y + 2 },
+    ]
+    for (const { x, y } of presses) {
+      await page.mouse.click(x, y)
+      await page.keyboard.press('Delete')
 
-    await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
-    await expect(shapes).toHaveCount(1)
+      await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused()
+      await expect(shapes).toHaveCount(1)
+    }
   })
 
   test('keeps Tab inside and returns the focus on Escape', async ({ page }) => {

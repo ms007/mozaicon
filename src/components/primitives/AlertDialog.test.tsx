@@ -79,7 +79,6 @@ describe('AlertDialog', () => {
     )
   })
 
-  // That the Keyboard Router ignores this Escape is tested in layers.test.tsx.
   it('closes on Escape and then leaves the document', async () => {
     render(<ConfirmDelete />)
     await userEvent.keyboard('{Escape}')

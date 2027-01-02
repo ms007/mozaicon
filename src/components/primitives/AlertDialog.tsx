@@ -16,6 +16,7 @@ import { EASE_OUT } from '@/components/ui/beui/lib/ease'
 import { useFocusTrap } from '@/components/ui/beui/lib/hooks/use-focus-trap'
 import { cn } from '@/lib/utils'
 
+// 24px is the rounded-3xl of the panel.
 const FOLDED_CLIP = 'inset(48% 48% 48% 48% round 24px)'
 const OPEN_CLIP = 'inset(0% 0% 0% 0% round 24px)'
 
@@ -99,8 +100,9 @@ function AlertDialogPanel({ className, children }: AlertDialogContentProps) {
         }}
         className="absolute inset-0 bg-black/50"
       />
-      {/* The shadow sits outside the clipped panel, so it follows the unfolding outline. */}
-      <div className="relative flex max-h-full w-full max-w-xs drop-shadow-2xl">
+      {/* The shadow sits outside the clipped panel, so it follows the unfolding outline.
+          A press beside that outline goes through to the backdrop. */}
+      <div className="pointer-events-none relative flex max-h-full w-full max-w-xs drop-shadow-2xl">
         <motion.div
           ref={panelRef}
           role="alertdialog"
@@ -118,7 +120,7 @@ function AlertDialogPanel({ className, children }: AlertDialogContentProps) {
             if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
           }}
           className={cn(
-            'bg-card text-card-foreground border-border grid w-full gap-4 overflow-y-auto rounded-3xl border p-6 text-base outline-none',
+            'bg-card text-card-foreground border-border pointer-events-auto grid w-full gap-4 overflow-y-auto rounded-3xl border p-6 text-base outline-none',
             className,
           )}
         >
