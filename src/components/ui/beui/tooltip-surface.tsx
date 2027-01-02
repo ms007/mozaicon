@@ -3,7 +3,7 @@
 
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import type { ComponentProps, ReactNode, Ref } from "react";
-import { EASE_OUT } from "@/components/ui/beui/lib/ease";
+import { EASE_OUT } from "@/components/primitives/transitions";
 import { cn } from "@/lib/utils";
 
 const ENTER = { duration: 0.18, ease: EASE_OUT };

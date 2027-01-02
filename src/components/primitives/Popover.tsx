@@ -18,18 +18,16 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
-import { EASE_OUT, SPRING_PANEL } from '@/components/ui/beui/lib/ease'
-import { cycleTab, focusFirstIn } from '@/components/ui/beui/lib/focusable'
-import { type DismissReason, useDismiss } from '@/components/ui/beui/lib/hooks/use-dismiss'
+import { cycleTab, focusFirstIn } from '@/components/primitives/overlay/focusable'
+import { type DismissReason, useDismiss } from '@/components/primitives/overlay/useDismiss'
+import { FADE_QUICK, SPRING_PANEL } from '@/components/primitives/transitions'
 import { cn } from '@/lib/utils'
 
 const WINDOW_MARGIN = 8
 
-const FADE = { duration: 0.12, ease: EASE_OUT }
-
 const PANEL_VARIANTS = {
-  open: { opacity: 1, scale: 1, transition: { ...SPRING_PANEL, opacity: FADE } },
-  closed: { opacity: 0, scale: 0.8, transition: FADE },
+  open: { opacity: 1, scale: 1, transition: { ...SPRING_PANEL, opacity: FADE_QUICK } },
+  closed: { opacity: 0, scale: 0.8, transition: FADE_QUICK },
 }
 
 export type PopoverDismissReason = DismissReason
@@ -113,7 +111,7 @@ export function Popover({
   if (!mounted) return null
 
   return createPortal(
-    <div ref={positionerRef} className="fixed top-0 left-0 z-50 w-max">
+    <div ref={positionerRef} className="fixed top-0 left-0 z-(--z-overlay) w-max">
       <motion.div
         ref={panelRef}
         role="dialog"

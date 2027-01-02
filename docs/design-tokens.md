@@ -172,6 +172,22 @@ these values. None of them depends on `--radius`.
 `shadow-island` lifts the islands, the toolbar and the Canvas Settings Bar off the
 Page. Its value is `--shadow-island` in `src/index.css` and differs per theme.
 
+## Layout
+
+The chrome floats over the canvas. Tokens in `:root` of `src/index.css` place its parts.
+
+| Token                  | Value     | Used by                                       |
+| ---------------------- | --------- | --------------------------------------------- |
+| `--top-bar-height`     | `3.5rem`  | `TopBar`, and through `--island-top` `Island` |
+| `--island-width`       | `248px`   | `Island`, `PanelSection`                      |
+| `--island-strip-width` | `44px`    | `Island`, `PanelSection`                      |
+| `--island-inset`       | `0.75rem` | `Island`: its gap to the window's other edges |
+| `--z-chrome`           | `10`      | `TopBar`, `Island`, toolbar, settings bar     |
+| `--z-overlay`          | `50`      | `Popover`, `AlertDialog`                      |
+
+Use them as `h-(--top-bar-height)` or `z-(--z-chrome)`. A bare `z-10` is only for stacking
+inside one component. `--island-top` is the top bar plus `0.5rem`. The tooltip keeps `z-[10002]`.
+
 ## Control height
 
 | Control                 | Height | Tailwind |
@@ -295,9 +311,11 @@ different cadence (e.g. slide indicators) opt out explicitly.
   changes its colour while pressed, so the press shows under reduced motion.
 - **Never animated:** shapes on the canvas and numbers in fields.
 - **A transition takes at most 250ms.** New input interrupts a running one.
-  A spring counts as finished once it stays within 1% of its target. beui's
-  springs in `src/components/ui/beui/lib/ease.ts` are tuned to that limit and
-  tested against it.
+  A spring counts as finished once it stays within 1% of its target. Every
+  `motion` transition is a constant in `src/components/primitives/transitions.ts`,
+  tested against that limit. Don't write a duration into a component.
+- **Features don't import `motion`.** ESLint rejects it in `src/features/`. A
+  feature gets its animation from a component in `src/components/`.
 - **A shortcut takes effect at once.** The animation runs alongside and blocks
   nothing.
 - **No sounds.**

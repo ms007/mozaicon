@@ -13,7 +13,7 @@ export function Toolbar() {
   const actions = useMemo(() => createToolbarActions(store), [store])
 
   return (
-    <div className="absolute inset-x-0 bottom-4 z-10 mx-auto w-fit">
+    <div className="absolute inset-x-0 bottom-4 z-(--z-chrome) mx-auto w-fit">
       <ToolPalette
         options={TOOL_OPTIONS}
         value={activeTool}

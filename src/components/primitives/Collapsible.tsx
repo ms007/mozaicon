@@ -20,7 +20,7 @@ import {
   useRef,
 } from 'react'
 
-import { EASE_OUT, SPRING_LAYOUT } from '@/components/ui/beui/lib/ease'
+import { FADE_IN, FADE_QUICK, SPRING_LAYOUT } from '@/components/primitives/transitions'
 import { Chevron } from '@/icons'
 import { cn } from '@/lib/utils'
 
@@ -140,7 +140,7 @@ export function CollapsibleContent({
       <motion.div
         initial={false}
         animate={{ opacity: open ? 1 : 0 }}
-        transition={{ duration: open ? 0.18 : 0.12, ease: EASE_OUT }}
+        transition={open ? FADE_IN : FADE_QUICK}
         className={cn('flow-root', className)}
       >
         {children}

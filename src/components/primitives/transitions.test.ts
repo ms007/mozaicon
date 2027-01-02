@@ -1,7 +1,9 @@
 import { spring } from 'motion'
 import { describe, expect, it } from 'vitest'
 
-import * as ease from './ease'
+import * as ease from './transitions'
+
+// EASE_OUT is the one export that is a curve and not a transition.
 
 const LIMIT_MS = 250
 
@@ -16,13 +18,24 @@ function msUntilSettled(transition: object) {
   return settled
 }
 
-// SPRING_GLIDE has no `type`, because upstream passes it to useSpring.
-const transitions = Object.entries(ease).filter(
+const entries = Object.entries(ease)
+const springs = entries.filter(
   ([name, value]) => name === 'SPRING_GLIDE' || (typeof value === 'object' && 'type' in value),
 )
+const tweens = entries.flatMap(([name, value]) =>
+  'duration' in value ? [[name, value.duration] as const] : [],
+)
 
-describe('beui springs', () => {
-  it.each(transitions)('%s settles within 250ms', (_, transition) => {
+describe('transitions', () => {
+  it('cover every export', () => {
+    expect(springs.length + tweens.length).toBe(entries.length - 1)
+  })
+
+  it.each(springs)('%s settles within 250ms', (_, transition) => {
     expect(msUntilSettled(transition as object)).toBeLessThanOrEqual(LIMIT_MS)
+  })
+
+  it.each(tweens)('%s takes at most 250ms', (_, duration) => {
+    expect(duration * 1000).toBeLessThanOrEqual(LIMIT_MS)
   })
 })

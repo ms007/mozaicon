@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   AlertDialog,
@@ -50,17 +50,6 @@ function ConfirmDelete({
 }
 
 describe('AlertDialog', () => {
-  const windowKeydown = vi.fn<(event: KeyboardEvent) => void>()
-
-  beforeEach(() => {
-    windowKeydown.mockReset()
-    window.addEventListener('keydown', windowKeydown)
-  })
-
-  afterEach(() => {
-    window.removeEventListener('keydown', windowKeydown)
-  })
-
   it('is an alert dialog with a name and a description', () => {
     render(<ConfirmDelete />)
     const dialog = screen.getByRole('alertdialog', { name: 'Delete “Arrow”?' })
@@ -127,13 +116,6 @@ describe('AlertDialog', () => {
       screen.getByText('Outside').focus()
     })
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
-  })
-
-  it('keeps other keys pressed inside the dialog away from window listeners', async () => {
-    render(<ConfirmDelete />)
-    await userEvent.keyboard('{Delete}{Control>}z{/Control}')
-    expect(screen.getByRole('alertdialog')).toBeTruthy()
-    expect(windowKeydown).not.toHaveBeenCalled()
   })
 
   it('does not dismiss on an outside click', async () => {

@@ -17,8 +17,8 @@ import {
 } from 'react'
 
 import { INPUT_DISABLED_CLASSES } from '@/components/primitives/Input'
-import { SPRING_GLIDE, SPRING_PRESS } from '@/components/ui/beui/lib/ease'
-import { useSlider } from '@/components/ui/beui/lib/hooks/use-slider'
+import { SPRING_GLIDE, SPRING_PRESS } from '@/components/primitives/transitions'
+import { useSlider } from '@/components/primitives/useSlider'
 import { capturePointer, releasePointer, TOUCH_GESTURE_CLASS } from '@/components/ui/beui/lib/touch'
 import { clamp } from '@/lib/util/number'
 import { cn } from '@/lib/utils'
@@ -215,8 +215,6 @@ export function Slider({
     } else {
       sliderProps.onKeyDown(event)
     }
-    // The Keyboard Router would also nudge the selected shapes.
-    if (event.defaultPrevented) event.stopPropagation()
   }
 
   return (

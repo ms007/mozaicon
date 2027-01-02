@@ -5,19 +5,20 @@ import { type PropsWithChildren, type ReactNode, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { describe, expect, it } from 'vitest'
 
-import { useDismiss } from '@/components/ui/beui/lib/hooks/use-dismiss'
+import { useDismiss } from '@/components/primitives/overlay/useDismiss'
 import { createCanvasBindings } from '@/features/canvas/bindings'
 import { activeToolAtom, switchTool } from '@/features/canvas/input/activeTool'
 import { buildBindings, type ShortcutBinding } from '@/features/shortcuts/registry'
 import { useGlobalShortcuts } from '@/features/shortcuts/useGlobalShortcuts'
+import { createToolbarBindings } from '@/features/toolbar/bindings'
 
 import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
-} from './AlertDialog'
-import { Tooltip, TooltipContent, TooltipTrigger } from './Tooltip'
+} from '../AlertDialog'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip'
 
 function Overlay({ name, escape }: { name: string; escape?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -42,7 +43,11 @@ function Overlay({ name, escape }: { name: string; escape?: boolean }) {
       >
         Open {name}
       </button>
-      {open && <div ref={ref} role="dialog" aria-label={name} />}
+      {open && (
+        <div ref={ref} role="dialog" aria-label={name}>
+          <button>Inside {name}</button>
+        </div>
+      )}
     </>
   )
 }
@@ -73,7 +78,8 @@ function setup(children: ReactNode) {
       <Router bindings={bindings}>{children}</Router>
     </Provider>
   )
-  const makeBindings = () => buildBindings(createCanvasBindings(store))
+  const makeBindings = () =>
+    buildBindings([...createCanvasBindings(store), ...createToolbarBindings(store)])
   const { rerender } = render(tree(makeBindings()))
   return {
     user: userEvent.setup(),
@@ -141,6 +147,44 @@ describe('Escape with an open beui overlay', () => {
     await user.keyboard('{Escape}')
 
     expect(overlay('Hint')).toBeInTheDocument()
+    expect(activeTool()).toBe('select')
+  })
+})
+
+describe('other keys with an open beui overlay', () => {
+  it('leaves a key pressed inside an overlay without a focus trap to the bindings', async () => {
+    const { user, activeTool } = setup(<Overlay name="Menu" />)
+    await user.click(openOverlay('Menu'))
+    screen.getByRole('button', { name: 'Inside Menu' }).focus()
+
+    await user.keyboard('v')
+
+    expect(overlay('Menu')).toBeInTheDocument()
+    expect(activeTool()).toBe('select')
+  })
+
+  it('keeps every key while an alert dialog is open, wherever the focus is', async () => {
+    const { user, activeTool } = setup(<ConfirmDelete />)
+    await screen.findByRole('alertdialog')
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+
+    await user.keyboard('v')
+
+    expect(activeTool()).toBe('rect')
+  })
+
+  it('leaves a key pressed on the trigger of an open tooltip to the bindings', async () => {
+    const { user, activeTool } = setup(
+      <Tooltip>
+        <TooltipTrigger>Undo</TooltipTrigger>
+        <TooltipContent>Undo the last step</TooltipContent>
+      </Tooltip>,
+    )
+    await user.tab()
+    await screen.findByRole('tooltip')
+
+    await user.keyboard('v')
+
     expect(activeTool()).toBe('select')
   })
 })

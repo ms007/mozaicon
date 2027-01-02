@@ -111,6 +111,11 @@ describe('I9: one keyboard router', () => {
     expect(await restrictions(router, LISTENER)).toEqual([])
   })
 
+  it('allows the key listeners of the overlay layers', async () => {
+    const layers = 'src/components/primitives/overlay/probe.ts'
+    expect(await restrictions(layers, LISTENER)).toEqual([])
+  })
+
   it.each([
     'src/features/canvas/useNudgeKeyboard.ts',
     'src/features/canvas/input/probe.ts',
@@ -118,6 +123,26 @@ describe('I9: one keyboard router', () => {
     'src/features/shortcuts/probe.ts',
   ])('rejects key listeners in %s', async (filePath) => {
     expect((await restrictions(filePath, LISTENER)).filter((m) => m.includes('I9'))).toHaveLength(2)
+  })
+})
+
+describe('motion stays out of the features', () => {
+  const IMPORTS = "import { motion } from 'motion/react'; import { animate } from 'motion'"
+
+  it.each(['src/features/canvas/renderers/Probe.tsx', 'src/features/layers/Probe.tsx'])(
+    'rejects motion imports in %s',
+    async (filePath) => {
+      expect(await restrictions(filePath, IMPORTS)).toHaveLength(2)
+    },
+  )
+
+  it('allows motion in components', async () => {
+    expect(await restrictions('src/components/Probe.tsx', IMPORTS)).toEqual([])
+  })
+
+  it('keeps the ban on vendor imports in the features', async () => {
+    const code = "import { Button } from '@/components/ui/beui/button-base'"
+    expect(await restrictions('src/features/layers/Probe.tsx', code)).toHaveLength(1)
   })
 })
 

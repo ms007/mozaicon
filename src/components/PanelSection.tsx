@@ -98,7 +98,7 @@ export function PanelSection({
               {/* A fixed width, so nothing in the row moves while the trigger narrows to its icon. */}
               <span
                 className={cn(
-                  'absolute inset-y-0 left-8 flex w-[calc(var(--island-width)-44px)] items-center gap-1.5 pl-1',
+                  'absolute inset-y-0 left-8 flex w-[calc(var(--island-width)-var(--island-strip-width))] items-center gap-1.5 pl-1',
                   fade,
                 )}
               >

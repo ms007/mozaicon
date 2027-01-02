@@ -86,6 +86,12 @@ const noVendorImport = {
     'Import primitives from @/components/primitives/* instead. The ui/ folder holds vendored beui files, which are replaced on an update. Our defaults live in the primitives/ wrappers.',
 }
 
+const noMotionImport = {
+  group: ['motion', 'motion/*'],
+  message:
+    'Features do not animate by themselves. Use a component from src/components/, which takes its transition from @/components/primitives/transitions. Shapes on the canvas never animate. See docs/design-tokens.md § Motion.',
+}
+
 const noFeatureImport = {
   group: ['@/features/*', '**/../features/*'],
   message:
@@ -152,6 +158,12 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc, noKeyListener],
+    },
+  },
+  {
+    files: ['src/features/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noVendorImport, noMotionImport] }],
     },
   },
   {
@@ -238,8 +250,12 @@ export default defineConfig([
     },
   },
   {
-    // The Keyboard Router, the only file of ours that may listen for keys (I9).
-    files: ['src/features/shortcuts/useGlobalShortcuts.ts'],
+    // The Keyboard Router, and the layer code that tells it which keys an open overlay
+    // keeps. No other file of ours may listen for keys (I9).
+    files: [
+      'src/features/shortcuts/useGlobalShortcuts.ts',
+      'src/components/primitives/overlay/*.ts',
+    ],
     rules: {
       'no-restricted-syntax': ['error', ...restrictedSyntaxInSrc],
     },

@@ -25,3 +25,9 @@ Our controls and overlays sit on Radix today, through the vendored shadcn files.
 - Every replaced overlay keeps its tests for Escape, outside click and focus return, because no package guarantees them any more.
 - beui closes an overlay from its own key listener, so ESLint allows key listeners in `src/components/ui/beui/`. The Keyboard Router must leave Escape alone while such an overlay is open (#360). That lands before the first beui overlay.
 - Until the last step, Radix and beui components run side by side.
+
+## What it turned out to be
+
+Of the nine primitives only `Button` and `Tooltip` wrap a vendored component. `Popover`, `AlertDialog`, `Collapsible` and `Slider` are forks, and `Input`, `ToggleGroup` and `Badge` are our own. beui gave us the look, the motion and the focus code to start from, not components we update.
+
+So the helpers behind the forks are our code as well: the layer stack, `useDismiss`, `useFocusTrap`, the focus helpers, `useSlider` and the springs live in `src/components/primitives/`, under our lint rules. ESLint allows key listeners there in `overlay/` next to the Keyboard Router. `src/components/ui/beui/` holds only what `button-base` and `tooltip` need, unchanged except for one patch file. See `docs/ui-primitives.md` § What is vendored and what is ours.

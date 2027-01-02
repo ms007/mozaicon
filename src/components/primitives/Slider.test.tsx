@@ -76,20 +76,6 @@ describe('Slider', () => {
     expect(onValueCommit).not.toHaveBeenCalled()
   })
 
-  it('keeps its keys from reaching the window', async () => {
-    const onKeyDown = vi.fn<(key: string) => void>()
-    const listener = (event: KeyboardEvent) => {
-      onKeyDown(event.key)
-    }
-    window.addEventListener('keydown', listener)
-    renderSlider()
-    await userEvent.tab()
-    onKeyDown.mockClear()
-    await userEvent.keyboard('{ArrowRight}{Home}r')
-    window.removeEventListener('keydown', listener)
-    expect(onKeyDown.mock.calls).toEqual([['r']])
-  })
-
   describe('with the pointer', () => {
     function renderTrack(props?: Partial<SliderProps>) {
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(

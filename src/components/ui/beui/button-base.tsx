@@ -16,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { EASE_OUT, SPRING_PRESS } from "@/components/ui/beui/lib/ease";
+import { EASE_OUT, SPRING_PRESS } from "@/components/primitives/transitions";
 import { useHydratedReducedMotion } from "@/components/ui/beui/lib/hooks/use-hydrated";
 import { cn } from "@/lib/utils";
 

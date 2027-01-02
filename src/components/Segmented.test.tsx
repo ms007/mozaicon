@@ -52,18 +52,4 @@ describe('Segmented', () => {
 
     expect(onChange).toHaveBeenCalledWith('%')
   })
-
-  it('keeps its arrow keys from the listeners on window', async () => {
-    const onWindowKey = vi.fn()
-    window.addEventListener('keydown', onWindowKey)
-    render(<Segmented options={UNIT_OPTIONS} value="px" onChange={noop} />)
-    screen.getByRole('radio', { name: 'px' }).focus()
-
-    await userEvent.keyboard('{ArrowRight}')
-    expect(onWindowKey).not.toHaveBeenCalled()
-
-    await userEvent.keyboard('v')
-    expect(onWindowKey).toHaveBeenCalledTimes(1)
-    window.removeEventListener('keydown', onWindowKey)
-  })
 })

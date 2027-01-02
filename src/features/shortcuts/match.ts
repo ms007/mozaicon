@@ -38,6 +38,16 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return false
 }
 
+const NAVIGATING_ROLES = new Set(['slider', 'radio'])
+const NAVIGATION_KEYS = new Set(['Home', 'End', 'PageUp', 'PageDown'])
+
+// A focused slider or toggle group item moves its value or the focus with these keys.
+export function isNavigationInControl(event: KeyboardEvent): boolean {
+  if (!event.key.startsWith('Arrow') && !NAVIGATION_KEYS.has(event.key)) return false
+  if (!(event.target instanceof HTMLElement)) return false
+  return NAVIGATING_ROLES.has(event.target.getAttribute('role') ?? '')
+}
+
 // `mod` resolves to Meta on macOS, Ctrl elsewhere. Bindings without declared
 // modifiers must match with no modifier held; bindings with declared modifiers
 // must match exactly — extra modifiers cause a miss.

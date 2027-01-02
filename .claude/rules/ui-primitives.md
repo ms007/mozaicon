@@ -14,10 +14,14 @@ composition, fork) in full.
 
 - **`src/components/ui/beui/*` is vendored by hand.** Never run `shadcn add` for
   beui: it would replace our `src/lib/utils.ts`. Change only import paths and
-  sound code, and name the slug and the date in the first line. A file with a
-  `// Changed:` line carries changes of ours. Keep them on an update.
-- **Key listeners are allowed only in the beui folder** and in the Keyboard
-  Router. A wrapper in `primitives/` may not add one.
+  sound code, and name the slug and the date in the first line. Any other
+  change goes into a `.patch` file next to the vendored file, which
+  `scripts/vendor-patches.test.ts` checks.
+- **A beui helper we changed, or that only a fork uses, is our code** in
+  `primitives/` (`transitions.ts`, `useSlider.ts`, `overlay/`). Don't vendor a
+  second copy into `ui/beui/lib/`.
+- **Key listeners are allowed only in `primitives/overlay/`, the beui folder**
+  and the Keyboard Router. A primitive may not add one.
 - **App code never imports from `@/components/ui/*`.** Always import from
   `@/components/primitives/<Name>`. ESLint's `no-restricted-imports` enforces
   this outside `src/components/primitives/**`.

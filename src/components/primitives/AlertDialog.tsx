@@ -3,7 +3,6 @@
 // Upstream is a `dialog` with an `aria-label`, a close button and a backdrop that closes it, and
 // it takes 430ms to unfold. Here it is an `alertdialog` named by its title and described by its
 // text. Only Cancel, the action and Escape close it, and it unfolds within our 250ms limit.
-// A key pressed inside reaches neither the shortcuts nor the active tool.
 // Upstream's scroll lock is left out, because the page doesn't scroll.
 // The unfolding from the centre and `useFocusTrap` are upstream's.
 
@@ -12,19 +11,13 @@ import { type ComponentProps, createContext, type ReactNode, use, useId, useRef 
 import { createPortal } from 'react-dom'
 
 import { Button, type ButtonProps } from '@/components/primitives/Button'
-import { EASE_OUT } from '@/components/ui/beui/lib/ease'
-import { useFocusTrap } from '@/components/ui/beui/lib/hooks/use-focus-trap'
+import { useFocusTrap } from '@/components/primitives/overlay/useFocusTrap'
+import { BACKDROP_IN, BACKDROP_OUT, FOLD, UNFOLD } from '@/components/primitives/transitions'
 import { cn } from '@/lib/utils'
 
 // 24px is the rounded-3xl of the panel.
 const FOLDED_CLIP = 'inset(48% 48% 48% 48% round 24px)'
 const OPEN_CLIP = 'inset(0% 0% 0% 0% round 24px)'
-
-const UNFOLD_EASE = [0.2, 0, 0.2, 1] as const
-const UNFOLD = { duration: 0.25, ease: UNFOLD_EASE }
-const FOLD = { duration: 0.18, ease: UNFOLD_EASE }
-const FADE_IN = { duration: 0.2, ease: EASE_OUT }
-const FADE_OUT = { duration: 0.15, ease: EASE_OUT }
 
 type AlertDialogContextValue = {
   open: boolean
@@ -86,14 +79,14 @@ function AlertDialogPanel({ className, children }: AlertDialogContentProps) {
       role="presentation"
       aria-hidden={!isPresent}
       inert={!isPresent}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-(--z-overlay) flex items-center justify-center p-4"
     >
       <motion.div
         aria-hidden
         data-slot="alert-dialog-backdrop"
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1, transition: FADE_IN }}
-        exit={{ opacity: 0, transition: FADE_OUT }}
+        animate={{ opacity: 1, transition: BACKDROP_IN }}
+        exit={{ opacity: 0, transition: BACKDROP_OUT }}
         // A press here would move the focus to the body, and with it every key to the shortcuts.
         onMouseDown={(event) => {
           event.preventDefault()
@@ -119,11 +112,6 @@ function AlertDialogPanel({ className, children }: AlertDialogContentProps) {
             transitionEnd: { clipPath: 'none' },
           }}
           exit={{ clipPath: FOLDED_CLIP, transition: FOLD }}
-          onKeyDown={(event) => {
-            // useFocusTrap listens for these two on document. The Keyboard Router leaves the
-            // Escape of an open layer alone and has no use for Tab.
-            if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
-          }}
           className={cn(
             'bg-card text-card-foreground border-border pointer-events-auto grid w-full gap-4 overflow-y-auto rounded-3xl border p-6 text-base outline-none',
             className,

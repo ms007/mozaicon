@@ -23,7 +23,7 @@ export function CanvasSettingsBar() {
     <div
       role="toolbar"
       aria-label="Canvas settings"
-      className="bg-card inset-ring-border shadow-island absolute inset-x-0 top-1.5 z-10 mx-auto flex w-fit gap-0.5 rounded-full p-1.5 inset-ring-1"
+      className="bg-card inset-ring-border shadow-island absolute inset-x-0 top-1.5 z-(--z-chrome) mx-auto flex w-fit gap-0.5 rounded-full p-1.5 inset-ring-1"
     >
       <Tooltip>
         <TooltipTrigger asChild>

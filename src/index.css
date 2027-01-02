@@ -93,6 +93,17 @@
   --design-grid-keyline-circle: oklch(0.623 0.188 259.8); /* #3b82f6 */
   --design-grid-spacing-gauge: oklch(0.656 0.212 354.3); /* #ec4899 */
 
+  /* Layout of the chrome around the canvas, see docs/design-tokens.md § Layout. */
+  --top-bar-height: 3.5rem;
+  --island-width: 248px;
+  --island-strip-width: 44px;
+  --island-top: calc(var(--top-bar-height) + 0.5rem);
+  --island-inset: 0.75rem;
+
+  /* Stacking: the chrome floats over the canvas, an overlay over the chrome. */
+  --z-chrome: 10;
+  --z-overlay: 50;
+
   /* Islands, toolbar and Canvas Settings Bar. */
   --shadow-island: 0 1px 2px rgb(17 17 24 / 5%), 0 12px 32px -8px rgb(17 17 24 / 16%);
 

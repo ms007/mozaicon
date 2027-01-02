@@ -1,0 +1,26 @@
+--- a/src/components/ui/beui/tooltip.tsx
++++ b/src/components/ui/beui/tooltip.tsx
+@@ -392,7 +392,9 @@
+     // tap, and keyboard activation has none at all.
+     const onClick = () => {
+       const gesture = tap.take();
+-      if (!gesture || gesture.pointerType === "mouse") return;
++      // motion's synthetic pointerdown for Enter has an empty pointerType.
++      if (!gesture?.pointerType) return finish(true);
++      if (gesture.pointerType === "mouse") return;
+       if (gesture.state) close();
+       else openNow();
+     };
+@@ -487,7 +489,11 @@
+   const dismiss = useCallback((reason: DismissReason) => finish(reason === "escape"), [finish]);
+   // Let other overlays handle presses and Tab on the anchor. The tooltip
+   // still leaves anchor presses to the trigger, which records open on touch.
+-  useDismiss(open, dismiss, anchorObject, { ignore: insideTooltip, layerRef: floatingRef });
++  useDismiss(open, dismiss, anchorObject, {
++    ignore: insideTooltip,
++    layerRef: floatingRef,
++    passEscape: true,
++  });
+ 
+   const onContentEnter = useCallback(() => {
+     stopGrace();

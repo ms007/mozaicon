@@ -66,7 +66,7 @@ src/
     hooks/          # Composed hooks (reserved)
   lib/              # Pure utilities, no React (svg/, geometry/, util/, ids, utils)
   components/       # App-level components
-    primitives/     # Wrapper seam over beui — import from here
+    primitives/     # Wrappers, forks and our own primitives — import from here
     ui/             # Vendored beui in ui/beui/ (edit only as docs/ui-primitives.md allows, don't import directly)
   types/            # Shared TS types + Zod schemas
 ```
@@ -162,7 +162,7 @@ Before starting, open the matching doc — it has the full walkthrough.
 - ❌ Don't use `dangerouslySetInnerHTML`. For user SVG content, parse it via DOMParser and validate. ESLint rejects the attribute.
 - ❌ Don't bypass the command pattern for "small" changes. Undo/redo depends on it.
 - ❌ Don't import from `@/components/ui/*` outside `src/components/primitives/**`. App code goes through the primitives seam; see `docs/ui-primitives.md`. ESLint will flag it.
-- ❌ Don't add a global `keydown`/`keyup` listener. The one Keyboard Router in `src/features/shortcuts/useGlobalShortcuts.ts` is the only one (I9, enforced by ESLint). The key-listener allowlist in `eslint.config.js` holds its file and the vendored `src/components/ui/beui/`. A one-shot shortcut goes in a binding table (`src/features/shortcuts/registry.ts`); a held-key Gesture (like Nudge) is a tool fragment that takes its keys through `capturesKey`. See `docs/tools.md` § Keyboard Router.
+- ❌ Don't add a global `keydown`/`keyup` listener. The one Keyboard Router in `src/features/shortcuts/useGlobalShortcuts.ts` is the only one (I9, enforced by ESLint). The key-listener allowlist in `eslint.config.js` holds its file, the overlay layer code in `src/components/primitives/overlay/` and the vendored `src/components/ui/beui/`. A one-shot shortcut goes in a binding table (`src/features/shortcuts/registry.ts`); a held-key Gesture (like Nudge) is a tool fragment that takes its keys through `capturesKey`. See `docs/tools.md` § Keyboard Router.
 - ❌ Don't add comments that restate the code. Default is no comment; only the three buckets in `Conventions > Comments` are allowed.
 - ❌ Don't commit without running `pnpm check`.
 

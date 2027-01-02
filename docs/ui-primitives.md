@@ -11,6 +11,7 @@ src/
       beui/      # beui files, vendored by hand. Never written by the shadcn CLI.
         lib/     # beui's helper files (easing, springs, hooks).
     primitives/  # stable wrappers around ui/. The only layer app code imports from.
+      overlay/   # our layer stack, useDismiss, useFocusTrap and the focus helpers.
     *.tsx        # app-level components (feature-agnostic, Mozaicon-specific).
   features/      # feature components may import from primitives/, never from ui/.
 ```
@@ -19,7 +20,7 @@ Each folder has one role:
 
 - **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), a registry of React source files (`docs/adr/0005-beui-replaces-radix.md`). Don't reformat it, and change it only as § Vendoring a beui file allows. ESLint relaxes two groups of rules here:
   - For all of `ui/`, `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban are off (`no-restricted-syntax` keeps only its other selectors).
-  - For `ui/beui/`, the file length limit and the key listener ban are off too, because beui overlays listen for Escape themselves. Eleven more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-condition`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
+  - For `ui/beui/`, the file length limit and the key listener ban are off too, because the tooltip listens for keys itself. Eleven more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-condition`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
 - **`src/components/primitives/`** — our stable seam. Every primitive the app uses has exactly one wrapper file here. This is what call-sites import.
 - **`src/components/*.tsx`** (top level) and **`src/features/**`** — application code. Imports primitives by `@/components/primitives/<Name>`, never from `@/components/ui/\*`.
 
@@ -59,21 +60,37 @@ A separate override in the same config opens the door back up for the primitives
 
 If you ever need to bypass this, stop: the right move is almost always a new wrapper, not a one-off import.
 
+## What is vendored and what is ours
+
+A file stays in `ui/beui/` only if a vendored component needs it. Today those are `button-base` and `tooltip` with their helpers. A beui helper that we changed, or that only a fork still uses, is our code. It lives in `primitives/`, follows our lint rules and formatting, and is tested like a fork:
+
+| Ours                                 | From beui's                   | Used by                                  |
+| ------------------------------------ | ----------------------------- | ---------------------------------------- |
+| `primitives/transitions.ts`          | `lib/ease.ts`                 | every primitive and the vendored files   |
+| `primitives/overlay/layers.ts`       | `lib/layers.ts`               | the Keyboard Router, the two hooks below |
+| `primitives/overlay/useDismiss.ts`   | `lib/hooks/use-dismiss.ts`    | `Popover`, the vendored tooltip          |
+| `primitives/overlay/useFocusTrap.ts` | `lib/hooks/use-focus-trap.ts` | `AlertDialog`                            |
+| `primitives/overlay/focusable.ts`    | `lib/focusable.ts`            | `Popover`, `useFocusTrap`                |
+| `primitives/useSlider.ts`            | `lib/hooks/use-slider.ts`     | `Slider`                                 |
+
+A vendored file imports these from `primitives/`, never a second copy from `ui/beui/lib/`. An update from beui doesn't reach them. When a registry entry brings a new version of one, compare it by hand and take over what we want.
+
+App code outside `primitives/` may import `transitions.ts` and `overlay/layers.ts` directly.
+
 ## Vendoring a beui file
 
 Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into `src/lib/` and replace ours.
 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
-2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
+2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Don't copy a helper from the table in § What is vendored and what is ours. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
-4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. Four files carry changes of ours. Keep them when you vendor the file again.
-   - `lib/ease.ts` has four springs that are faster than upstream, to stay within our 250ms limit. `lib/ease.test.ts` fails if a spring takes longer.
-   - `lib/layers.ts`, `lib/hooks/use-dismiss.ts` and `tooltip.tsx` have `anyLayerOwnsEscape` and `passEscape` for the Keyboard Router, see `docs/gestures.md` § Overlay Escape interception. `tooltip.tsx` also closes on Enter and Space, which upstream ignores.
+4. **Change only two things in the code.** Rewrite the import paths of the other helpers, to `primitives/` for the ones that are ours, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes.
+   - A change we can't do without goes into a patch file next to the vendored file, as a diff against the file after this step. `tooltip.patch` is the only one: the tooltip opens its layer with `passEscape` and closes on Enter and Space, which upstream ignores. After an update run `git apply src/components/ui/beui/tooltip.patch`. `scripts/vendor-patches.test.ts` fails while a patch is not applied.
 5. **Add a header** as the first line, with the slug and the date of the copy:
    ```ts
    // beui: collapsible, 2027-01-01
    ```
-   A helper names the component it came with. A file with changes of ours names them in a second line that starts with `// Changed:`.
+   A helper names the component it came with. A file with a patch says so in a second line that starts with `// Changed:`.
 6. **Check the tokens.** beui's `theme.json` is not installed, because it sets `--ease-out` and `--success` to other values than ours. If a component needs a token we don't have, add that one to `src/index.css` and to `docs/design-tokens.md`.
 7. **Write the wrapper** in `src/components/primitives/`, and import it from there at every call-site. Sizes and radii that differ from `docs/design-tokens.md` are corrected here, not in the vendored file.
 8. **Test what the component promises.** No package guarantees focus and keyboard behaviour. An overlay needs tests for Escape, outside click and focus return.
@@ -88,7 +105,7 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 Use when the component's default API is exactly what the app needs. The wrapper is a named re-export and nothing more.
 
-Two helper files are live examples: [`primitives/layers.ts`](../src/components/primitives/layers.ts) and [`primitives/springs.ts`](../src/components/primitives/springs.ts) hand `anyLayerOwnsEscape` and `SPRING_LAYOUT` to app code. No component is a pure pass-through at the moment. It would look like this:
+No component is a pure pass-through at the moment. It would look like this:
 
 ```tsx
 export { Accordion, AccordionContent } from '@/components/ui/beui/accordion'
@@ -119,9 +136,11 @@ When forking, copy the beui file into `src/components/primitives/<Name>.tsx`, mo
 There are four forks. The header of each file says what it changes and what it keeps from upstream.
 
 - [`Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) animates the real height, so an island follows its sections.
-- [`Slider.tsx`](../src/components/primitives/Slider.tsx) reaches every step, where beui's `range-slider-inline` rests on ten stops. It still uses the vendored `use-slider` hook.
+- [`Slider.tsx`](../src/components/primitives/Slider.tsx) reaches every step, where beui's `range-slider-inline` rests on ten stops. Its hook is `primitives/useSlider.ts`.
 - [`Popover.tsx`](../src/components/primitives/Popover.tsx) opens on any side and stays inside the window. The owner holds `open` and sets it to false in `onDismiss(reason)`.
 - [`AlertDialog.tsx`](../src/components/primitives/AlertDialog.tsx) is an `alertdialog` that only Cancel, the action and Escape close. Put `AlertDialogCancel` before `AlertDialogAction`, because the first control gets the focus.
+
+The helpers in § What is vendored and what is ours are forks too. Their headers name the beui file they come from.
 
 `Popover` and `AlertDialog` stay in the document for a moment while they close, hidden from assistive technology. A test should look for the role and not for a label.
 

@@ -46,7 +46,10 @@ or adjusting spacing. It is the authoritative DS ↔ role ↔ Tailwind mapping.
   differs (e.g. `duration-200` for slide indicators). `active:scale-[0.97]`
   for press feedback (snaps instantly).
 - **`motion` animations:** at most 250ms, never on canvas shapes or numbers in
-  fields. Reduced motion is handled once in `src/lib/reducedMotion.ts`,
+  fields. Take the transition from `primitives/transitions.ts`. `src/features/`
+  may not import `motion` (ESLint).
+- **Layout and stacking:** `--top-bar-height`, `--island-*`, `--z-chrome` and
+  `--z-overlay` in `src/index.css`. No `top-16` or `z-50` for the chrome. Reduced motion is handled once in `src/lib/reducedMotion.ts`,
   except for `useSpring`, where the component checks `useReducedMotion`.
 - **Dark mode:** `.dark` class on an ancestor (not `[data-theme="dark"]`).
   In the app only `followTheme` and the inline script in `index.html` set it;

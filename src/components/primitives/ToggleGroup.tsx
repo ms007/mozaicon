@@ -26,8 +26,6 @@ function targetIndex(key: string, index: number, count: number): number | null {
 }
 
 function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-  // The Keyboard Router would nudge the selected shapes.
-  if (event.key.startsWith('Arrow')) event.stopPropagation()
   if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
 
   const group = event.currentTarget.closest('[role="group"]')

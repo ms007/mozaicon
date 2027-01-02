@@ -484,6 +484,32 @@ describe('the keyboard router', () => {
     }
   })
 
+  it.each([
+    ['radio', 'ArrowRight', {}],
+    ['radio', 'ArrowLeft', { shiftKey: true }],
+    ['slider', 'ArrowUp', {}],
+    ['slider', 'Home', {}],
+  ])('a %s keeps %s from the tool and the bindings', (role, key, init) => {
+    const { store } = setupWithSelection()
+    const control = document.createElement('button')
+    control.setAttribute('role', role)
+
+    const event = fireKey(key, { target: control, ...init })
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(store.get(nudgeDraftAtom)).toBeNull()
+  })
+
+  it.each(['radio', 'slider'])('a %s leaves other keys to the bindings', (role) => {
+    const { store } = setupWithSelection()
+    const control = document.createElement('button')
+    control.setAttribute('role', role)
+
+    fireKey('r', { target: control })
+
+    expect(store.get(activeToolAtom)).toBe('rect')
+  })
+
   it('a key the tool captures never reaches a binding', () => {
     const run = vi.fn()
     const { store } = setup({

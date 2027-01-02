@@ -132,19 +132,6 @@ describe('ToggleGroup', () => {
       expect(onValueChange).toHaveBeenCalledExactlyOnceWith('three')
       expect(item('three')).toBeChecked()
     })
-
-    it('keeps the arrow keys from window, with a modifier too, and lets other keys through', async () => {
-      const onWindowKey = vi.fn((event: KeyboardEvent) => event.key)
-      window.addEventListener('keydown', onWindowKey)
-      render(<Example />)
-      item('two').focus()
-
-      await userEvent.keyboard('{ArrowRight}{ArrowUp}{Shift>}{ArrowLeft}{/Shift}v')
-      window.removeEventListener('keydown', onWindowKey)
-
-      expect(onWindowKey.mock.results.map((r) => r.value as string)).toEqual(['Shift', 'v'])
-      expect(item('two')).toHaveFocus()
-    })
   })
 
   it.each([

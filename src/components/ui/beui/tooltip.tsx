@@ -1,5 +1,5 @@
 // beui: tooltip, 2027-01-02
-// Changed: passEscape and closing on a key press are ours, see docs/ui-primitives.md.
+// Changed: see tooltip.patch, which holds our changes as a diff. Apply it after an update.
 "use client";
 // beui.dev/components/motion/tooltip
 
@@ -26,7 +26,7 @@ import {
 import { createPortal } from "react-dom";
 import { TooltipSurface } from "@/components/ui/beui/tooltip-surface";
 import { devWarn } from "@/components/ui/beui/lib/dev-warn";
-import { type DismissReason, useDismiss } from "@/components/ui/beui/lib/hooks/use-dismiss";
+import { type DismissReason, useDismiss } from "@/components/primitives/overlay/useDismiss";
 import { useHoverGesture } from "@/components/ui/beui/lib/hooks/use-hover-gesture";
 import { useHydrated } from "@/components/ui/beui/lib/hooks/use-hydrated";
 import { useTapGesture } from "@/components/ui/beui/lib/hooks/use-tap-gesture";

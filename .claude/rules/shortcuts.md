@@ -13,7 +13,8 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
 - **One keyboard router.** `useGlobalShortcuts`
   (`src/features/shortcuts/useGlobalShortcuts.ts`, on the allowlist in
   `eslint.config.js`) is the only `keydown`/`keyup` listener outside the
-  vendored `src/components/ui/beui/`. It routes
+  overlay layer code (`src/components/primitives/overlay/`) and the vendored
+  `src/components/ui/beui/`. It routes
   editable focus → `bypassEditable` bindings, then the active tool through
   `capturesKey`, then the registry bindings with the repeat filter. Never add
   another listener. Component-local `onKeyDown`/`onKeyUp` props are fine.
@@ -42,6 +43,9 @@ Read @docs/tools.md § Keyboard Router before touching key handling.
   § Cancellation & Escape Priority.
 - **An open overlay keeps Escape from the ladder.** Closing an overlay must
   not deactivate the tool or clear the selection. The router asks
-  `anyLayerOwnsEscape` for beui overlays and never reads `defaultPrevented`.
+  `anyLayerOwnsEscape` (`primitives/overlay/layers.ts`) and never reads `defaultPrevented`.
   Only the tooltip (`passEscape`) closes and lets the ladder run as well. See
   @docs/gestures.md § Overlay Escape interception.
+- **No `stopPropagation` to keep a key from the router.** The router ignores
+  every key while a focus trap is open (`anyLayerTrapsKeys`) and the navigation keys
+  of a focused `role="slider"` or `role="radio"` (`isNavigationInControl`).
