@@ -1,5 +1,7 @@
 # beui replaces Radix
 
+Status: carried out. The last Radix component left with #364, and `radix-ui` is no longer in `package.json`. The text below describes the state before the move.
+
 ## Context
 
 The UI moves to the look and motion of [beui](https://beui.dev) (spec #352). beui is a shadcn registry of React source files, not a package. None of the 18 entries checked for the spec uses Radix. Each brings its own focus, keyboard and positioning code.

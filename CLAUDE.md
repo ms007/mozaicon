@@ -59,7 +59,7 @@ pnpm build-storybook  # Build static Storybook
 
 ```
 src/
-  features/         # Feature slices (canvas, toolbar, properties, layers, icons, history, shortcuts, export, storage)
+  features/         # Feature slices (canvas, toolbar, properties, layers, icons, islands, history, shortcuts, export, storage)
   store/            # Jotai state
     atoms/          # Primitive + derived atoms (project, selection, history, hover, gestures/, …)
     commands/       # Undoable mutations via createCommand
@@ -67,7 +67,7 @@ src/
   lib/              # Pure utilities, no React (svg/, geometry/, util/, ids, utils)
   components/       # App-level components
     primitives/     # Wrapper seam over beui — import from here
-    ui/             # Vendored beui in ui/beui/ (don't hand-edit, don't import directly)
+    ui/             # Vendored beui in ui/beui/ (edit only as docs/ui-primitives.md allows, don't import directly)
   types/            # Shared TS types + Zod schemas
 ```
 

@@ -26,8 +26,8 @@ gets fixed.
 - **First paint:** an inline script in `index.html` sets the class before the
   app loads, so the page never shows the wrong theme. It repeats the rule of
   `followTheme`, and `src/store/followTheme.test.ts` checks that both agree.
-- **Page background:** `bg-muted` in light mode and `bg-background` in dark mode,
-  so the page is darker than `--card` in both.
+- **Page background:** differs per theme, see
+  [`canvas-chrome.md`](./canvas-chrome.md) § Surface Hierarchy.
 - **Storage format:** OKLCH. Hex values in the comments are the DS source
   colors; OKLCH is the runtime format. Alpha-composited tokens (notably
   `--primary-muted`) are approximate round-trips from the DS hex/rgba source.
@@ -163,6 +163,7 @@ these values. None of them depends on `--radius`.
 | `rounded-full`   | —      | Badges and controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar and the Canvas Settings Bar. |
 | `rounded-[13px]` | 13px   | Tooltips. One line looks like a pill, longer text gets rounded corners.                                                              |
 | —                | 10px   | The pad of the color picker, set in `ColorPicker.css`: the 24px of the popover less its 14px padding.                                |
+| `rounded-2xl`    | 16px   | Highlight ring of a section opened from a strip.                                                                                     |
 | `rounded-[28px]` | 28px   | Artboard.                                                                                                                            |
 | `rounded-3xl`    | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                                       |
 
@@ -178,11 +179,9 @@ Page. Its value is `--shadow-island` in `src/index.css` and differs per theme.
 | Controls in the islands | 32px   | `h-8`    |
 | Export buttons          | 40px   | `h-10`   |
 
-`Button` is 32px in `default` and `icon`, and 40px in `lg`. The text fields are 32px:
-`Input`, `NumberInput`, `SwatchInput`, the rename field of `EditableLabel` and the
-fields of the color picker. `Slider` and `Segmented` are 32px. The tool buttons are 32px.
-The layer and icon rows are 32px and `rounded-full` too, so the rename field fits.
-The close button of the color picker stays at 24px (`icon-sm`).
+`Button` is 32px in `default` and `icon`, and 40px in `lg`. Text fields, `Slider`,
+`Segmented`, the tool buttons and the layer and icon rows are 32px. The close button
+of the color picker stays at 24px (`icon-sm`).
 
 ## Text fields
 
@@ -204,16 +203,6 @@ Forced colours drop the ring, so a focused field gets an outline there.
 Invalid follows `aria-invalid` on the input. No field sets it yet, because a
 field restores its last value when the entry can't be read.
 
-## Slider
-
-`Slider` shows its label and its value inside the track. The track uses `bg-input`
-and the border and focus ring of a text field. The fill is `bg-foreground/15` and
-the handle is `--primary`. Where the handle crosses a text, it splits into two dots.
-
-While dragging, the handle and the fill follow the pointer without a transition.
-After a click on the track, a key or a change from outside they glide to the new
-value. The number never animates.
-
 ## Type Scale
 
 Base is 16px (browser default). Tailwind's `text-*` utilities are overridden
@@ -222,7 +211,7 @@ via `@theme inline` to target DS pixel sizes:
 | Utility     | Size | Line height | Role                                                          |
 | ----------- | ---- | ----------- | ------------------------------------------------------------- |
 | `text-xs`   | 10px | 1.2         | Labels, eyebrows, status readouts.                            |
-| `text-sm`   | 11px | 1.3         | Mono captions.                                                |
+| `text-sm`   | 11px | 1.3         | Mono captions, empty-state hints, `Button` in size `sm`.      |
 | `text-md`   | 12px | 1.3         | Buttons, fields, sliders, island titles, icon and layer rows. |
 | `text-base` | 13px | 1.5         | Body copy (applied globally on `<body>`).                     |
 | `text-lg`   | 14px | 1.4         | Subsection titles.                                            |
@@ -298,7 +287,9 @@ different cadence (e.g. slide indicators) opt out explicitly.
 ### What moves
 
 - **Animated:** folding, opening and closing, press feedback, the change of
-  an active selection, and the handle and fill of `Slider` (§ Slider).
+  an active selection, and the handle and fill of `Slider`. They follow the
+  pointer without a transition while dragging, and glide after a click on the
+  track, a key or a change from outside.
   Press feedback animates only in beui components, such as `Button`. The others
   keep the instant `active:scale-[0.97]` from the table above. `Button` also
   changes its colour while pressed, so the press shows under reduced motion.

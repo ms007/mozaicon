@@ -8,13 +8,13 @@ Everything around and inside the canvas that is not a shape. Gesture-driven over
 
 Everything floats over one Page. The Artboard is centred in the window, not in the space between the islands.
 
-| Part                | Place                                                             |
-| ------------------- | ----------------------------------------------------------------- |
-| Top bar             | Top 56px, without a surface of its own. Wordmark and theme switch |
-| Canvas Settings Bar | Centred in the row of the top bar. Tooltips open downwards        |
-| Left island         | 12px from the left edge, 64px from the top. Icons and Layers      |
-| Right island        | 12px from the right edge. Position to Export                      |
-| Toolbar             | Centred, 16px above the bottom edge. Tooltips open upwards        |
+| Part                | Place                                                            |
+| ------------------- | ---------------------------------------------------------------- |
+| Top bar             | Top row, without a surface of its own. Wordmark and theme switch |
+| Canvas Settings Bar | Centred in the row of the top bar. Tooltips open downwards       |
+| Left island         | Left edge, below the top bar. Icons and Layers                   |
+| Right island        | Right edge, below the top bar. Position to Export                |
+| Toolbar             | Centred at the bottom edge. Tooltips open upwards                |
 
 `<main>` fills the window and holds the Artboard and both bars. The islands are positioned on their own, so a change of an island moves none of the three. In a window of 1280 × 720 nothing overlaps; `e2e/islands.spec.ts` checks both.
 

@@ -66,12 +66,14 @@ Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into 
 1. **Read the registry entry.** `https://beui.dev/r/<slug>.json` lists every file of a component with its content. The beui MCP server in `.mcp.json` finds slugs and shows usage.
 2. **Copy the component** to `src/components/ui/beui/<slug>.tsx`, and the helper files it imports to `src/components/ui/beui/lib/`. Keep beui's subfolders, such as `lib/hooks/`. If a helper is already there, compare it with the new version and keep one file for both components. Install an npm package from the entry's `dependencies` only if the copied code still imports it.
 3. **Point `cn` at ours.** beui's `lib/utils.ts` holds only `cn`, and ours is the same function. Don't copy it. The import `@/lib/utils` already resolves to our file.
-4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. There are three exceptions. The first is `lib/ease.ts`: `SPRING_PANEL`, `SPRING_LAYOUT`, `SPRING_GLIDE` and `SPRING_MORPH` are faster than upstream to stay within our 250ms limit. Keep our values when you vendor the file again. `lib/ease.test.ts` fails if a spring takes longer. The second is `lib/layers.ts`: we added `anyLayerOwnsEscape`, which the Keyboard Router calls through `src/components/primitives/layers.ts`. The third is the tooltip. `passEscape`, an option we added to `lib/layers.ts` and `lib/hooks/use-dismiss.ts` and set in `tooltip.tsx`, closes it on Escape and leaves the key to everything else (`docs/gestures.md` § Overlay Escape interception). `tooltip.tsx` also closes on Enter and Space, which upstream ignores. Keep these changes when you vendor the files again.
+4. **Change only two things in the code.** Rewrite the import paths of the other helpers, and remove sound code along with its imports. Everything else stays as upstream wrote it, including the formatting, so that a later diff against beui shows only real changes. Four files carry changes of ours. Keep them when you vendor the file again.
+   - `lib/ease.ts` has four springs that are faster than upstream, to stay within our 250ms limit. `lib/ease.test.ts` fails if a spring takes longer.
+   - `lib/layers.ts`, `lib/hooks/use-dismiss.ts` and `tooltip.tsx` have `anyLayerOwnsEscape` and `passEscape` for the Keyboard Router, see `docs/gestures.md` § Overlay Escape interception. `tooltip.tsx` also closes on Enter and Space, which upstream ignores.
 5. **Add a header** as the first line, with the slug and the date of the copy:
    ```ts
    // beui: collapsible, 2027-01-01
    ```
-   A helper names the component it came with.
+   A helper names the component it came with. A file with changes of ours names them in a second line that starts with `// Changed:`.
 6. **Check the tokens.** beui's `theme.json` is not installed, because it sets `--ease-out` and `--success` to other values than ours. If a component needs a token we don't have, add that one to `src/index.css` and to `docs/design-tokens.md`.
 7. **Write the wrapper** in `src/components/primitives/`, and import it from there at every call-site. Sizes and radii that differ from `docs/design-tokens.md` are corrected here, not in the vendored file.
 8. **Test what the component promises.** No package guarantees focus and keyboard behaviour. An overlay needs tests for Escape, outside click and focus return.
@@ -86,7 +88,7 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 Use when the component's default API is exactly what the app needs. The wrapper is a named re-export and nothing more.
 
-No wrapper is a pure pass-through at the moment. It would look like this:
+Two helper files are live examples: [`primitives/layers.ts`](../src/components/primitives/layers.ts) and [`primitives/springs.ts`](../src/components/primitives/springs.ts) hand `anyLayerOwnsEscape` and `SPRING_LAYOUT` to app code. No component is a pure pass-through at the moment. It would look like this:
 
 ```tsx
 export { Accordion, AccordionContent } from '@/components/ui/beui/accordion'
@@ -114,21 +116,22 @@ Use only when the component's behaviour has to change in a way that props can't 
 
 When forking, copy the beui file into `src/components/primitives/<Name>.tsx`, modify it there and don't keep the original in `ui/beui/`. The header is mandatory. It names the slug, the date of the copy in ISO format and what the fork changes, so that whoever updates beui knows to compare this file by hand.
 
-[`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the first example.
+There are four forks. The header of each file says what it changes and what it keeps from upstream.
 
-[`src/components/primitives/Slider.tsx`](../src/components/primitives/Slider.tsx) is the second one. beui's `range-slider-inline` can only rest on ten stops, and our slider has to reach every step. The fork still takes its ARIA attributes, focus ring and plain keys from the vendored `use-slider` hook in `ui/beui/lib/hooks/`.
+- [`Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) animates the real height, so an island follows its sections.
+- [`Slider.tsx`](../src/components/primitives/Slider.tsx) reaches every step, where beui's `range-slider-inline` rests on ten stops. It still uses the vendored `use-slider` hook.
+- [`Popover.tsx`](../src/components/primitives/Popover.tsx) opens on any side and stays inside the window. The owner holds `open` and sets it to false in `onDismiss(reason)`.
+- [`AlertDialog.tsx`](../src/components/primitives/AlertDialog.tsx) is an `alertdialog` that only Cancel, the action and Escape close. Put `AlertDialogCancel` before `AlertDialogAction`, because the first control gets the focus.
 
-[`src/components/primitives/Popover.tsx`](../src/components/primitives/Popover.tsx) is the third one. beui's `popover` opens only above or below its trigger, can leave the window, keeps every closed panel in the document, and draws a liquid neck that would cover the island between the swatch and the panel. The fork opens on any side, stays 8px inside the window and grows out of the trigger. It still closes through the vendored `useDismiss`, and Tab stays inside the panel. The owner holds `open` and sets it to false in `onDismiss(reason)`, which runs for Escape, for a press outside and when the focus moves outside. Anything in `anchorRef` counts as inside. On a press outside the focused field loses the focus first, so it commits its text before `onDismiss` runs. While the panel closes it stays in the document for a moment, hidden from assistive technology, so a test should look for the `dialog` role and not for a label.
-
-[`src/components/primitives/AlertDialog.tsx`](../src/components/primitives/AlertDialog.tsx) is the fourth one. beui's `center-morph-modal` has `role="dialog"`, closes on a press on its backdrop and unfolds in 430ms. The fork is an `alertdialog`, named by `AlertDialogTitle` and described by `AlertDialogDescription`, so it needs both. Only Cancel, the action and Escape close it. It unfolds from its centre in 250ms. The vendored `useFocusTrap` keeps Tab inside, returns the focus on close and puts it on the first control on open. Put `AlertDialogCancel` before `AlertDialogAction`, so that Enter by reflex cancels. The fork has no close button, so it doesn't use beui's tooltip. Like the popover, it stays in the document for a moment while it closes.
+`Popover` and `AlertDialog` stay in the document for a moment while they close, hidden from assistive technology. A test should look for the role and not for a label.
 
 ### When no pattern fits
 
-[`src/components/primitives/Input.tsx`](../src/components/primitives/Input.tsx) wraps and forks nothing. beui's `input` is 44px high and made for forms, so we take only its form and write the code ourselves. Its look is described in `docs/design-tokens.md` § Text fields.
+Three primitives are our own code, without a vendored file behind them.
 
-[`src/components/primitives/ToggleGroup.tsx`](../src/components/primitives/ToggleGroup.tsx) is our own too, because beui has no counterpart. `Segmented` and `ToolPalette` use it. It is a `group` of `radio` items with one tab stop, where the arrows, Home, End, PageUp and PageDown move the focus and Space or Enter activates. A click on the active item changes nothing. `values` lists the items in the order they are rendered. The group needs it for the tab stop and for the position of the marker. All items have the same width, so the marker needs no measuring.
-
-[`src/components/primitives/Badge.tsx`](../src/components/primitives/Badge.tsx) is a small `span` of our own with the variants `default`, `primary` and `outline`. beui has no badge.
+- [`Input.tsx`](../src/components/primitives/Input.tsx) takes only the form of beui's `input`, which is 44px high and made for forms. Its look is described in `docs/design-tokens.md` § Text fields.
+- [`ToggleGroup.tsx`](../src/components/primitives/ToggleGroup.tsx) exists because beui has no counterpart. `Segmented` and `ToolPalette` use it. `values` lists the items in the order they are rendered.
+- [`Badge.tsx`](../src/components/primitives/Badge.tsx) is a small `span`. beui has no badge.
 
 ## CSS Tokens vs Wrappers
 
