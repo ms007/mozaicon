@@ -118,6 +118,15 @@ describe('Popover', () => {
     expect(button('Before')).toHaveFocus()
   })
 
+  it('keeps Tab inside in both directions', async () => {
+    const { user, onDismiss } = await setup()
+    await user.tab({ shift: true })
+    expect(button('Close')).toHaveFocus()
+    await user.tab()
+    expect(field('Panel field')).toHaveFocus()
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
   it('stays open while the anchor is used', async () => {
     const { user, onDismiss } = await setup()
     await user.click(field('Anchor field'))

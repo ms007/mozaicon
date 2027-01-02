@@ -76,6 +76,42 @@ test.describe('Color Picker', () => {
     await expect(button(page, 'Remove fill')).toBeVisible()
   })
 
+  test('Escape while dragging in the picker reverts, and moving on changes nothing', async ({
+    page,
+  }) => {
+    const before = await shape(page).getAttribute('fill')
+    await button(page, 'Fill color').click()
+    await settledBox(page)
+    const pad = await getBox(page.getByRole('slider', { name: 'Color', exact: true }))
+    await page.mouse.move(pad.x + 100, pad.y + 50)
+    await page.mouse.down()
+    await expect(shape(page)).not.toHaveAttribute('fill', before ?? '')
+
+    await page.keyboard.press('Escape')
+    for (let step = 1; step <= 5; step++) await page.mouse.move(pad.x + 100 + step * 10, pad.y + 60)
+    await page.mouse.up()
+
+    await expect(picker(page)).toHaveCount(0)
+    await expect(shape(page)).toHaveAttribute('fill', before ?? '')
+  })
+
+  test.describe('with reduced motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+    test('opens and closes at once', async ({ page }) => {
+      const twoFrames = () =>
+        page.evaluate(
+          'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
+        )
+      await button(page, 'Fill color').click()
+      await twoFrames()
+      expect((await getBox(picker(page))).width).toBe(288)
+      await page.keyboard.press('Escape')
+      await twoFrames()
+      expect(await page.locator('[data-slot="popover"]').count()).toBe(0)
+    })
+  })
+
   test('a press on the canvas commits the typed colour as one step', async ({ page }) => {
     const before = await shape(page).getAttribute('fill')
     const canvas = await getBox(page.locator(CANVAS_SELECTOR))

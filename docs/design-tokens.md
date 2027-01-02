@@ -175,6 +175,7 @@ None of them depends on `--radius`.
 | ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `rounded-full`   | —      | Controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar and the Canvas Settings Bar. |
 | `rounded-[13px]` | 13px   | Tooltips. One line looks like a pill, longer text gets rounded corners.                                                   |
+| —                | 10px   | The pad of the color picker, set in `ColorPicker.css`: the 24px of the popover less its 14px padding.                     |
 | `rounded-3xl`    | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                            |
 
 ## Control height

@@ -19,15 +19,17 @@ import {
 import { createPortal } from 'react-dom'
 
 import { EASE_OUT, SPRING_PANEL } from '@/components/ui/beui/lib/ease'
-import { focusFirstIn } from '@/components/ui/beui/lib/focusable'
+import { cycleTab, focusFirstIn } from '@/components/ui/beui/lib/focusable'
 import { type DismissReason, useDismiss } from '@/components/ui/beui/lib/hooks/use-dismiss'
 import { cn } from '@/lib/utils'
 
 const WINDOW_MARGIN = 8
 
+const FADE = { duration: 0.12, ease: EASE_OUT }
+
 const PANEL_VARIANTS = {
-  open: { opacity: 1, scale: 1 },
-  closed: { opacity: 0, scale: 0.8 },
+  open: { opacity: 1, scale: 1, transition: { ...SPRING_PANEL, opacity: FADE } },
+  closed: { opacity: 0, scale: 0.8, transition: FADE },
 }
 
 export type PopoverDismissReason = DismissReason
@@ -43,7 +45,6 @@ type PopoverProps = {
   placement?: Placement
   sideOffset?: number
   'aria-label': string
-  id?: string
   className?: string
   children: ReactNode
 }
@@ -56,7 +57,6 @@ export function Popover({
   placement = 'bottom',
   sideOffset = 8,
   'aria-label': ariaLabel,
-  id,
   className,
   children,
 }: PopoverProps) {
@@ -116,7 +116,6 @@ export function Popover({
     <div ref={positionerRef} className="fixed top-0 left-0 z-50 w-max">
       <motion.div
         ref={panelRef}
-        id={id}
         role="dialog"
         aria-label={ariaLabel}
         aria-hidden={!open}
@@ -126,13 +125,18 @@ export function Popover({
         variants={PANEL_VARIANTS}
         initial="closed"
         animate={open ? 'open' : 'closed'}
-        transition={{ ...SPRING_PANEL, opacity: { duration: 0.12, ease: EASE_OUT } }}
+        onKeyDown={(event) => {
+          cycleTab(event.nativeEvent, panelRef.current)
+        }}
         onAnimationComplete={(variant) => {
           if (variant === 'closed') setMounted(false)
         }}
-        style={{ transformOrigin: 'var(--popover-origin)' }}
+        style={{
+          transformOrigin: 'var(--popover-origin)',
+          maxHeight: `calc(100vh - ${String(2 * WINDOW_MARGIN)}px)`,
+        }}
         className={cn(
-          'bg-popover text-popover-foreground ring-border max-h-[calc(100vh-16px)] overflow-y-auto rounded-3xl p-3.5 shadow-md ring-1 outline-none',
+          'bg-popover text-popover-foreground ring-border overflow-y-auto rounded-3xl p-3.5 shadow-md ring-1 outline-none',
           className,
         )}
       >

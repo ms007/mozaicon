@@ -80,7 +80,8 @@ export function ColorControl({
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const [workingColor, setWorkingColorState] = useState(FALLBACK_COLOR)
   // A press outside makes a field commit its text and closes the picker before the next render.
-  const workingColorRef = useRef(FALLBACK_COLOR)
+  // It is null while the picker is closed: the closing panel can still report a running drag.
+  const workingColorRef = useRef<string | null>(null)
   const setWorkingColor = useCallback((color: string) => {
     workingColorRef.current = color
     setWorkingColorState(color)
@@ -112,8 +113,11 @@ export function ColorControl({
   }, [isMixed, selectionColor, activeIndex, previewColor, setWorkingColor])
 
   const commitAndClose = useCallback(() => {
+    const color = workingColorRef.current
+    if (color === null) return
+    workingColorRef.current = null
     clearPreview()
-    commitColor(workingColorRef.current)
+    commitColor(color)
     setOpen(false)
   }, [clearPreview, commitColor])
 
@@ -123,12 +127,14 @@ export function ColorControl({
   })
 
   const revertAndClose = useCallback(() => {
+    workingColorRef.current = null
     clearPreview()
     setOpen(false)
   }, [clearPreview])
 
   const handlePickerChange = useCallback(
     (hex: string) => {
+      if (workingColorRef.current === null) return
       setWorkingColor(hex)
       if (editingIndex !== null) {
         setSlots((prev) => {
