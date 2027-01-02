@@ -71,9 +71,9 @@ export function LayerItemView({
         'transition-colors outline-none',
         !editing && 'pr-2',
         'focus-visible:ring-ring focus-visible:ring-1',
-        selected ? 'bg-primary-muted' : hovered ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent',
+        selected ? 'bg-primary-muted' : hovered ? 'bg-accent' : 'hover:bg-accent',
         isDragging && 'opacity-40',
-        isOverlay && 'bg-sidebar ring-sidebar-border shadow-md ring-1',
+        isOverlay && 'bg-card ring-border shadow-md ring-1',
       )}
     >
       {/* Icon slot — 16x16 */}

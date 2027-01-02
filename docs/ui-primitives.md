@@ -1,13 +1,13 @@
 # UI Primitives
 
-This document describes how shadcn/ui and beui primitives are vendored, wrapped, and consumed in Mozaicon. Read it before adding a new primitive or touching `src/components/ui/**` or `src/components/primitives/**`.
+This document describes how beui primitives are vendored, wrapped, and consumed in Mozaicon. Read it before adding a new primitive or touching `src/components/ui/**` or `src/components/primitives/**`.
 
 ## Directory Layout
 
 ```
 src/
   components/
-    ui/          # shadcn-generated output (vendored). Overwritten on regeneration.
+    ui/
       beui/      # beui files, vendored by hand. Never written by the shadcn CLI.
         lib/     # beui's helper files (easing, springs, hooks).
     primitives/  # stable wrappers around ui/. The only layer app code imports from.
@@ -17,24 +17,23 @@ src/
 
 Each folder has one role:
 
-- **`src/components/ui/`** — vendor code. Populated by `pnpm dlx shadcn@latest add <name>`. Treated like `node_modules`: don't hand-edit, don't reformat, don't lint for react-refresh boundaries. `eslint.config.js` disables `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban (`no-restricted-syntax` keeps only its other selectors) here so regenerated files stay byte-identical to shadcn output.
-- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), which replaces Radix step by step (`docs/adr/0005-beui-replaces-radix.md`). The `ui/` exemptions apply here too. ESLint also lifts the file length limit and the key listener ban, because beui overlays listen for Escape themselves. Eleven more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-condition`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
-- **`src/components/primitives/`** — our stable seam. Every shadcn or beui primitive the app uses has exactly one wrapper file here. This is what call-sites import.
+- **`src/components/ui/beui/`** — vendor code from [beui](https://beui.dev), a registry of React source files (`docs/adr/0005-beui-replaces-radix.md`). Don't reformat it, and change it only as § Vendoring a beui file allows. ESLint relaxes two groups of rules here:
+  - For all of `ui/`, `simple-import-sort/imports`, `simple-import-sort/exports`, `react-refresh/only-export-components`, `no-restricted-imports`, `@typescript-eslint/prefer-nullish-coalescing` and the `switch` ban are off (`no-restricted-syntax` keeps only its other selectors).
+  - For `ui/beui/`, the file length limit and the key listener ban are off too, because beui overlays listen for Escape themselves. Eleven more rules that upstream code breaks are off: `array-type`, `no-confusing-void-expression`, `no-empty-function`, `no-empty-object-type`, `no-unnecessary-condition`, `no-unnecessary-type-assertion`, `restrict-template-expressions` and, from `react-hooks`, `exhaustive-deps`, `immutability`, `refs` and `set-state-in-effect`.
+- **`src/components/primitives/`** — our stable seam. Every primitive the app uses has exactly one wrapper file here. This is what call-sites import.
 - **`src/components/*.tsx`** (top level) and **`src/features/**`** — application code. Imports primitives by `@/components/primitives/<Name>`, never from `@/components/ui/\*`.
 
 ## Why a Wrapper Layer
 
-`shadcn add --overwrite` regenerates files in `components/ui/` verbatim. Without the primitives seam, every customization — a default variant, a tweaked class, a forwarded ref — would either live inside vendor code (lost on the next regen) or force every call-site to re-thread the same props.
+When we vendor a beui file again, the new version replaces the old one. Without the primitives seam, every customization, such as a default variant or a tweaked class, would either live inside vendor code and get lost, or every call-site would have to pass the same props.
 
-The `primitives/` layer localises that blast radius:
-
-- Call-sites import a stable path (`@/components/primitives/Button`). They never change when shadcn is updated.
-- Our customizations live in the wrapper, not in vendor code. `--overwrite` is safe to run.
-- When shadcn's API genuinely changes, reconciliation happens in **one file per primitive**, not across the whole codebase.
+- Call-sites import a stable path (`@/components/primitives/Button`). They don't change when a beui file is updated.
+- Our customizations live in the wrapper, not in vendor code.
+- When beui's API changes, we adapt **one file per primitive**, not the whole codebase.
 
 ## The Golden Rule
 
-> **App code imports shadcn primitives only from `@/components/primitives/*`.**
+> **App code imports primitives only from `@/components/primitives/*`.**
 
 This is enforced by ESLint. `eslint.config.js` ships a `no-restricted-imports` rule that blocks `@/components/ui/*` globally and re-enables it only inside `src/components/primitives/**`:
 
@@ -44,7 +43,7 @@ This is enforced by ESLint. `eslint.config.js` ships a `no-restricted-imports` r
   patterns: [{
     group: ['@/components/ui/*'],
     message:
-      'Import shadcn primitives from @/components/primitives/* instead. ...',
+      'Import primitives from @/components/primitives/* instead. ...',
   }],
 }],
 ```
@@ -60,17 +59,6 @@ A separate override in the same config opens the door back up for the primitives
 
 If you ever need to bypass this, stop: the right move is almost always a new wrapper, not a one-off import.
 
-## Adding a shadcn Primitive
-
-1. **Install via the CLI.** From the repo root:
-   ```bash
-   pnpm dlx shadcn@latest add <name>
-   ```
-   This writes to `src/components/ui/<name>.tsx` per `components.json` (`aliases.ui = "@/components/ui"`). Let it overwrite; don't hand-edit the result.
-2. **Create the wrapper.** Add `src/components/primitives/<Name>.tsx`. Start with the pass-through pattern (below) and upgrade only when there's a concrete reason.
-3. **Import from the wrapper.** At every call-site in the app, import from `@/components/primitives/<Name>` — never from `@/components/ui/<name>`. ESLint will flag violations.
-4. **Run `pnpm check`.** It runs `tsc`, ESLint, Prettier, and Vitest. This is the gate for "does this pass CI".
-
 ## Vendoring a beui file
 
 Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into `src/lib/` and replace ours.
@@ -85,8 +73,8 @@ Don't run `shadcn add` for beui. The CLI would write beui's `lib/utils.ts` into 
    ```
    A helper names the component it came with.
 6. **Check the tokens.** beui's `theme.json` is not installed, because it sets `--ease-out` and `--success` to other values than ours. If a component needs a token we don't have, add that one to `src/index.css` and to `docs/design-tokens.md`.
-7. **Write the wrapper** in `src/components/primitives/`, as for a shadcn primitive. Sizes and radii that differ from `docs/design-tokens.md` are corrected here, not in the vendored file.
-8. **Test what the component promises.** Radix no longer guarantees focus and keyboard behaviour. An overlay needs tests for Escape, outside click and focus return.
+7. **Write the wrapper** in `src/components/primitives/`, and import it from there at every call-site. Sizes and radii that differ from `docs/design-tokens.md` are corrected here, not in the vendored file.
+8. **Test what the component promises.** No package guarantees focus and keyboard behaviour. An overlay needs tests for Escape, outside click and focus return.
 
 Reduced motion needs no code in the wrapper for `animate`, `exit` and `layout` animations. `docs/design-tokens.md` § Motion names the exception.
 
@@ -96,12 +84,12 @@ Pick the lightest pattern that solves the problem. Upgrade later if requirements
 
 ### 1. Pass-through
 
-Use when the shadcn component's default API is exactly what the app needs. The wrapper is a named re-export — nothing more.
+Use when the component's default API is exactly what the app needs. The wrapper is a named re-export and nothing more.
 
 No wrapper is a pure pass-through at the moment. It would look like this:
 
 ```tsx
-export { Accordion, AccordionContent } from '@/components/ui/accordion'
+export { Accordion, AccordionContent } from '@/components/ui/beui/accordion'
 ```
 
 Why named re-exports: `export *` breaks the react-refresh boundary because the bundler can't statically enumerate what's leaving the module. List exports explicitly.
@@ -122,19 +110,11 @@ Notes:
 
 ### 3. Fork
 
-Use only when the vendor component needs structural changes that can't be expressed via props — e.g. a different primitive under the hood, or removing built-in behavior. Forks are a maintenance burden: shadcn updates no longer reach them. Prefer patterns 1 or 2 when feasible.
+Use only when the component's behaviour has to change in a way that props can't express. A fork costs maintenance, because updates from beui no longer reach it. Prefer patterns 1 or 2 when feasible.
 
-When forking, copy the shadcn file into `src/components/primitives/<Name>.tsx`, modify it there, and add a mandatory header:
+When forking, copy the beui file into `src/components/primitives/<Name>.tsx`, modify it there and don't keep the original in `ui/beui/`. The header is mandatory. It names the slug, the date of the copy in ISO format and what the fork changes, so that whoever updates beui knows to compare this file by hand.
 
-```tsx
-// FORKED from @/components/ui/<name> at shadcn <date>.
-```
-
-The date is the day of the fork, ISO format (e.g. `2026-04-23`). The header is a tripwire: whoever next updates shadcn sees it and knows this file needs manual reconciliation rather than a blind regen.
-
-Live example: [`src/components/primitives/Badge.tsx`](../src/components/primitives/Badge.tsx). The header is at the top of the file, and the fork reduces shadcn's variants to `default`, `primary` and `outline`.
-
-A beui component can be forked too, when its behaviour has to change. [`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the example. Its header names the beui slug and the date, and the original is not kept in `ui/beui/`.
+[`src/components/primitives/Collapsible.tsx`](../src/components/primitives/Collapsible.tsx) is the first example.
 
 [`src/components/primitives/Slider.tsx`](../src/components/primitives/Slider.tsx) is the second one. beui's `range-slider-inline` can only rest on ten stops, and our slider has to reach every step. The fork still takes its ARIA attributes, focus ring and plain keys from the vendored `use-slider` hook in `ui/beui/lib/hooks/`.
 
@@ -146,20 +126,22 @@ A beui component can be forked too, when its behaviour has to change. [`src/comp
 
 [`src/components/primitives/Input.tsx`](../src/components/primitives/Input.tsx) wraps and forks nothing. beui's `input` is 44px high and made for forms, so we take only its form and write the code ourselves. Its look is described in `docs/design-tokens.md` § Text fields.
 
-[`src/components/primitives/ToggleGroup.tsx`](../src/components/primitives/ToggleGroup.tsx) is our own too, because beui has no counterpart. `Segmented` and `ToolPalette` use it. It keeps the roles and keys of the Radix group it replaced: a `group` of `radio` items with one tab stop, where the arrows, Home, End, PageUp and PageDown move the focus and Space or Enter activates. A click on the active item changes nothing. `values` lists the items in the order they are rendered. The group needs it for the tab stop and for the position of the marker. All items have the same width, so the marker needs no measuring.
+[`src/components/primitives/ToggleGroup.tsx`](../src/components/primitives/ToggleGroup.tsx) is our own too, because beui has no counterpart. `Segmented` and `ToolPalette` use it. It is a `group` of `radio` items with one tab stop, where the arrows, Home, End, PageUp and PageDown move the focus and Space or Enter activates. A click on the active item changes nothing. `values` lists the items in the order they are rendered. The group needs it for the tab stop and for the position of the marker. All items have the same width, so the marker needs no measuring.
+
+[`src/components/primitives/Badge.tsx`](../src/components/primitives/Badge.tsx) is a small `span` of our own with the variants `default`, `primary` and `outline`. beui has no badge.
 
 ## CSS Tokens vs Wrappers
 
 Two separate concerns with a clean boundary:
 
-- **Design tokens** — colors, radii, shadows, spacing scales. Live in [`src/index.css`](../src/index.css) as CSS variables (`--primary`, `--radius`, …). Editing them retints the whole app uniformly, including the vendored `ui/` components, because shadcn reads the same variables. No wrapper needed. The full DS ↔ shadcn ↔ Tailwind mapping lives in [`docs/design-tokens.md`](./design-tokens.md).
+- **Design tokens** — colors, radii, shadows, spacing scales. Live in [`src/index.css`](../src/index.css) as CSS variables (`--primary`, `--radius`, …). Editing them retints the whole app uniformly, including the vendored beui components, because beui reads the same variables. No wrapper needed. The full DS ↔ role ↔ Tailwind mapping lives in [`docs/design-tokens.md`](./design-tokens.md).
 - **Behavior / API** — default variants, forwarded refs, composition, extra props. Live in the wrapper under `src/components/primitives/`.
 
 Rule of thumb: if the change is expressible as a CSS variable, put it in `src/index.css`. If it's expressible only in TSX (a different default `variant`, an always-on `size="icon"`, a new prop), put it in the wrapper.
 
 ## Testing
 
-- **Pass-through wrappers of a shadcn primitive need no tests.** They add no behavior — testing them would just reassert what shadcn already guarantees. Tests live at the call-site or in the underlying `ui/` component (which we don't test either, as vendor code).
+- **Pass-through wrappers** add no behavior of their own. A control needs no test. An overlay does, see step 8 of § Vendoring a beui file.
 - **Composition wrappers** get a component test only for the behavior **they add**: the baked-in default, the merged className, the new prop. Don't re-test the full underlying primitive.
 - **Forks** are tested as if they were original code — they're no longer vendor.
 

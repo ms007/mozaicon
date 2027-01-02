@@ -27,15 +27,15 @@ A browser-based app for designing, editing, and exporting SVG icons — draw sha
 
 ## Tech Stack
 
-| Concern      | Choice                                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Build        | [Vite 8](https://vite.dev), [React 19](https://react.dev), TypeScript (strict)                                                             |
-| UI           | [Tailwind CSS v4](https://tailwindcss.com), [Radix UI](https://www.radix-ui.com) via shadcn/ui, being replaced by [beui](https://beui.dev) |
-| State        | [Jotai](https://jotai.org) + Immer (`jotai-immer`, `jotai-family`)                                                                         |
-| Canvas / SVG | Native SVG in JSX, `svgpath` for path math                                                                                                 |
-| Validation   | [Zod](https://zod.dev)                                                                                                                     |
-| Testing      | [Vitest](https://vitest.dev), [Playwright](https://playwright.dev)                                                                         |
-| Workbench    | [Storybook 10](https://storybook.js.org)                                                                                                   |
+| Concern      | Choice                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Build        | [Vite 8](https://vite.dev), [React 19](https://react.dev), TypeScript (strict)                                |
+| UI           | [Tailwind CSS v4](https://tailwindcss.com), [beui](https://beui.dev) components, [Motion](https://motion.dev) |
+| State        | [Jotai](https://jotai.org) + Immer (`jotai-immer`, `jotai-family`)                                            |
+| Canvas / SVG | Native SVG in JSX, `svgpath` for path math                                                                    |
+| Validation   | [Zod](https://zod.dev)                                                                                        |
+| Testing      | [Vitest](https://vitest.dev), [Playwright](https://playwright.dev)                                            |
+| Workbench    | [Storybook 10](https://storybook.js.org)                                                                      |
 
 ## Quick Start
 
@@ -104,8 +104,8 @@ src/
     commands/    # Undoable mutations via createCommand
   lib/           # Pure utilities, no React (geometry/, svg/, util/)
   components/
-    primitives/  # Wrapper seam over shadcn and beui — app code imports from here
-    ui/          # Vendored shadcn and beui (don't hand-edit, don't import directly)
+    primitives/  # Wrapper seam over beui — app code imports from here
+    ui/          # Vendored beui (don't hand-edit, don't import directly)
   types/         # Shared TS types + Zod schemas
 docs/            # Thematic deep-dives (see below)
 e2e/             # Playwright specs
@@ -136,7 +136,7 @@ This README is the entry point. For non-trivial work, read the matching deep-div
 | [`docs/architecture.md`](docs/architecture.md)   | Atoms, the command pattern, gestures, rendering pipeline |
 | [`docs/shapes.md`](docs/shapes.md)               | The shape model and how to add a new shape type          |
 | [`docs/testing.md`](docs/testing.md)             | Test layers, golden-file conventions, Jotai helpers      |
-| [`docs/ui-primitives.md`](docs/ui-primitives.md) | shadcn and beui vendoring and the `primitives/` seam     |
+| [`docs/ui-primitives.md`](docs/ui-primitives.md) | beui vendoring and the `primitives/` seam                |
 | [`docs/design-tokens.md`](docs/design-tokens.md) | Theming and design tokens                                |
 | [`docs/glossary.md`](docs/glossary.md)           | Shared project vocabulary                                |
 

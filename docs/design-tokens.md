@@ -1,6 +1,6 @@
 # Design Tokens
 
-Single source of truth for the DS ↔ shadcn ↔ Tailwind mapping. If you're wiring a
+Single source of truth for the DS ↔ role ↔ Tailwind mapping. If you're wiring a
 new component, picking a class, or adjusting a token, this page is the
 authoritative reference.
 
@@ -34,27 +34,25 @@ gets fixed.
 
 ## Color Tokens
 
-Each row: DS name → CSS variable → shadcn role → Tailwind utility → light
+Each row: DS name → CSS variable → role → Tailwind utility → light
 OKLCH → dark OKLCH. Copy-paste OKLCH values from this table; they match
 `src/index.css` verbatim, and `src/designTokens.test.ts` checks it.
 
 ### Surfaces & Text
 
-| DS name            | CSS var                  | shadcn role          | Tailwind utility            | Light OKLCH                | Dark OKLCH                 |
-| ------------------ | ------------------------ | -------------------- | --------------------------- | -------------------------- | -------------------------- |
-| `--bg-base`        | `--background`           | `background`         | `bg-background`             | `oklch(0.971 0.003 286.4)` | `oklch(0.141 0.004 285.8)` |
-| `--text-primary`   | `--foreground`           | `foreground`         | `text-foreground`           | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
-| `--bg-surface`     | `--card`                 | `card`               | `bg-card`                   | `oklch(1 0 0)`             | `oklch(0.179 0.004 286)`   |
-| —                  | `--card-foreground`      | `card-foreground`    | `text-card-foreground`      | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
-| —                  | `--popover`              | `popover`            | `bg-popover`                | `oklch(1 0 0)`             | `oklch(0.179 0.004 286)`   |
-| —                  | `--popover-foreground`   | `popover-foreground` | `text-popover-foreground`   | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
-| `--bg-elevated`    | `--secondary`            | `secondary`          | `bg-secondary`              | `oklch(0.941 0.005 286.3)` | `oklch(0.22 0.01 285.6)`   |
-| —                  | `--secondary-foreground` | `secondary-fg`       | `text-secondary-foreground` | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
-| `--bg-elevated`    | `--muted`                | `muted`              | `bg-muted`                  | `oklch(0.941 0.005 286.3)` | `oklch(0.22 0.01 285.6)`   |
-| `--text-secondary` | `--muted-foreground`     | `muted-foreground`   | `text-muted-foreground`     | `oklch(0.474 0.026 285.4)` | `oklch(0.651 0.018 285.9)` |
-| `--bg-elevated`    | `--input`                | `input`              | `bg-input` / `border-input` | `oklch(0.941 0.005 286.3)` | `oklch(0.22 0.01 285.6)`   |
-| `--bg-hover`       | `--accent`               | `accent` (neutral)   | `bg-accent`                 | `oklch(0.915 0.008 286.2)` | `oklch(0.255 0.011 285.6)` |
-| —                  | `--accent-foreground`    | `accent-foreground`  | `text-accent-foreground`    | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
+| DS name            | CSS var                | Role                 | Tailwind utility            | Light OKLCH                | Dark OKLCH                 |
+| ------------------ | ---------------------- | -------------------- | --------------------------- | -------------------------- | -------------------------- |
+| `--bg-base`        | `--background`         | `background`         | `bg-background`             | `oklch(0.971 0.003 286.4)` | `oklch(0.141 0.004 285.8)` |
+| `--text-primary`   | `--foreground`         | `foreground`         | `text-foreground`           | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
+| `--bg-surface`     | `--card`               | `card`               | `bg-card`                   | `oklch(1 0 0)`             | `oklch(0.179 0.004 286)`   |
+| —                  | `--card-foreground`    | `card-foreground`    | `text-card-foreground`      | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
+| —                  | `--popover`            | `popover`            | `bg-popover`                | `oklch(1 0 0)`             | `oklch(0.179 0.004 286)`   |
+| —                  | `--popover-foreground` | `popover-foreground` | `text-popover-foreground`   | `oklch(0.181 0.014 284.9)` | `oklch(0.944 0.005 286.3)` |
+| `--bg-elevated`    | `--secondary`          | `secondary`          | `bg-secondary`              | `oklch(0.941 0.005 286.3)` | `oklch(0.22 0.01 285.6)`   |
+| `--bg-elevated`    | `--muted`              | `muted`              | `bg-muted`                  | `oklch(0.941 0.005 286.3)` | `oklch(0.22 0.01 285.6)`   |
+| `--text-secondary` | `--muted-foreground`   | `muted-foreground`   | `text-muted-foreground`     | `oklch(0.474 0.026 285.4)` | `oklch(0.651 0.018 285.9)` |
+| `--bg-elevated`    | `--input`              | `input`              | `bg-input` / `border-input` | `oklch(0.941 0.005 286.3)` | `oklch(0.22 0.01 285.6)`   |
+| `--bg-hover`       | `--accent`             | `accent` (neutral)   | `bg-accent`                 | `oklch(0.915 0.008 286.2)` | `oklch(0.255 0.011 285.6)` |
 
 > `--secondary`, `--muted`, and `--input` all resolve to DS `--bg-elevated`
 > per the "three roles, one surface" collapse in the design-system PRD.
@@ -63,7 +61,7 @@ OKLCH → dark OKLCH. Copy-paste OKLCH values from this table; they match
 
 ### Brand (Indigo)
 
-| DS name      | CSS var                | shadcn role    | Tailwind utility          | Light OKLCH                      | Dark OKLCH                       |
+| DS name      | CSS var                | Role           | Tailwind utility          | Light OKLCH                      | Dark OKLCH                       |
 | ------------ | ---------------------- | -------------- | ------------------------- | -------------------------------- | -------------------------------- |
 | brand        | `--primary`            | `primary`      | `bg-primary`              | `oklch(0.525 0.211 275.4)`       | `oklch(0.585 0.204 277.1)`       |
 | brand-fg     | `--primary-foreground` | `primary-fg`   | `text-primary-foreground` | `oklch(1 0 0)`                   | `oklch(1 0 0)`                   |
@@ -82,7 +80,7 @@ indigo in both themes.
 
 ### Status
 
-| DS name    | CSS var                    | shadcn role    | Tailwind utility              | Light OKLCH               | Dark OKLCH                 |
+| DS name    | CSS var                    | Role           | Tailwind utility              | Light OKLCH               | Dark OKLCH                 |
 | ---------- | -------------------------- | -------------- | ----------------------------- | ------------------------- | -------------------------- |
 | success    | `--success`                | (DS extension) | `bg-success` / `text-success` | `oklch(0.627 0.17 149.2)` | `oklch(0.773 0.153 163.2)` |
 | —          | `--success-foreground`     | (DS extension) | `text-success-foreground`     | `oklch(1 0 0)`            | `oklch(0.141 0.004 285.8)` |
@@ -95,7 +93,7 @@ Status colors are reserved for their role per DS usage rules — never use
 
 ### Borders, Rings, Track
 
-| DS name       | CSS var          | shadcn role    | Tailwind utility      | Light OKLCH                | Dark OKLCH                 |
+| DS name       | CSS var          | Role           | Tailwind utility      | Light OKLCH                | Dark OKLCH                 |
 | ------------- | ---------------- | -------------- | --------------------- | -------------------------- | -------------------------- |
 | border        | `--border`       | `border`       | `border-border`       | `oklch(0.897 0.011 286.2)` | `oklch(0.255 0.011 285.6)` |
 | border-hover  | `--border-hover` | (DS extension) | `border-border-hover` | `oklch(0.836 0.017 286)`   | `oklch(0.326 0.023 285.1)` |
@@ -103,18 +101,6 @@ Status colors are reserved for their role per DS usage rules — never use
 | `--bg-active` | `--track`        | (DS extension) | `bg-track`            | `oklch(0.885 0.011 286.2)` | `oklch(0.288 0.014 285.5)` |
 
 Focus ring is always the brand color — `--ring` = `--primary`.
-
-### Sidebar & Chart (shadcn vendor)
-
-Sidebar tokens (`--sidebar`, `--sidebar-foreground`, `--sidebar-primary`,
-`--sidebar-primary-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`,
-`--sidebar-border`, `--sidebar-ring`) exist so the vendored shadcn sidebar
-primitive keeps working out of the box. They shadow the surface / brand / border
-tokens on light and dark and are exposed as `bg-sidebar`, `text-sidebar-foreground`,
-etc.
-
-Chart tokens (`--chart-1` … `--chart-5`, utilities `bg-chart-1` …) retain shadcn
-defaults; they're **not** DS-scoped.
 
 ### Scoped Tokens (footnote)
 
@@ -158,25 +144,24 @@ One knob retints the whole app:
 
 Derived scale (exposed under Tailwind):
 
-| Tailwind     | CSS var       | Formula          | Pixels | Use                                                    |
-| ------------ | ------------- | ---------------- | ------ | ------------------------------------------------------ |
-| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.                      |
-| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | Tags and badges, and controls that have not moved yet. |
-| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | **Cards, panels**.                                     |
-| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.                              |
+| Tailwind     | CSS var       | Formula          | Pixels | Use                                 |
+| ------------ | ------------- | ---------------- | ------ | ----------------------------------- |
+| `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Tight inner surfaces, checkboxes.   |
+| `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | No component uses it at the moment. |
+| `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | No component uses it at the moment. |
+| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.           |
 
 ### Radii of the beui look
 
-Spec #352 moves the UI to rounder forms, one component per pull request. A
-component takes these values when it moves. Until then it keeps the table above.
-None of them depends on `--radius`.
+Spec #352 moved the UI to rounder forms. Controls, islands and overlays take these
+values. None of them depends on `--radius`.
 
-| Tailwind         | Pixels | Use                                                                                                                       |
-| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `rounded-full`   | —      | Controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar and the Canvas Settings Bar. |
-| `rounded-[13px]` | 13px   | Tooltips. One line looks like a pill, longer text gets rounded corners.                                                   |
-| —                | 10px   | The pad of the color picker, set in `ColorPicker.css`: the 24px of the popover less its 14px padding.                     |
-| `rounded-3xl`    | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                            |
+| Tailwind         | Pixels | Use                                                                                                                                  |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `rounded-full`   | —      | Badges and controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar and the Canvas Settings Bar. |
+| `rounded-[13px]` | 13px   | Tooltips. One line looks like a pill, longer text gets rounded corners.                                                              |
+| —                | 10px   | The pad of the color picker, set in `ColorPicker.css`: the 24px of the popover less its 14px padding.                                |
+| `rounded-3xl`    | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                                       |
 
 ## Control height
 
@@ -185,11 +170,9 @@ None of them depends on `--radius`.
 | Controls in the islands | 32px   | `h-8`    |
 | Export buttons          | 40px   | `h-10`   |
 
-Controls that have not moved to the beui look yet keep their current
-height. `Button` has moved: `default` and `icon` are 32px,
-`lg` is 40px. The text fields have moved: `Input`, `NumberInput`, `SwatchInput`,
-the rename field of `EditableLabel` and the fields of the color picker are 32px.
-`Slider` and `Segmented` have moved and are 32px. The tool buttons are 36px.
+`Button` is 32px in `default` and `icon`, and 40px in `lg`. The text fields are 32px:
+`Input`, `NumberInput`, `SwatchInput`, the rename field of `EditableLabel` and the
+fields of the color picker. `Slider` and `Segmented` are 32px. The tool buttons are 36px.
 The layer and icon rows are 32px and `rounded-full` too, so the rename field fits.
 The close button of the color picker stays at 24px (`icon-sm`).
 
@@ -329,8 +312,8 @@ own switch.
 (base CSS) rather than per-component: every component inherits the reduction
 without re-authoring. The rule collapses `animation-duration`,
 `animation-iteration-count`, `transition-duration`, `transition-delay`, and
-`scroll-behavior`; `transform` itself is left alone so Radix floating
-positioning, tooltip placement, and layout transforms keep working.
+`scroll-behavior`; `transform` itself is left alone, because popovers
+and tooltips are positioned with it.
 
 **`motion`.** The CSS rule does not reach animations that `motion` runs in
 JavaScript. `followReducedMotion` in `src/lib/reducedMotion.ts` sets motion's

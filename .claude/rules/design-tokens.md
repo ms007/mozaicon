@@ -7,7 +7,7 @@ paths:
 # Design Tokens
 
 Read @docs/design-tokens.md before picking a Tailwind class, adding a colour,
-or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping.
+or adjusting spacing. It is the authoritative DS ↔ role ↔ Tailwind mapping.
 
 ## Easy traps
 
@@ -32,12 +32,10 @@ or adjusting spacing. It is the authoritative DS ↔ shadcn ↔ Tailwind mapping
 
 ## Defaults to know
 
-- **Radii:** compact controls that have not moved to beui use `rounded-md` (4px). Cards and panels use `rounded-lg` (6px). `rounded-xl` (10px)
-  is for the Artboard / stage surface — don't use it elsewhere. See the Radii
-  table in `docs/design-tokens.md`.
-- **beui look:** a component that moves to beui uses `rounded-full` and 32px
-  (`h-8`) for controls, 40px (`h-10`) for export buttons and `rounded-3xl` (24px) for
-  islands and overlays. Components that have not moved keep the radii above.
+- **Radii:** controls and badges use `rounded-full`. Islands and overlays use
+  `rounded-3xl` (24px). `rounded-xl` (10px) is for the
+  Artboard / stage surface — don't use it elsewhere. See the Radii table in `docs/design-tokens.md`.
+- **Control height:** 32px (`h-8`) in the islands, 40px (`h-10`) for export buttons.
 - **Text fields:** take `INPUT_SURFACE_CLASSES` from `primitives/Input`. Don't write
   hover, focus or invalid classes for a field by hand.
 - **Focus ring:** always brand. `ring-ring` resolves to `--primary`.

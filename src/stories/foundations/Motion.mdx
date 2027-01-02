@@ -69,8 +69,8 @@ visibility).
 The global `@media (prefers-reduced-motion: reduce)` rule in `src/index.css`
 collapses `animation-duration`, `animation-iteration-count`,
 `transition-duration`, and `transition-delay` to near-zero for all elements.
-`transform` itself is left alone so Radix floating positioning, tooltips, and
-layout transforms keep working.
+`transform` itself is left alone, because popovers and tooltips are positioned
+with it.
 
 Animations that `motion` runs in JavaScript are out of reach for that rule.
 `followReducedMotion` in `src/lib/reducedMotion.ts` turns them off for the whole

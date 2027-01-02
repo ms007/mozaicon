@@ -58,7 +58,7 @@ const noToolModuleState = [
   },
 ]
 
-// On top of no-restricted-imports, so the shadcn ban stays in force for tools.
+// On top of no-restricted-imports, so the ban on ui/ stays in force for tools.
 const noToolSideEffectImports = [
   { group: ['jotai', 'jotai-*'], allowTypeImports: true, message: toolPurityMessage },
   {
@@ -80,10 +80,10 @@ const noSwitch = {
     "Use ts-pattern's match(...).exhaustive() instead of switch, so a new union member fails the build at every unhandled site.",
 }
 
-const noShadcnImport = {
+const noVendorImport = {
   group: ['@/components/ui/*'],
   message:
-    'Import shadcn primitives from @/components/primitives/* instead. The ui/ folder is shadcn-generated output and is overwritten on regeneration; the primitives/ layer is a stable pass-through seam so that app-wide imports never drift with the shadcn update cadence.',
+    'Import primitives from @/components/primitives/* instead. The ui/ folder holds vendored beui files, which are replaced on an update. Our defaults live in the primitives/ wrappers.',
 }
 
 const noFeatureImport = {
@@ -143,7 +143,7 @@ export default defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          patterns: [noShadcnImport],
+          patterns: [noVendorImport],
         },
       ],
     },
@@ -190,15 +190,12 @@ export default defineConfig([
   {
     files: ['src/store/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [noShadcnImport, noFeatureImport] }],
+      'no-restricted-imports': ['error', { patterns: [noVendorImport, noFeatureImport] }],
     },
   },
   {
-    // shadcn-generated output. Treated as vendor code: do not reformat,
-    // do not lint for react-refresh boundaries — it is regenerated verbatim.
-    // Sibling ui/ imports, `switch` and `||` chains come
-    // straight from shadcn; we can't rewrite them without breaking byte-for-
-    // byte regen parity.
+    // Vendor code. Its import order, sibling ui/ imports, `switch` and `||` chains
+    // come from upstream. We keep them, so that a diff against upstream stays small.
     files: ['src/components/ui/**/*.{ts,tsx}'],
     rules: {
       'simple-import-sort/imports': 'off',
@@ -231,7 +228,7 @@ export default defineConfig([
     },
   },
   {
-    // The primitives layer is allowed to reach into shadcn output,
+    // The primitives layer is allowed to reach into vendor code,
     // and wrappers often re-export helpers (variants, types) alongside
     // the component itself, which react-refresh can't statically verify.
     files: ['src/components/primitives/**/*.{ts,tsx}'],
@@ -266,7 +263,7 @@ export default defineConfig([
     // component, which trips react-refresh's only-export-components rule.
     // The `no-restricted-imports` ban on `@/components/ui/*` stays on — per
     // parent #57 the catalog only ever covers primitives + semantic components,
-    // never shadcn vendor output.
+    // never vendor code.
     files: ['**/*.stories.{ts,tsx}', '.storybook/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',

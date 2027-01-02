@@ -4,7 +4,7 @@ node_modules
 playwright-report
 test-results
 storybook-static
-# shadcn-generated primitives — regenerated verbatim, formatting follows upstream
+# Vendored beui files, formatting follows upstream
 src/components/ui
 
 # Sandcastle infrastructure + pnpm content-addressable store

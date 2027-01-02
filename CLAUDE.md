@@ -13,15 +13,15 @@ This file is the entry point. For non-trivial changes, read the matching deep-di
 - **`docs/canvas-chrome.md`** — surface hierarchy, Artboard, Pixel Grid, Canvas-is-SVG invariant
 - **`docs/shapes.md`** — shape model and how to add a new shape type
 - **`docs/testing.md`** — test layers, golden-file conventions, Jotai test helpers
-- **`docs/ui-primitives.md`** — shadcn and beui vendoring and the `primitives/` wrapper seam
-- **`docs/design-tokens.md`** — token storage in `src/index.css`, the DS ↔ shadcn ↔ Tailwind mapping, theme mechanics
+- **`docs/ui-primitives.md`** — beui vendoring and the `primitives/` wrapper seam
+- **`docs/design-tokens.md`** — token storage in `src/index.css`, the DS ↔ role ↔ Tailwind mapping, theme mechanics
 - **`docs/export.md`** — export pipeline, Export Parity invariant, naming rules, Sticky Export Target
 - **`docs/tools.md`** — canvas input event model, tool contract (reducers, transitions, commits), tool state and derived drafts, gesture fragments
 
 ## Tech Stack
 
 - **Build:** Vite 8, React 19, TypeScript strict
-- **UI:** Tailwind CSS v4, Radix UI via shadcn/ui, being replaced by beui and `motion` (`docs/adr/0005-beui-replaces-radix.md`)
+- **UI:** Tailwind CSS v4, beui components vendored as source, `motion` for animation (`docs/adr/0005-beui-replaces-radix.md`)
 - **State:** Jotai + Immer (`jotai-immer`)
 - **Canvas/SVG:** Native SVG in JSX, hand-written geometry in `src/lib/geometry/`
 - **Export:** SVGO, `file-saver`. Persistence is not wired yet (see `docs/architecture.md`)
@@ -66,8 +66,8 @@ src/
     hooks/          # Composed hooks (reserved)
   lib/              # Pure utilities, no React (svg/, geometry/, util/, ids, utils)
   components/       # App-level components
-    primitives/     # Wrapper seam over shadcn and beui — import from here
-    ui/             # Vendored shadcn, and beui in ui/beui/ (don't hand-edit, don't import directly)
+    primitives/     # Wrapper seam over beui — import from here
+    ui/             # Vendored beui in ui/beui/ (don't hand-edit, don't import directly)
   types/            # Shared TS types + Zod schemas
 ```
 
@@ -136,17 +136,16 @@ Test at the layer where the logic lives, smallest first: pure logic → componen
 
 Before starting, open the matching doc — it has the full walkthrough.
 
-| Task                    | Read first              | Entry point                                                                    |
-| ----------------------- | ----------------------- | ------------------------------------------------------------------------------ |
-| Add a shape type        | `docs/shapes.md`        | `src/types/shapes.ts`                                                          |
-| Add a command           | `docs/commands.md`      | `src/store/commands/` via `createCommand`                                      |
-| Add a gesture           | `docs/gestures.md`      | `src/store/atoms/gestures/registry.ts`                                         |
-| Add a tool              | `docs/tools.md`         | `src/features/toolbar/registry.tsx` (`TOOL_REGISTRY`)                          |
-| Add a shadcn primitive  | `docs/ui-primitives.md` | `pnpm dlx shadcn@latest add <name>`, then wrap in `src/components/primitives/` |
-| Vendor a beui component | `docs/ui-primitives.md` | copy into `src/components/ui/beui/` by hand, never with `shadcn add`           |
-| Add an export format    | `docs/export.md`        | `src/features/export/`                                                         |
-| Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (one-shot only, see below)                |
-| Write tests             | `docs/testing.md`       | Co-located `*.test.ts` next to source                                          |
+| Task                    | Read first              | Entry point                                                          |
+| ----------------------- | ----------------------- | -------------------------------------------------------------------- |
+| Add a shape type        | `docs/shapes.md`        | `src/types/shapes.ts`                                                |
+| Add a command           | `docs/commands.md`      | `src/store/commands/` via `createCommand`                            |
+| Add a gesture           | `docs/gestures.md`      | `src/store/atoms/gestures/registry.ts`                               |
+| Add a tool              | `docs/tools.md`         | `src/features/toolbar/registry.tsx` (`TOOL_REGISTRY`)                |
+| Vendor a beui component | `docs/ui-primitives.md` | copy into `src/components/ui/beui/` by hand, never with `shadcn add` |
+| Add an export format    | `docs/export.md`        | `src/features/export/`                                               |
+| Add a keyboard shortcut | —                       | `src/features/shortcuts/registry.ts` (one-shot only, see below)      |
+| Write tests             | `docs/testing.md`       | Co-located `*.test.ts` next to source                                |
 
 ### Debugging canvas issues
 

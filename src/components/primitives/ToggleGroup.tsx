@@ -1,5 +1,5 @@
-// Our own component, because beui has no toggle group. Roles, `data-state` and keys match
-// the Radix group it replaced: the arrows only move the focus, Space or Enter activates.
+// Our own component, because beui has no toggle group. The arrows only move the focus,
+// Space or Enter activates.
 
 import { type ComponentProps, createContext, type KeyboardEvent, useContext, useState } from 'react'
 

@@ -7,13 +7,11 @@ paths:
 # UI Primitives
 
 Read @docs/ui-primitives.md before adding or modifying primitives. It covers the
-vendoring model for shadcn and beui, the wrapper seam, and the three wrap patterns (re-export,
+vendoring model for beui, the wrapper seam, and the three wrap patterns (re-export,
 composition, fork) in full.
 
 ## Quick rules
 
-- **`src/components/ui/*` is vendored shadcn output.** Don't hand-edit. Re-run
-  `pnpm dlx shadcn@latest add <name>` to regenerate.
 - **`src/components/ui/beui/*` is vendored by hand.** Never run `shadcn add` for
   beui: it would replace our `src/lib/utils.ts`. Change only import paths and
   sound code, and name the slug and the date in the first line. Four files
@@ -30,11 +28,7 @@ composition, fork) in full.
   even if it starts as a named-re-export pass-through. Upgrade to composition
   or fork only when a real need appears — see the doc for the decision tree.
 
-## Adding a new shadcn primitive
+## Adding a primitive
 
-1. `pnpm dlx shadcn@latest add <name>` (writes to `src/components/ui/`)
-2. Create `src/components/primitives/<Name>.tsx`
-3. Update call-sites to import from `@/components/primitives/<Name>`
-4. `pnpm check`
-
-For a beui component follow "Vendoring a beui file" in the doc.
+Follow "Vendoring a beui file" in the doc. If beui has no counterpart, write the
+component in `src/components/primitives/` in the same style.
