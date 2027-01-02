@@ -90,7 +90,6 @@ export function CornersSection() {
       title="Corners"
       icon={<CornersAll />}
       summary={formatSummary([uniformValue(radii)], { unit: 'px' })}
-      divided
     >
       {expanded ? (
         <PropertyRow
@@ -154,7 +153,6 @@ export function CornersSection() {
             fieldKey="uniform"
             label="Corner Radius"
             value={uniformValue(radii)}
-            icon={<CornersAll width={12} height={12} />}
             suffix="px"
           />
         </PropertyRow>

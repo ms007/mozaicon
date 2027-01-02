@@ -285,11 +285,12 @@ export function Slider({
         {...sliderProps}
         onKeyDown={handleKeyDown}
         className={cn(
-          'border-border cursor-inherit absolute inset-0 touch-none rounded-full border',
+          'cursor-inherit absolute inset-0 touch-none rounded-full border border-transparent',
           'transition-[border-color,box-shadow] outline-none',
           'group-hover:border-border-hover',
           // Forced colours drop the ring. This draws an outline there and nothing elsewhere.
-          focusRing && 'ring-ring border-transparent ring-2 outline-hidden',
+          focusRing &&
+            'ring-ring border-transparent ring-2 outline-hidden group-hover:border-transparent',
         )}
       />
     </div>

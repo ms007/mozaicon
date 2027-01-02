@@ -31,7 +31,7 @@ export const Default: Story = {
         <PanelSection id="icons" title="First" icon={<Position />} summary="2, 3">
           <p className="text-sm">Fold this section with its title.</p>
         </PanelSection>
-        <PanelSection id="layers" title="Second" icon={<Layers />} summary="4" divided>
+        <PanelSection id="layers" title="Second" icon={<Layers />} summary="4">
           <p className="text-sm">Shrink the island with the button at the top.</p>
         </PanelSection>
       </>

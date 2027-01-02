@@ -54,12 +54,7 @@ export function LayerThumbnail({ shape }: LayerThumbnailProps) {
     ' ',
   )
   return (
-    <svg
-      aria-hidden
-      className="text-muted-foreground size-4 shrink-0"
-      viewBox={vb}
-      preserveAspectRatio="xMidYMid meet"
-    >
+    <svg aria-hidden className="size-4 shrink-0" viewBox={vb} preserveAspectRatio="xMidYMid meet">
       {renderOutline(drawn)}
     </svg>
   )

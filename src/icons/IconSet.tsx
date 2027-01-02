@@ -8,7 +8,7 @@ export function IconSet(props: ComponentProps<typeof Icon>) {
       <rect x="2" y="2" width="4" height="4" rx="1" />
       <rect x="8" y="2" width="4" height="4" rx="1" />
       <rect x="2" y="8" width="4" height="4" rx="1" />
-      <circle cx="10" cy="10" r="2" />
+      <rect x="8" y="8" width="4" height="4" rx="1" />
     </Icon>
   )
 }

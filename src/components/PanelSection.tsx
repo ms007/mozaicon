@@ -17,8 +17,6 @@ import {
 } from '@/store/atoms/islands'
 import { ISLAND_OF_SECTION, type SectionId } from '@/types/islands'
 
-import { Divider } from './Divider'
-
 const HIGHLIGHT_MS = 900
 
 interface PanelSectionProps {
@@ -29,7 +27,6 @@ interface PanelSectionProps {
   summary?: ReactNode
   children: ReactNode
   headerAction?: ReactNode
-  divided?: boolean
 }
 
 export function PanelSection({
@@ -39,7 +36,6 @@ export function PanelSection({
   summary,
   children,
   headerAction,
-  divided,
 }: PanelSectionProps) {
   const shrunk = useAtomValue(shrunkIslandsAtom).includes(ISLAND_OF_SECTION[id])
   const folded = useAtomValue(foldedSectionsAtom).includes(id)
@@ -77,88 +73,81 @@ export function PanelSection({
   const fade = cn('transition-opacity', shrunk && 'opacity-0')
 
   return (
-    <>
-      {divided && (
-        <div className={fade}>
-          <Divider />
-        </div>
-      )}
-      <section
-        ref={sectionRef}
-        data-highlighted={highlighted || undefined}
-        className="data-highlighted:bg-primary-muted p-1.5 transition-colors"
-      >
-        <Collapsible
-          open={!shrunk && !folded}
-          onOpenChange={handleOpenChange}
-          triggerRef={titleRef}
+    <section
+      ref={sectionRef}
+      data-highlighted={highlighted || undefined}
+      className="relative px-1.5 py-px"
+    >
+      <Collapsible open={!shrunk && !folded} onOpenChange={handleOpenChange} triggerRef={titleRef}>
+        <div
+          className="grid items-center"
+          style={{ gridTemplateColumns: 'minmax(0, 1fr) 32px 24px' }}
         >
-          <div
-            className="grid items-center"
-            style={{ gridTemplateColumns: 'minmax(0, 1fr) 32px 28px' }}
-          >
-            <h2 className="col-span-full row-start-1">
-              <CollapsibleTrigger
-                aria-label={title}
-                aria-describedby={folded && summary != null ? summaryId : undefined}
-                className={cn('relative block h-8', shrunk ? 'w-8' : 'w-full')}
+          <h2 className="col-span-full row-start-1">
+            <CollapsibleTrigger
+              aria-label={title}
+              aria-describedby={folded && summary != null ? summaryId : undefined}
+              className={cn('group/title relative block h-8', shrunk ? 'w-8' : 'w-full')}
+            >
+              <span
+                aria-hidden="true"
+                className="text-muted-foreground group-hover/title:text-foreground flex size-8 items-center justify-center transition-colors"
               >
-                <span
-                  aria-hidden="true"
-                  className="text-muted-foreground flex size-8 items-center justify-center"
-                >
-                  {icon}
-                </span>
-                {/* A fixed width, so nothing in the row moves while the trigger narrows to its icon. */}
-                <span
-                  className={cn(
-                    'absolute inset-y-0 left-8 flex w-[calc(var(--island-width)-44px)] items-center gap-2',
-                    fade,
-                  )}
-                >
-                  <span className="text-md font-medium">{title}</span>
-                  {folded && (
-                    <span
-                      id={summaryId}
-                      className="text-muted-foreground ml-auto flex min-w-0 items-center gap-1.5 truncate text-sm"
-                    >
-                      {summary}
-                    </span>
-                  )}
-                  <CollapsibleIndicator
+                {icon}
+              </span>
+              {/* A fixed width, so nothing in the row moves while the trigger narrows to its icon. */}
+              <span
+                className={cn(
+                  'absolute inset-y-0 left-8 flex w-[calc(var(--island-width)-44px)] items-center gap-1.5 pl-1',
+                  fade,
+                )}
+              >
+                <span className="text-md font-semibold">{title}</span>
+                {folded && (
+                  <span
+                    id={summaryId}
                     className={cn(
-                      'size-7 shrink-0',
-                      !folded && 'ml-auto',
-                      headerAction != null && folded && 'ml-8',
+                      'text-muted-foreground text-md flex min-w-0 items-center gap-1.5 truncate',
+                      headerAction != null && 'mr-8',
                     )}
-                  />
-                </span>
-              </CollapsibleTrigger>
-            </h2>
-            {headerAction != null && (
-              <div
-                ref={actionRef}
-                inert={shrunk}
-                className={cn('relative col-start-2 row-start-1 flex justify-center', fade)}
-              >
-                {headerAction}
-              </div>
-            )}
-          </div>
-          <CollapsibleContent
-            className="px-1.5 pt-1 pb-1.5"
-            onAnimationComplete={() => {
-              if (!highlighted) return
-              // Under reduced motion this runs before motion has written the new heights.
-              frame.postRender(() => {
-                sectionRef.current?.scrollIntoView({ block: 'nearest' })
-              })
-            }}
-          >
-            {children}
-          </CollapsibleContent>
-        </Collapsible>
-      </section>
-    </>
+                  >
+                    {summary}
+                  </span>
+                )}
+                <CollapsibleIndicator className="ml-auto h-8 w-6 shrink-0" />
+              </span>
+            </CollapsibleTrigger>
+          </h2>
+          {headerAction != null && (
+            <div
+              ref={actionRef}
+              inert={shrunk}
+              className={cn('relative col-start-2 row-start-1 flex justify-center', fade)}
+            >
+              {headerAction}
+            </div>
+          )}
+        </div>
+        <CollapsibleContent
+          className="px-1 pt-0.5 pb-2.5"
+          onAnimationComplete={() => {
+            if (!highlighted) return
+            // Under reduced motion this runs before motion has written the new heights.
+            frame.postRender(() => {
+              sectionRef.current?.scrollIntoView({ block: 'nearest' })
+            })
+          }}
+        >
+          {children}
+        </CollapsibleContent>
+      </Collapsible>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'border-primary pointer-events-none absolute inset-x-0.5 inset-y-0 rounded-2xl border-2 transition-opacity',
+          !highlighted && 'opacity-0',
+        )}
+      />
+    </section>
   )
 }

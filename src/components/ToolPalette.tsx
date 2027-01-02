@@ -34,7 +34,10 @@ export function ToolPalette({
       value={value}
       onValueChange={onChange}
       aria-label={ariaLabel}
-      className={cn('group/palette bg-card border-border w-fit border p-1.5', className)}
+      className={cn(
+        'group/palette bg-card inset-ring-border shadow-island w-fit p-1.5 inset-ring-1 [--toggle-gap:0.25rem]',
+        className,
+      )}
       markerClassName="bg-primary-muted group-has-[[data-state=on]:active]/palette:scale-[0.97]"
     >
       {options.map((option) => (
@@ -45,7 +48,7 @@ export function ToolPalette({
               value={option.value}
               aria-label={option.label}
               className={cn(
-                'text-muted-foreground size-9 active:scale-[0.97]',
+                'text-muted-foreground size-8 active:scale-[0.97]',
                 'data-[state=off]:hover:bg-accent data-[state=off]:hover:text-foreground',
                 'data-[state=on]:text-primary-subtle',
               )}

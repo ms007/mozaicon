@@ -68,7 +68,7 @@ export function EditableLabel({ name, onRename, onEditingChange, className }: Ed
         className={cn(
           // The transparent border and the padding match the field, so the name
           // stays in place when editing starts.
-          'block min-w-0 flex-1 truncate border border-transparent px-2.5 pt-0.5 text-sm',
+          'text-md block min-w-0 flex-1 truncate border border-transparent px-2.5',
           editing && 'invisible',
           className,
         )}
@@ -96,7 +96,7 @@ export function EditableLabel({ name, onRename, onEditingChange, className }: Ed
           onBlur={commit}
           className={cn(
             INPUT_SURFACE_CLASSES,
-            'text-foreground absolute inset-0 block w-full pt-0.5 text-sm',
+            'text-foreground text-md absolute inset-0 block w-full',
           )}
         />
       )}

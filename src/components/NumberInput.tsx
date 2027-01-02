@@ -176,7 +176,7 @@ export function NumberInput({
       data-slot={dataSlot}
       className={cn(
         INPUT_SURFACE_CLASSES,
-        'flex items-center gap-1',
+        'flex items-center gap-1.5',
         disabled && INPUT_DISABLED_CLASSES,
         className,
       )}

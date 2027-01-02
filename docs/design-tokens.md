@@ -151,19 +151,25 @@ Derived scale (exposed under Tailwind):
 | `rounded-sm` | `--radius-sm` | `--radius - 4px` | 2px    | Focus ring of small inner elements. |
 | `rounded-md` | `--radius-md` | `--radius - 2px` | 4px    | No component uses it at the moment. |
 | `rounded-lg` | `--radius-lg` | `--radius`       | 6px    | No component uses it at the moment. |
-| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | Artboard / stage surface.           |
+| `rounded-xl` | `--radius-xl` | `--radius + 4px` | 10px   | No component uses it at the moment. |
 
 ### Radii of the beui look
 
-Spec #352 moved the UI to rounder forms. Controls, islands and overlays take these
-values. None of them depends on `--radius`.
+Spec #352 moved the UI to rounder forms. Controls, islands, overlays and the Artboard take
+these values. None of them depends on `--radius`.
 
 | Tailwind         | Pixels | Use                                                                                                                                  |
 | ---------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `rounded-full`   | —      | Badges and controls: buttons, inputs, sliders, toggle groups. Also the layer and icon rows, the toolbar and the Canvas Settings Bar. |
 | `rounded-[13px]` | 13px   | Tooltips. One line looks like a pill, longer text gets rounded corners.                                                              |
 | —                | 10px   | The pad of the color picker, set in `ColorPicker.css`: the 24px of the popover less its 14px padding.                                |
+| `rounded-[28px]` | 28px   | Artboard.                                                                                                                            |
 | `rounded-3xl`    | 24px   | Islands and overlays: panels, popovers, color picker, dialogs.                                                                       |
+
+## Shadow
+
+`shadow-island` lifts the islands, the toolbar and the Canvas Settings Bar off the
+Page. Its value is `--shadow-island` in `src/index.css` and differs per theme.
 
 ## Control height
 
@@ -174,7 +180,7 @@ values. None of them depends on `--radius`.
 
 `Button` is 32px in `default` and `icon`, and 40px in `lg`. The text fields are 32px:
 `Input`, `NumberInput`, `SwatchInput`, the rename field of `EditableLabel` and the
-fields of the color picker. `Slider` and `Segmented` are 32px. The tool buttons are 36px.
+fields of the color picker. `Slider` and `Segmented` are 32px. The tool buttons are 32px.
 The layer and icon rows are 32px and `rounded-full` too, so the rename field fits.
 The close button of the color picker stays at 24px (`icon-sm`).
 
@@ -185,7 +191,7 @@ Every text field takes its look from `INPUT_SURFACE_CLASSES` in
 
 | State    | Look                                                          |
 | -------- | ------------------------------------------------------------- |
-| Rest     | `bg-input`, `border-border`                                   |
+| Rest     | `bg-input`, no visible border                                 |
 | Hover    | `border-border-hover`                                         |
 | Focus    | a solid 2px ring in `--ring`, as on `Button`, and no border   |
 | Invalid  | `border-destructive` and a 2px ring in `--destructive` at 25% |
@@ -213,15 +219,15 @@ value. The number never animates.
 Base is 16px (browser default). Tailwind's `text-*` utilities are overridden
 via `@theme inline` to target DS pixel sizes:
 
-| Utility     | Size | Line height | Role                                      |
-| ----------- | ---- | ----------- | ----------------------------------------- |
-| `text-xs`   | 10px | 1.2         | Labels, eyebrows, status readouts.        |
-| `text-sm`   | 11px | 1.3         | Layer rows, mono captions.                |
-| `text-md`   | 12px | 1.3         | Buttons, fields, sliders, compact labels. |
-| `text-base` | 13px | 1.5         | Body copy (applied globally on `<body>`). |
-| `text-lg`   | 14px | 1.4         | Subsection titles.                        |
-| `text-xl`   | 18px | 1.3         | Section / h2.                             |
-| `text-2xl`  | 34px | 1.1         | Display / page title.                     |
+| Utility     | Size | Line height | Role                                                          |
+| ----------- | ---- | ----------- | ------------------------------------------------------------- |
+| `text-xs`   | 10px | 1.2         | Labels, eyebrows, status readouts.                            |
+| `text-sm`   | 11px | 1.3         | Mono captions.                                                |
+| `text-md`   | 12px | 1.3         | Buttons, fields, sliders, island titles, icon and layer rows. |
+| `text-base` | 13px | 1.5         | Body copy (applied globally on `<body>`).                     |
+| `text-lg`   | 14px | 1.4         | Subsection titles.                                            |
+| `text-xl`   | 18px | 1.3         | Section / h2.                                                 |
+| `text-2xl`  | 34px | 1.1         | Display / page title.                                         |
 
 The 16px base matters for two reasons:
 

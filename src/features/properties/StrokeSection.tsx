@@ -2,7 +2,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 
 import { PanelSection } from '@/components/PanelSection'
 import { Button } from '@/components/primitives/Button'
-import { StrokeWidth } from '@/icons'
+import { Minus, Plus, StrokeWidth } from '@/icons'
 import { colorSlotsAtom } from '@/store/atoms/colorSlots'
 import { selectionStrokeAtom } from '@/store/atoms/selection-stroke'
 import { addStrokeCommand } from '@/store/commands/addStroke'
@@ -32,7 +32,7 @@ export function StrokeSection() {
         addStroke(slots.find((slot) => slot !== null) ?? undefined)
       }}
     >
-      +
+      <Plus className="size-3.5" />
     </Button>
   ) : (
     <Button
@@ -43,7 +43,7 @@ export function StrokeSection() {
         removeStroke(undefined)
       }}
     >
-      −
+      <Minus className="size-3.5" />
     </Button>
   )
 
@@ -54,7 +54,6 @@ export function StrokeSection() {
       icon={<StrokeWidth />}
       summary={<PaintSummary paint={stroke} width={stroke.width} />}
       headerAction={headerAction}
-      divided
     >
       {hasStroke && (
         <PropertyRow>

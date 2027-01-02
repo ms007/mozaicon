@@ -2,7 +2,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 
 import { PanelSection } from '@/components/PanelSection'
 import { Button } from '@/components/primitives/Button'
-import { Fill } from '@/icons'
+import { Fill, Minus, Plus } from '@/icons'
 import { colorSlotsAtom } from '@/store/atoms/colorSlots'
 import { selectionFillAtom } from '@/store/atoms/selection-fill'
 import { addFillCommand } from '@/store/commands/addFill'
@@ -31,7 +31,7 @@ export function FillSection() {
         addFill(slots.find((slot) => slot !== null) ?? undefined)
       }}
     >
-      +
+      <Plus className="size-3.5" />
     </Button>
   ) : (
     <Button
@@ -42,7 +42,7 @@ export function FillSection() {
         removeFill(undefined)
       }}
     >
-      −
+      <Minus className="size-3.5" />
     </Button>
   )
 
@@ -53,7 +53,6 @@ export function FillSection() {
       icon={<Fill />}
       summary={<PaintSummary paint={fill} />}
       headerAction={headerAction}
-      divided
     >
       {hasFill && (
         <PropertyRow>

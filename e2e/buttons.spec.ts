@@ -27,14 +27,19 @@ test.describe('Buttons', () => {
   test('are 32px in the islands and 40px for Export', async ({ page }) => {
     await drawRect(page, await getBox(page.locator(CANVAS_SELECTOR)), 100, 100, 300, 250)
 
-    for (const name of ['Add icon', 'Remove fill', 'Expand corner radius', 'Shrink Project panel'])
+    for (const name of [
+      'Add icon',
+      'Remove fill',
+      'Expand corner radius',
+      'Shrink Icons & layers panel',
+    ])
       expect(await size(button(page, name)), name).toEqual({ width: 32, height: 32 })
     for (const name of ['SVG', 'TSX', '1x', '2x', '4x'])
       expect((await size(button(page, `Export ${name}`))).height, name).toBe(40)
   })
 
   test('shrink while they are pressed and return afterwards', async ({ page }) => {
-    const target = button(page, 'Shrink Project panel')
+    const target = button(page, 'Shrink Icons & layers panel')
     const width = async () => (await size(target)).width
     await target.hover()
     await page.mouse.down()

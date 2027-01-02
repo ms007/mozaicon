@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/primitives/Button'
 import { SPRING_LAYOUT } from '@/components/primitives/springs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/Tooltip'
-import { ExpandPanel, ShrinkPanel } from '@/icons'
+import { PanelLeft, PanelRight } from '@/icons'
 import { cn } from '@/lib/utils'
 import { shrunkIslandsAtom, toggleIslandAtom } from '@/store/atoms/islands'
 import type { IslandId } from '@/types/islands'
@@ -33,15 +33,18 @@ export function Island({ id, label, title, children }: IslandProps) {
       transition={SPRING_LAYOUT}
       style={{ '--island-width': `${String(ISLAND_WIDTH)}px` } as MotionStyle}
       className={cn(
-        'bg-card text-card-foreground ring-border absolute top-12 z-10 flex max-h-[calc(100%-3.75rem)] flex-col overflow-clip rounded-3xl shadow-sm ring-1',
+        'bg-card text-card-foreground inset-ring-border shadow-island absolute top-16 z-10 flex max-h-[calc(100%-4.75rem)] flex-col overflow-clip rounded-3xl inset-ring-1',
         id === 'left' ? 'left-3' : 'right-3',
       )}
     >
       {/* The content keeps the full width and the surface clips it, so nothing reflows while
           the island gets narrower. */}
-      <div className="flex h-11 shrink-0 items-center px-3.5" style={{ width: ISLAND_WIDTH }}>
+      <div
+        className="border-border flex h-11 shrink-0 items-center border-b px-3.5"
+        style={{ width: ISLAND_WIDTH }}
+      >
         <p
-          className={cn('text-base font-semibold transition-opacity', shrunk && 'opacity-0')}
+          className={cn('text-md font-semibold transition-opacity', shrunk && 'opacity-0')}
           aria-hidden={shrunk}
         >
           {title}
@@ -58,7 +61,11 @@ export function Island({ id, label, title, children }: IslandProps) {
               toggleIsland(id)
             }}
           >
-            {shrunk ? <ExpandPanel /> : <ShrinkPanel />}
+            {id === 'left' ? (
+              <PanelLeft className="size-3.5" />
+            ) : (
+              <PanelRight className="size-3.5" />
+            )}
           </Button>
         </TooltipTrigger>
         <TooltipContent side={id === 'left' ? 'right' : 'left'}>
@@ -66,7 +73,7 @@ export function Island({ id, label, title, children }: IslandProps) {
         </TooltipContent>
       </Tooltip>
       <div
-        className="relative min-h-0 overflow-y-auto pb-1.5 [scrollbar-width:thin]"
+        className="relative min-h-0 overflow-y-auto py-1.5 [scrollbar-width:thin]"
         style={{ width: ISLAND_WIDTH }}
       >
         {children}

@@ -67,11 +67,15 @@ export function LayerItemView({
         }
       }}
       className={cn(
-        'group/layer flex h-8 cursor-pointer items-center gap-0.5 rounded-full pl-2',
+        'group/layer flex h-8 cursor-pointer items-center rounded-full pl-2.5',
         'transition-colors outline-none',
         !editing && 'pr-2',
         'focus-visible:ring-ring focus-visible:ring-1',
-        selected ? 'bg-primary-muted' : hovered ? 'bg-accent' : 'hover:bg-accent',
+        selected
+          ? 'bg-primary-muted text-primary-subtle'
+          : hovered
+            ? 'bg-accent'
+            : 'hover:bg-accent',
         isDragging && 'opacity-40',
         isOverlay && 'bg-card ring-border shadow-md ring-1',
       )}

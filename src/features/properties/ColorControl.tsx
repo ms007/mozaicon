@@ -15,7 +15,7 @@ import { MIXED } from '@/store/atoms/selection-geometry'
 const FALLBACK_COLOR = '#000000'
 
 // From the field to the edge of the island, and 8px more.
-const PICKER_OFFSET = 22
+const PICKER_OFFSET = 18
 
 export type ColorControlLabels = {
   swatchLabel: string

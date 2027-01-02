@@ -10,11 +10,11 @@ Everything floats over one Page. The Artboard is centred in the window, not in t
 
 | Part                | Place                                                             |
 | ------------------- | ----------------------------------------------------------------- |
-| Top bar             | Top 48px, without a surface of its own. Wordmark and theme switch |
+| Top bar             | Top 56px, without a surface of its own. Wordmark and theme switch |
 | Canvas Settings Bar | Centred in the row of the top bar. Tooltips open downwards        |
-| Left island         | 12px from the left edge, below the top bar. Icons and Layers      |
+| Left island         | 12px from the left edge, 64px from the top. Icons and Layers      |
 | Right island        | 12px from the right edge. Position to Export                      |
-| Toolbar             | Centred, 12px above the bottom edge. Tooltips open upwards        |
+| Toolbar             | Centred, 16px above the bottom edge. Tooltips open upwards        |
 
 `<main>` fills the window and holds the Artboard and both bars. The islands are positioned on their own, so a change of an island moves none of the three. In a window of 1280 × 720 nothing overlaps; `e2e/islands.spec.ts` checks both.
 
@@ -22,11 +22,11 @@ Everything floats over one Page. The Artboard is centred in the window, not in t
 
 `src/components/Island.tsx`, `src/components/PanelSection.tsx`
 
-An island is 248px wide and as tall as its content, up to 12px above the bottom edge of the window. Beyond that its content scrolls. The surface is an opaque `bg-card`.
+An island is 248px wide and as tall as its content, up to 12px above the bottom edge of the window. Beyond that its content scrolls. The surface is an opaque `bg-card` with `shadow-island`, which the toolbar and the Canvas Settings Bar share. One line separates the title row from the sections. The sections have no lines between them.
 
-**Sections.** Each section is a `PanelSection` with an `id` from `src/types/islands.ts`. Its title is a button with `aria-expanded`. A folded section shows its `summary` in the title row, "Mixed" for a mixed selection. The folded content is `inert`, and a focused control hands the focus to the title. The optional `headerAction` sits outside the title button. An overlay opened from a section is rendered elsewhere, so it has to close itself when the section folds: `ColorControl` does this with `useEnclosingCollapsible`.
+**Sections.** Each section is a `PanelSection` with an `id` from `src/types/islands.ts`. Its title is a button with `aria-expanded`. A folded section shows its `summary` next to the title, "Mixed" for a mixed selection. The folded content is `inert`, and a focused control hands the focus to the title. The optional `headerAction` sits outside the title button. An overlay opened from a section is rendered elsewhere, so it has to close itself when the section folds: `ColorControl` does this with `useEnclosingCollapsible`.
 
-**Strip.** A shrunk island is the same element at a width of 44px. Its content keeps the full width and the surface clips it, so the section icons stay at the left edge and nothing reflows. Every section folds while the island is shrunk, and the titles and actions fade out. The stored folded state is untouched, so an island comes back as it was. A click on an icon runs `openSectionAtom` and highlights the section.
+**Strip.** A shrunk island is the same element at a width of 44px. Its content keeps the full width and the surface clips it, so the section icons stay at the left edge and nothing reflows. Every section folds while the island is shrunk, and the titles and actions fade out. The stored folded state is untouched, so an island comes back as it was. A click on an icon runs `openSectionAtom` and highlights the section with a ring.
 
 **Animation.** The width and the section heights animate with `SPRING_LAYOUT`. `primitives/Collapsible.tsx` is a fork of beui's `collapsible`, because the original gives the island its final height in the first frame and cuts off the sections that are still moving.
 
@@ -39,7 +39,7 @@ The canvas area is a three-layer surface stack, outermost in:
 ```
 ┌── Page (bg-muted, dark: bg-background) ────┐
 │                                             │
-│  ┌── Artboard (bg-card, rounded-xl) ────────┐
+│  ┌── Artboard (bg-card, rounded-[28px]) ────┐
 │  │  padding                                 │
 │  │  ┌── Canvas (bg-card, <svg>, 528px) ───┐ │
 │  │  │  viewBox = document.viewBox         │ │
@@ -65,11 +65,11 @@ Artboard and Canvas share `bg-card` and read as one raised surface; the surround
 The gesture-origin surface. A `<div>` that frames the canvas with padding. The **Canvas Input Dispatcher** (`src/features/canvas/input/`, see [`tools.md`](./tools.md) § Canvas Input Dispatcher) listens on it, captures the pointer on it and sets its cursor; the Artboard only mounts the dispatcher (`useCanvasDispatcher`). A press on the Artboard itself — the padding ring included — or inside the `<svg>` is a canvas press: Drag-to-Draw when a draw tool is active, Drag-to-Select (marquee) when Select is active. A press on chrome inside the Artboard never is. Coordinates map through the canvas CTM and are used unclamped; out-of-viewBox values in the padding produce off-canvas geometry, consistent with resize and move.
 
 ```
-bg-card  rounded-xl  style.padding = ARTBOARD_PADDING  style.cursor from the active tool's cursor(state)
+bg-card  rounded-[28px]  style.padding = ARTBOARD_PADDING  style.cursor from the active tool's cursor(state)
 ```
 
 - **`bg-card`** — the same surface as the canvas `<svg>`, so the frame and the canvas read as one continuous raised surface against the darker page.
-- **`rounded-xl`** (10px) — the only DS-sanctioned use of this radius token. See [`design-tokens.md`](./design-tokens.md) → Radii.
+- **`rounded-[28px]`** — the Artboard is the only place with this radius. See [`design-tokens.md`](./design-tokens.md) → Radii.
 - **Padding** — `ARTBOARD_PADDING` (`store/atoms/canvas.ts`), derived as `CANVAS_SIZE / 24`: one unit of a 24×24 icon, 22px. It is set inline so it follows the canvas size instead of repeating it.
 - No border, no shadow.
 - **Cursor** — `cursor(state)` of the active tool (`canvasCursorAtom`), set inline on the Artboard div so it covers the padding; the canvas SVG inherits it. Rect returns `crosshair`. Select returns `default`, and the handle's resize cursor while a handle is pressed or resizing, because the pointer capture on the Artboard hides the handle's own CSS cursor; in `idle` the handles' CSS cursors apply.

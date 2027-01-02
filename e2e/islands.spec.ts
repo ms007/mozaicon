@@ -71,7 +71,7 @@ test.describe('Islands', () => {
       }
     }
 
-    await page.getByRole('button', { name: 'Shrink Project panel' }).click()
+    await page.getByRole('button', { name: 'Shrink Icons & layers panel' }).click()
     await expectWidth(left(page), 44)
     expect(await Promise.all(fixed.map(getBox))).toEqual(before)
 
@@ -105,7 +105,7 @@ test.describe('Islands', () => {
 
   test('folded sections and strips survive a reload without animating', async ({ page }) => {
     await section(page, 'Layout').click()
-    await page.getByRole('button', { name: 'Shrink Project panel' }).click()
+    await page.getByRole('button', { name: 'Shrink Icons & layers panel' }).click()
     await expectWidth(left(page), 44)
 
     await page.reload()

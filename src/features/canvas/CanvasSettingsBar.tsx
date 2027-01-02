@@ -23,7 +23,7 @@ export function CanvasSettingsBar() {
     <div
       role="toolbar"
       aria-label="Canvas settings"
-      className="bg-card border-border absolute inset-x-0 top-px z-10 mx-auto flex w-fit gap-0.5 rounded-full border p-1.5"
+      className="bg-card inset-ring-border shadow-island absolute inset-x-0 top-1.5 z-10 mx-auto flex w-fit gap-0.5 rounded-full p-1.5 inset-ring-1"
     >
       <Tooltip>
         <TooltipTrigger asChild>
@@ -37,7 +37,7 @@ export function CanvasSettingsBar() {
               toggleSnapToPixelGrid(store)
             }}
           >
-            <SnapGrid />
+            <SnapGrid className="size-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
@@ -56,7 +56,7 @@ export function CanvasSettingsBar() {
               toggleDesignGrid(store)
             }}
           >
-            <DesignGrid />
+            <DesignGrid className="size-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">

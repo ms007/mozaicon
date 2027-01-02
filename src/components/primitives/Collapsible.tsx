@@ -95,7 +95,7 @@ export function CollapsibleTrigger({
       data-slot="collapsible-trigger"
       onClick={toggle}
       className={cn(
-        'hover:bg-accent focus-visible:ring-ring cursor-pointer rounded-full text-left transition-colors outline-none focus-visible:ring-2',
+        'focus-visible:ring-ring cursor-pointer rounded-full text-left outline-none focus-visible:ring-2',
         className,
       )}
     />
@@ -156,11 +156,11 @@ export function CollapsibleIndicator({ className }: { className?: string }) {
       aria-hidden="true"
       data-slot="collapsible-indicator"
       initial={false}
-      animate={{ rotate: open ? 180 : 0 }}
+      animate={{ rotate: open ? 0 : -90 }}
       transition={SPRING_LAYOUT}
       className={cn('text-muted-foreground inline-flex items-center justify-center', className)}
     >
-      <Chevron />
+      <Chevron className="size-3" />
     </motion.span>
   )
 }

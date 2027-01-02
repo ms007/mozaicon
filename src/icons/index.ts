@@ -9,19 +9,21 @@ import { Download } from './Download'
 import { Draw } from './Draw'
 import { Ellipse } from './Ellipse'
 import { Erase } from './Erase'
-import { ExpandPanel } from './ExpandPanel'
 import { Eye } from './Eye'
 import { EyeOff } from './EyeOff'
 import { Fill } from './Fill'
 import { IconSet } from './IconSet'
 import { Layers } from './Layers'
 import { Line } from './Line'
+import { Minus } from './Minus'
 import { Moon } from './Moon'
+import { PanelLeft } from './PanelLeft'
+import { PanelRight } from './PanelRight'
+import { Plus } from './Plus'
 import { Pointer } from './Pointer'
 import { Position } from './Position'
 import { Rect } from './Rect'
 import { Redo } from './Redo'
-import { ShrinkPanel } from './ShrinkPanel'
 import { Size } from './Size'
 import { SnapGrid } from './SnapGrid'
 import { StrokeWidth } from './StrokeWidth'
@@ -40,19 +42,21 @@ export {
   Draw,
   Ellipse,
   Erase,
-  ExpandPanel,
   Eye,
   EyeOff,
   Fill,
   IconSet,
   Layers,
   Line,
+  Minus,
   Moon,
+  PanelLeft,
+  PanelRight,
+  Plus,
   Pointer,
   Position,
   Rect,
   Redo,
-  ShrinkPanel,
   Size,
   SnapGrid,
   StrokeWidth,
@@ -100,6 +104,8 @@ export const panelIcons = [
   { name: 'StrokeWidth', component: StrokeWidth },
   { name: 'Download', component: Download },
   { name: 'Chevron', component: Chevron },
-  { name: 'ShrinkPanel', component: ShrinkPanel },
-  { name: 'ExpandPanel', component: ExpandPanel },
+  { name: 'PanelLeft', component: PanelLeft },
+  { name: 'PanelRight', component: PanelRight },
+  { name: 'Plus', component: Plus },
+  { name: 'Minus', component: Minus },
 ] as const

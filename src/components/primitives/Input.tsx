@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 // whose direct child is a borderless input (NumberInput, SwatchInput).
 // Only the border and the ring have a transition, never the text.
 export const INPUT_SURFACE_CLASSES = cn(
-  'h-8 rounded-full border border-border bg-input px-2.5 outline-none',
+  'h-8 rounded-full border border-transparent bg-input px-2.5 outline-none',
   'transition-[border-color,box-shadow]',
   'hover:border-border-hover',
   'field-focus:border-transparent field-focus:ring-2 field-focus:ring-ring',

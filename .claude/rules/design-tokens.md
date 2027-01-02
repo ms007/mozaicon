@@ -33,8 +33,8 @@ or adjusting spacing. It is the authoritative DS ↔ role ↔ Tailwind mapping.
 ## Defaults to know
 
 - **Radii:** controls and badges use `rounded-full`. Islands and overlays use
-  `rounded-3xl` (24px). `rounded-xl` (10px) is for the
-  Artboard / stage surface — don't use it elsewhere. See the Radii table in `docs/design-tokens.md`.
+  `rounded-3xl` (24px). `rounded-[28px]` is for the
+  Artboard. Don't use it elsewhere. See the Radii table in `docs/design-tokens.md`.
 - **Control height:** 32px (`h-8`) in the islands, 40px (`h-10`) for export buttons.
 - **Text fields:** take `INPUT_SURFACE_CLASSES` from `primitives/Input`. Don't write
   hover, focus or invalid classes for a field by hand.

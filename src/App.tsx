@@ -37,7 +37,7 @@ export default function App() {
   return (
     <div className="bg-muted dark:bg-background relative h-svh overflow-hidden">
       <TopBar />
-      <Island id="left" label="Left panel" title="Project">
+      <Island id="left" label="Left panel" title="Icons & layers">
         <IconsPanel />
         <LayersPanel />
       </Island>

@@ -33,7 +33,6 @@ export function PropertiesPanel() {
         icon={<Size />}
         fields={LAYOUT_FIELDS}
         separator=" × "
-        divided
       />
       <CornersSection />
       <FillSection />

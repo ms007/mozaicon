@@ -33,12 +33,10 @@ export function IconItem({ icon, iconCount }: IconItemProps) {
         data-slot="icon-item"
         data-editing={editing ? 'true' : 'false'}
         className={cn(
-          'group/icon flex h-8 cursor-pointer items-center rounded-full text-sm transition-colors',
+          'group/icon flex h-8 cursor-pointer items-center rounded-full transition-colors',
           'focus-visible:ring-ring outline-none focus-visible:ring-1',
           !editing && 'pr-2',
-          isActive
-            ? 'bg-primary-muted text-primary-subtle'
-            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          isActive ? 'bg-primary-muted text-primary-subtle' : 'hover:bg-accent',
         )}
         onClick={() => {
           if (!editing) {

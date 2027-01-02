@@ -22,7 +22,7 @@ function toHexDigits(color: string): string {
   return HEX_DISPLAY_RE.test(trimmed) ? trimmed : ''
 }
 
-const FIELD_CLASSES = cn(INPUT_SURFACE_CLASSES, 'flex min-w-0 items-center gap-1 px-1.5')
+const FIELD_CLASSES = cn(INPUT_SURFACE_CLASSES, 'flex min-w-0 items-center gap-1.5')
 
 const FIELD_INPUT_CLASSES = cn(
   'min-w-0 flex-1 border-0 bg-transparent p-0',

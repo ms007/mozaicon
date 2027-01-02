@@ -95,7 +95,7 @@ export function LayersPanel() {
   }, [])
 
   return (
-    <PanelSection id="layers" title="Layers" icon={<Layers />} summary={ids.length} divided>
+    <PanelSection id="layers" title="Layers" icon={<Layers />} summary={ids.length}>
       {ids.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center text-sm">No layers yet</p>
       ) : (
@@ -108,7 +108,7 @@ export function LayersPanel() {
           onDragCancel={handleDragCancel}
         >
           <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-            <div className="flex flex-col gap-0.5" role="listbox" aria-label="Layer list">
+            <div className="-mx-0.5 flex flex-col" role="listbox" aria-label="Layer list">
               {ids.map((id, index) => {
                 const dropEdge =
                   dropIndicatorIndex === index

@@ -32,7 +32,6 @@ export function ExportSection() {
       title="Export"
       icon={<Download />}
       summary={TARGETS.find(({ id }) => id === stickyTarget)?.label}
-      divided
     >
       <div className="grid grid-cols-5 gap-1.5">
         {TARGETS.map(({ id, label }) => {

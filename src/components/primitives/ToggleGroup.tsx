@@ -13,7 +13,7 @@ type ToggleGroupContextValue = {
 }
 
 // The marker moves by the item width plus this gap.
-const GAP = '0.125rem'
+const GAP = 'var(--toggle-gap, 0.125rem)'
 
 const ToggleGroupContext = createContext<ToggleGroupContextValue | null>(null)
 

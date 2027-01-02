@@ -23,7 +23,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground hover:border-border-hover active:bg-track aria-pressed:border-primary',
+          'bg-secondary text-muted-foreground border-transparent hover:bg-accent hover:text-foreground hover:border-border-hover active:bg-track aria-pressed:border-primary',
         // The ring has the button's own colour, so a gap sets it apart.
         primary:
           'hover:bg-primary-hover active:brightness-90 ring-offset-card focus-visible:ring-offset-2',

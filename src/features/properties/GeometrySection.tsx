@@ -15,17 +15,9 @@ type GeometrySectionProps = {
   icon: ReactNode
   fields: readonly { key: GeometryKey; label: string }[]
   separator: string
-  divided?: boolean
 }
 
-export function GeometrySection({
-  id,
-  title,
-  icon,
-  fields,
-  separator,
-  divided,
-}: GeometrySectionProps) {
+export function GeometrySection({ id, title, icon, fields, separator }: GeometrySectionProps) {
   const geometry = useAtomValue(selectionGeometryAtom)
   const summary =
     geometry &&
@@ -35,7 +27,7 @@ export function GeometrySection({
     )
 
   return (
-    <PanelSection id={id} title={title} icon={icon} summary={summary} divided={divided}>
+    <PanelSection id={id} title={title} icon={icon} summary={summary}>
       <PropertyRow>
         <div className="flex gap-2">
           {fields.map(({ key, label }) => (
